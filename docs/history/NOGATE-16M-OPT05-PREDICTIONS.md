@@ -1,0 +1,38 @@
+# 16M at the step size the 3-seed sweep actually preferred (`--opt-lr 0.5`): predictions, before the run
+
+2026-11-08 11:30 IST, written before `lens/scripts/run_datascale_16m_ours05.sh` is launched.
+
+## Why
+
+The 16M pair now running compares **two complete optimisers, each with its own step size**: relgrad at `--opt-lr 1.0`
+against SGD at `--lr 0.4`. The one 3-seed sweep this project has (`lens/runs/OPT-VS-SGD.txt`, 1.5M windows, 12 epochs) used
+`--opt-lr 0.5` for relgrad and `--lr 1.0` for SGD, and it found our rule **+0.78 pp** with a **1.89 pp** seed spread -
+i.e. level, inside its own noise.
+
+So if the running arm shows the overshoot signature (accuracy flat while perplexity falls), the first thing to test is not
+"is our rule bad" but "was this arm's step simply too large". `--opt-lr 0.5` is the value that was measured to work.
+
+## Predictions
+
+Z1  **ACCURACY RECOVERS.** VAL > the `--opt-lr 1.0` arm's final VAL at the same rung, by more than 0.5 pp.
+    FALSIFIER: within +-0.5 pp means the step size is not the issue and the epoch-1 gap was something else (seed, or the
+    rule itself at this data scale).
+
+Z2  **WHERE IT LANDS.** 24.5 - 28.5% VAL. That is deliberately wide: the only prior is a 3-seed mean of 28.59% at 1.5M
+    windows/12 epochs (a different regime), and the current 16M run sits near 24.5%. Naming a narrow band here would be
+    pretending to a precision the evidence does not have.
+
+Z3  **PERPLEXITY.** ppl <= 86.0 (the 1.0 arm's epoch-2 value). A smaller step should be slightly worse on this, so this
+    prediction is deliberately the harder direction.
+
+Z4  MECHANICAL. 0 gate lines, METHOD reads OURS STEP RULE, 3,811,534 params.
+
+Z5  CONCEPTS >= 36.
+
+## What this arm cannot settle
+
+* One seed. Per the 11:00 finding, relgrad's own seed spread is 1.89 pp, so this arm can say "the step size matters" or
+  "it does not", but not "our rule beats SGD" or the reverse.
+* It is not the matched pair - the matched pair is the running arm against the other loop's SGD arm. This is a
+  within-rule step-size probe at the same data, and it is reported as such.
+* It does not test the gates (still off) and does not test width (still d=256).
