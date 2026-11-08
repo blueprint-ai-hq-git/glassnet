@@ -102,12 +102,25 @@ def main() -> int:
     # would have scored an SGD run against relgrad thresholds and printed a confident verdict.
     want = spec.get("expect_method")
     if want and log.exists():
-        meth = None
+        # A log can hold MORE THAN ONE arm (the 16M log holds my killed relgrad attempt and the other loop's live SGD
+        # run), so a first-match read is not enough: it would find the relgrad line, pass this guard, and then grade
+        # SGD numbers against relgrad thresholds. Collect every distinct signature and refuse on ambiguity.
+        sigs = set()
         for ln in log.read_text(errors="replace").splitlines():
-            if ln.strip().startswith("METHOD:"):
-                meth = ln.strip()
-        if meth is None or want not in meth:
-            print("  REFUSED: predictions assume METHOD containing %r, log says: %s" % (want, meth or "(none)"))
+            t = ln.strip()
+            if t.startswith("METHOD:"):
+                if "OURS STEP RULE" in t:
+                    sigs.add("OURS STEP RULE")
+                elif "standard" in t:
+                    sigs.add("standard")
+                else:
+                    sigs.add(t[:40])
+        if len(sigs) > 1:
+            print("  REFUSED: this log holds %d different arms/methods %s - it mixes two runs." % (len(sigs), sorted(sigs)))
+            print("  Grade the arm you mean from its own log; a mixed file cannot carry a verdict.")
+            return 5
+        if not sigs or want not in next(iter(sigs)):
+            print("  REFUSED: predictions assume METHOD containing %r, log says: %s" % (want, sorted(sigs) or "(none)"))
             print("  No verdict is issued for a different optimiser - log that run as its own arm.")
             return 4
 
