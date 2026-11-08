@@ -37,3 +37,18 @@ W5  ep3 >= ep2 - explicitly predicted, because C4 failed at 16M when accuracy pl
 * It does not re-run 500k, 2M or 8M; if W1 passes, the ladder's levels are probably depressed everywhere and saying by how
   much at each rung needs its own arm.
 * It does not touch the gates or the width.
+
+## COMPARABILITY PROOF, taken 16:16 while the arm is in epoch 1
+
+Diffed the two runner invocations with seed and tag normalised:
+
+    1.0 twin (23.74): --d 256 --window 32 --epochs 3 --batch 256 --lr 0.4 --lr-decay 0.5 --lam-concept 0.3 --lam-act 0.0
+                      --seed N --device gpu --assistant-only --train-turn-end --max-windows 4000000 --gate-tol 0.05
+                      --out TAG --method ours --opt-lr 1.0 --no-gates
+    this arm:         identical except --opt-lr 0.5
+
+The only other textual difference is the `${RESUME_ARGS[@]}` placeholder, which expands to nothing on the first attempt
+(there is no checkpoint yet). Both use `prepared_mix_ctrl_honest` and `taskset -c 0,1`.
+
+So the step size is the only variable that reaches the weights, which is exactly the condition W1 needs. If the arm is
+killed and retried, later attempts resume from a checkpoint of the SAME configuration, so the comparison stays clean.
