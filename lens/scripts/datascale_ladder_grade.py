@@ -36,7 +36,10 @@ SPECS = {
                  "file": ROOT / "lens/runs/DATASCALE-500K.txt", "line": 392},
     },
     "nogate16m": {
-        "log": ROOT / "lens/runs/DATASCALE-16M-NOGATE.txt",
+        # NOT DATASCALE-16M-NOGATE.txt: that log is being written by the other agent loop's plain-SGD 16M run
+        # (my script was replaced there at 08:46:33, commit 064b9b9). This ladder's arm is ours/relgrad, logged here.
+        "log": ROOT / "lens/runs/DATASCALE-16M-OURS.txt",
+        "expect_method": "OURS STEP RULE",
         "pred": "docs/history/NOGATE-16M-PREDICTIONS.md",
         # Y1 VAL > 24.51 strict; Y2 lands 24.7-25.4; Y3 ppl < 87.55; Y5 concepts >= 36
         "c1_min": 24.51, "c1_strict": True, "band": (24.7, 25.4), "c2_max": 87.55, "c3_min": 36, "c4": True,
@@ -93,6 +96,20 @@ def main() -> int:
     log = Path(sys.argv[2]) if len(sys.argv) > 2 else spec["log"]
     print("LADDER GRADE - arm %s - source %s" % (key, log.name))
     print("  thresholds fixed in %s before the run" % spec["pred"])
+
+    # METHOD GUARD: predictions are only valid for the optimiser they were written for. The other loop turned the 16M
+    # arm into a plain-SGD command at 08:46:33 while keeping the same tag and log, so a grader that reads only numbers
+    # would have scored an SGD run against relgrad thresholds and printed a confident verdict.
+    want = spec.get("expect_method")
+    if want and log.exists():
+        meth = None
+        for ln in log.read_text(errors="replace").splitlines():
+            if ln.strip().startswith("METHOD:"):
+                meth = ln.strip()
+        if meth is None or want not in meth:
+            print("  REFUSED: predictions assume METHOD containing %r, log says: %s" % (want, meth or "(none)"))
+            print("  No verdict is issued for a different optimiser - log that run as its own arm.")
+            return 4
 
     prev = spec["prev"]
     try:
