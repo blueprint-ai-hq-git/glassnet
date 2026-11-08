@@ -4,7 +4,7 @@
 # WHY A NEW SCRIPT, TAG AND LOG. `run_datascale_16m_nogate.sh` was rewritten at 2026-11-08 08:46:33 (commit 064b9b9,
 # authored by the other agent loop on this machine) from this ladder's 72-line ours/relgrad arm into a 7-line
 # "standard" command - same --out tag datascale_16m_nogate, same log DATASCALE-16M-NOGATE.txt - and launched. That run
-# uses plain SGD (no --method ours, no --opt-lr 0.5), so it is a different optimiser from every rung of this ladder and
+# uses plain SGD (no --method ours and no --opt-lr flag at all), so it is a different optimiser from every rung of this ladder and
 # it CANNOT be graded against Y1-Y5. Rather than revert their script (a revert war helps nobody) this arm gets its own
 # identity: tag datascale_16m_ours_s0, log DATASCALE-16M-OURS.txt. Nothing of theirs is touched.
 #
