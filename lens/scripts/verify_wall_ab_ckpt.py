@@ -32,7 +32,7 @@ CKPT = os.path.join(ROOT, "lens/runs/chat")
 # runner's failure lines ("-----off seed 2 GAVE UP ...", "----- SKIP ...") must not open a block.
 # Any run marker, not just the wall A/B three arms: newer runners write "----- probe d512 : ...",
 # "----- off seed 0 : ...", "----- command: ...". Group 1 is the label, group 2 the seed if present.
-RE_START = re.compile(r"^(?:\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\s+)?-----\s*([A-Za-z0-9_]+)(?:[^\n]*?seed\s+(\d+))?")
+RE_START = re.compile(r"^(?:\d{4}-\d\d-\d\d \d\d:\d\d(?::\d\d)?\s+)?-----\s*([A-Za-z0-9_]+)(?:[^\n]*?seed\s+(\d+))?")
 SKIPWORDS = ("GAVE UP", "SKIP", "INCOMPLETE", "DONE")
 RE_FINAL = re.compile(r"final VAL ppl ([\d.]+)\s+acc ([\d.]+)%\s+concepts (\d+)/(\d+)")
 RE_BEST = re.compile(r"NEW BEST held-out ([\d.]+)% at epoch (\d+) .*?-> saved (\S+_best\.npz)")
