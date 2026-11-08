@@ -20,7 +20,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-REG = ROOT / "lens/runs/ARM-REGISTRY.json"
+REG = ROOT / "docs/history/ARM-REGISTRY.json"      # tracked: a registry that exists only on one disk cannot be audited
+REG_CACHE = ROOT / "lens/runs/ARM-REGISTRY.json"   # local cache, gitignored
 
 
 def sha(path: Path) -> str:
@@ -44,15 +45,18 @@ def methods_of(log: Path) -> set[str]:
 
 
 def main() -> int:
-    arms = json.loads(REG.read_text()) if REG.exists() else {"arms": {}}
+    src = REG if REG.exists() else REG_CACHE
+    arms = json.loads(src.read_text()) if src.exists() else {"arms": {}}
     write = "--write" in sys.argv
     if write:
         for name, a in arms["arms"].items():
             sp = ROOT / a["script"]
             if sp.exists():
                 a["script_sha256"] = sha(sp)
-        REG.write_text(json.dumps(arms, indent=2) + "\n")
-        print("registry written:", REG.name, "|", len(arms["arms"]), "arms")
+        body = json.dumps(arms, indent=2) + "\n"
+        REG.write_text(body)
+        REG_CACHE.write_text(body)
+        print("registry written:", REG.relative_to(ROOT), "|", len(arms["arms"]), "arms")
         for name, a in arms["arms"].items():
             print(f"  {name:22s} {a.get('script_sha256','-')[:16]}")
         return 0

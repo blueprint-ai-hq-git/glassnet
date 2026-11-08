@@ -1,0 +1,55 @@
+{
+  "note": "identity registry for pre-registered arms: script sha256 + expected METHOD, so a script swapped or a log reused is caught mechanically",
+  "arms": {
+    "8m_ours": {
+      "tag": "datascale_8m_nogate_s0",
+      "script": "lens/scripts/run_datascale_8m_nogate.sh",
+      "log": "lens/runs/DATASCALE-8M-NOGATE.txt",
+      "expect_method": "OURS STEP RULE",
+      "script_sha256": "33f890ff8c1f6ec4ba5b38bc97cc41613112a2f2bc4366fcde7a9b37bf04e480"
+    },
+    "16m_ours": {
+      "tag": "datascale_16m_ours_s0",
+      "script": "lens/scripts/run_datascale_16m_ours.sh",
+      "log": "lens/runs/DATASCALE-16M-OURS.txt",
+      "expect_method": "OURS STEP RULE",
+      "script_sha256": "92851701708b87573a9bcb344e4dd410c1746a46939c0765864a18a5c18b2278"
+    },
+    "4m_seeds": {
+      "tag": "datascale_4m_nogate_s1",
+      "script": "lens/scripts/run_datascale_4m_nogate_seeds.sh",
+      "log": "lens/runs/DATASCALE-4M-NOGATE-SEEDS.txt",
+      "expect_method": "OURS STEP RULE",
+      "script_sha256": "b0be2d0b9a5155c31d1c9964409b5120c56ee5fbbe1475d9d321acc71114739b"
+    },
+    "16m_std_OTHER_LOOP": {
+      "tag": "datascale_16m_nogate",
+      "script": "lens/scripts/run_datascale_16m_nogate.sh",
+      "log": "lens/runs/DATASCALE-16M-NOGATE.txt",
+      "expect_method": "standard",
+      "script_sha256": "02592ed024f22d459aa3d80b8d7175773bcd75f8f9abbac2f9c614e769a275fb",
+      "mixed_log_note": "log holds this ladder's killed 16M attempt too; graders must refuse mixed files"
+    },
+    "4m_ours05": {
+      "tag": "datascale_4m_ours05_s0",
+      "script": "lens/scripts/run_datascale_4m_opt05.sh",
+      "log": "lens/runs/DATASCALE-4M-OPT05.txt",
+      "expect_method": "OURS STEP RULE",
+      "script_sha256": "38d64b98a68d5e92c45d7a39ef6a652853137924cf3522d90400e2d6f71a554b"
+    },
+    "8m_ours05": {
+      "tag": "datascale_8m_ours05_s0",
+      "script": "lens/scripts/run_datascale_8m_opt05.sh",
+      "log": "lens/runs/DATASCALE-8M-OPT05.txt",
+      "expect_method": "OURS STEP RULE",
+      "script_sha256": "5ef7907b5c10b155dee15091970fc704fdde04bfdb1dab3d54c6ff6162ca7a3d"
+    },
+    "16m_ours05": {
+      "tag": "datascale_16m_ours05_s0",
+      "script": "lens/scripts/run_datascale_16m_ours05.sh",
+      "log": "lens/runs/DATASCALE-16M-OURS05.txt",
+      "expect_method": "OURS STEP RULE",
+      "script_sha256": "794f1b455db8d248a585948b72430f33c456966f869b638e4771f1c35b94e6de"
+    }
+  }
+}
