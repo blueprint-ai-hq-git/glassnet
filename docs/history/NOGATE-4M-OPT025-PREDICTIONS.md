@@ -33,3 +33,15 @@ V5  concepts >= 36.
 * One seed (split 1.89 pp), so V2's "small" is judged against that, and a 1.0 pp difference is not decisive either way.
 * It says nothing about 8M or 16M; if 0.25 wins at 4M the optimum may differ by rung.
 * It does not touch the gates or the width.
+
+## INTERIM 19:15 - epoch 1 is *above* the 0.5 arm at the same epoch, which points against V1
+
+    4M, epoch 1   opt-lr 0.5    24.83%   ppl 102.96
+                  opt-lr 0.25   25.32%   ppl 111.72     -> +0.49 pp on accuracy, -8.76 WORSE on ppl
+
+Accuracy is up slightly and perplexity is noticeably worse. That is a different trade-off from the 1.0 -> 0.5 move, where both
+improved, and it is the shape you get when steps are too small to make confident progress but still land the argmax right more
+often. V1 said 0.25 should land below 26.06 by epoch 3; on this epoch it is ahead of the 0.5 curve, so V1 is at risk of a miss
+in the other direction - though one epoch of three decides nothing and the 0.5 arm gained +1.23 pp from epoch 1 to its final.
+
+Load has fallen from 16 to 4.4 (the other loop's scan ended), so the remaining epochs will run closer to normal speed.
