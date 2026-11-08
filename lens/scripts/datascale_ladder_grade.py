@@ -35,6 +35,15 @@ SPECS = {
         "prev": {"name": "gated 500k @ seed 0", "val": 20.81, "ppl": 171.47, "train_acc": 22.25,
                  "file": ROOT / "lens/runs/DATASCALE-500K.txt", "line": 392},
     },
+    "nogate8m_opt05": {
+        "log": ROOT / "lens/runs/DATASCALE-8M-OPT05.txt",
+        "pred": "docs/history/NOGATE-8M-OPT05-PREDICTIONS.md",
+        "expect_method": "OURS STEP RULE",
+        # X1 band 25.7-27.3; X3 ppl < 85.60 (the 4M value at the same step); X5 concepts >= 36; C1 strict above 24.51
+        "c1_min": 24.51, "c1_strict": True, "band": (25.7, 27.3), "c2_max": 85.60, "c3_min": 36, "c4": True,
+        "prev": {"name": "8M ungated, opt-lr 1.0", "val": 24.51, "ppl": 87.55, "train_acc": 34.31,
+                 "file": ROOT / "lens/runs/DATASCALE-8M-NOGATE.txt", "line": 235},
+    },
     "nogate16m_opt05": {
         "log": ROOT / "lens/runs/DATASCALE-16M-OURS05.txt",
         "pred": "docs/history/NOGATE-16M-OPT05-PREDICTIONS.md",
