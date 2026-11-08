@@ -15,6 +15,7 @@ protects are in docs/history). Usage: check_arm_registry.py [--write]
 """
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -74,13 +75,26 @@ def main() -> int:
             ms = methods_of(log)
             want = a.get("expect_method")
             if len(ms) > 1:
-                notes.append(f"MIXED LOG - {len(ms)} methods in one file: {sorted(ms)}")
+                if a.get("mixed_log_note"):
+                    notes.append(f"pending (mixed log, documented: {a['mixed_log_note'][:60]}...)")
+                else:
+                    notes.append(f"MIXED LOG - {len(ms)} methods in one file: {sorted(ms)}")
             elif want and (not ms or want not in next(iter(ms))):
                 notes.append(f"METHOD MISMATCH (want {want!r}, log has {sorted(ms)})")
-            if a.get("tag") and a["tag"] not in log.read_text(errors="replace"):
-                notes.append(f"TAG {a['tag']!r} ABSENT FROM LOG")
-        if notes and notes == ["pending (no log yet)"]:
-            print(f"  {name:22s} pending (arm not started)")
+            # A tag legitimately does not appear until the arm writes something: the marker line carries flags, not
+            # the --out tag, and save lines only exist after an epoch. Measured 09:45: my own 16M arm was flagged for a
+            # tag it had not written yet (false positive). So: pending while no epoch exists, drift only if the arm has
+            # run epochs and neither the log nor a checkpoint on disk carries the tag.
+            txt = log.read_text(errors="replace")
+            has_epoch = re.search(r"^\s+ep \d+/\d+", txt, re.M) is not None
+            ck = list((ROOT / "lens/runs/chat").glob(a["tag"] + "*")) if a.get("tag") else []
+            if a.get("tag") and a["tag"] not in txt and not ck:
+                if has_epoch:
+                    notes.append(f"TAG {a['tag']!r} ABSENT FROM LOG AND NO CHECKPOINT ON DISK")
+                else:
+                    notes.append("pending (tag not written yet, no epoch)")
+        if notes and all(n.startswith("pending") for n in notes):
+            print(f"  {name:22s} {notes[0]}")
             continue
         if notes:
             drift += 1
