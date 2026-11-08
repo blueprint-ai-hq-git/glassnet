@@ -82,3 +82,18 @@ What that does and does not damage, stated before the probe finishes:
 If Z1 holds at epoch 3, the honest next step is a step-size check at one ladder rung (4M is cheapest, ~25 min) before any
 of these absolute levels is quoted as the configuration's ceiling. That is a decision for Yahya, not something to launch
 silently.
+
+## INTERIM 15:30 - epoch 2, two curves now clearly different in shape
+
+    epoch   opt-lr 1.0 VAL / ppl      opt-lr 0.5 VAL / ppl
+    1       24.65% / 88.27             26.74% / 78.79
+    2       24.49% / 86.04             26.85% / 72.94
+
+At 0.5 the accuracy is still climbing (+0.11 from ep1) while perplexity falls another 5.85. At 1.0 the accuracy was already
+flat by epoch 2 (-0.16) with perplexity falling more slowly. Same data, same seed, same number of steps: only the size of
+each step changed, and the two curves have different shapes, not just different heights.
+
+That is the strongest form this evidence can take before epoch 3: a shape difference is harder to explain by noise than a
+level difference, though one seed still cannot price it (1.89 pp spread for this rule).
+
+Still not a verdict. Epoch 3 and the three-branch comparator decide, and Z1 remains "recovers by more than 0.5 pp".
