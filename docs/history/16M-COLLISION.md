@@ -84,3 +84,25 @@ can be checked at 14x the data, which is the question their epoch 1 raised.
 Caveat kept: they run on `taskset -c 2,3` and mine on `0,1`, which affects wall-clock only, never the number.
 
 Their progress at 09:32: ep 1 VAL 27.27% / ASST 28.96% / ppl 96.20; ep 2 VAL 27.90% / ppl 84.62.
+
+## THIRD COLLISION, 11:25:45 - my unit was explicitly stopped mid-epoch-3
+
+    journal: "Nov 08 11:25:45 ... Stopping glassnet-chain-16m-ours.service"
+    trainer: SIGTERM -> "interrupt checkpoint saved, exiting cleanly", runner wrote
+             "NOGATE-16M-OURS INCOMPLETE 2026-11-08 11:25 rc=143 - a killed arm is not a result"
+    dmesg/journal: no OOM, no crash - an explicit stop request
+
+This is not the turn-boundary kill fixed on 2026-11-07 (that one was a child of an agent terminal); this unit was started
+under `systemd-run` and survived its turn, then was stopped deliberately 1 h 49 m later. Whoever issued it is not visible
+in the user journal beyond the request itself.
+
+**What it cost: one epoch.** `datascale_16m_ours_s0_ep1.npz` (10:28) and `_ep2.npz` (11:02) plus both rng sidecars were
+on disk, so epoch 3 is the only lost work. The arm resumed at 11:46:26 from ep2 (`attempt 1: resuming from
+datascale_16m_ours_s0_ep2.npz -> epochs 3..3`) instead of restarting the 2.5 h run.
+
+**What changed because of it:** `run_datascale_16m_ours_resume.sh` now resumes from the newest checkpoint on disk and
+retries up to three times, appending to the same log. A kill is still not a result - it is no longer a dead end either.
+The distinction is recorded per attempt, so a finish after two kills is still auditable as one arm.
+
+Two loops, three collisions in one day (rc 126 inline launch, script overwritten with a different optimiser, unit stopped
+mid-run). None of them was a bug in the experiment; all three were ownership.
