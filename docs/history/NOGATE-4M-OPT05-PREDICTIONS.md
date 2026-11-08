@@ -52,3 +52,16 @@ The only other textual difference is the `${RESUME_ARGS[@]}` placeholder, which 
 
 So the step size is the only variable that reaches the weights, which is exactly the condition W1 needs. If the arm is
 killed and retried, later attempts resume from a checkpoint of the SAME configuration, so the comparison stays clean.
+
+## INTERIM 16:30 - epoch 1 already shows the effect at 4M, which W1's falsifier did not expect
+
+    4M, epoch 1     opt-lr 1.0 (23.74 arm)   23.11%   ppl 106.06
+                    opt-lr 0.5 (this arm)    24.83%   ppl 102.96      -> +1.72 pp, -3.10 ppl
+
+W1's falsifier was: "inside 23.24-24.74 means the step effect is scale-dependent, biting at 16M's 187,500 updates and not
+at 4M's 46,875". One epoch in, this arm is already **above** that band, so the scale-dependence hypothesis is heading for
+a miss: the step size appears to matter at 4M too, and therefore at every rung the ladder ever ran.
+
+Not a verdict: one epoch of three, and the twin climbed 23.11 -> 23.75 -> 23.74 while this arm has two more epochs to go.
+What it does already say is that the caveat now on STATUS - "the ladder's absolute levels are depressed by its step" - is
+likely to hold at the rung the ladder leans on, not just at 16M.
