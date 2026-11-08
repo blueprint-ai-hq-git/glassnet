@@ -65,3 +65,16 @@ a miss: the step size appears to matter at 4M too, and therefore at every rung t
 Not a verdict: one epoch of three, and the twin climbed 23.11 -> 23.75 -> 23.74 while this arm has two more epochs to go.
 What it does already say is that the caveat now on STATUS - "the ladder's absolute levels are depressed by its step" - is
 likely to hold at the rung the ladder leans on, not just at 16M.
+
+## INTERIM 16:45 - epoch 2, the effect is growing rather than fading
+
+    epoch   1.0 twin VAL / ppl     0.5 arm VAL / ppl
+    1       23.11% / 106.06        24.83% / 102.96
+    2       23.75% /  97.x         25.77% /  89.85        -> +2.02 pp at the same epoch
+
+The twin's own epoch-1-to-2 gain was +0.64 pp; this arm's was +0.94 pp, and its perplexity is now 89.85 against the twin's
+95.99 final. So the smaller step is not merely starting higher - it is still climbing faster two epochs in.
+
+Still one epoch to go, and W1 needs the finished arm. But the shape now argues against the "scale-dependent" reading even
+more strongly than epoch 1 did: at 46,875 updates the step size is worth about 2 pp, so the ladder's levels were depressed
+at every rung.
