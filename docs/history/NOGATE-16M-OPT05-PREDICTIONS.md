@@ -53,3 +53,32 @@ and a first epoch above the other arm's *final* is exactly the shape that has mi
 verdict waits for epoch 3 and `compare_16m_optimisers.py`, which already has the three Z1 branches written and tested.
 
 Recorded now, before epochs 2 and 3, so the reading cannot be reversed after the fact.
+
+## IMPLICATION FOUND WHILE THIS ARM RUNS: the whole gates-off ladder used the step size under test
+
+Grepped every gates-off ladder runner rather than assuming (`lens/scripts/`):
+
+    run_datascale_500k_nogate_s0.sh    --opt-lr 1.0
+    run_datascale_2m_nogate.sh         --opt-lr 1.0
+    run_datascale_4m_nogate.sh         --opt-lr 1.0
+    run_datascale_4m_nogate_ep6.sh     --opt-lr 1.0
+    run_datascale_8m_nogate.sh         --opt-lr 1.0
+    run_datascale_4m_nogate_seeds.sh   --opt-lr 1.0
+
+So **every published rung of the gates-off ladder - 22.05 / 23.12 / 23.74 / 23.92 / 24.51 - ran at the step size this
+probe is testing as too large.** The one place 0.5 was ever measured is the 3-seed sweep at 1.5M windows and 12 epochs
+(`lens/runs/OPT-VS-SGD.txt`), which is where the +0.78 pp / 1.89 pp spread figures come from.
+
+What that does and does not damage, stated before the probe finishes:
+
+* **Deltas between rungs are probably safe.** Every rung shares the same step, so a constant handicap cancels in
+  4M -> 8M (+0.77) and 2M -> 4M (+0.62). What is *not* safe is any claim that the ladder's absolute levels are what this
+  configuration can reach - if 0.5 is better, every rung sits below its own potential.
+* **The comparison against plain SGD is not safe at all.** That pair differs in step size as well as rule, which is why
+  today's -3.72 pp was ambiguous from the start. The probe is what makes it unambiguous.
+* **It does not retroactively invalidate the 3-seed sweep** (that one used 0.5), but it does mean the sweep and the ladder
+  were never measuring the same configuration, and no sentence should mix their numbers.
+
+If Z1 holds at epoch 3, the honest next step is a step-size check at one ladder rung (4M is cheapest, ~25 min) before any
+of these absolute levels is quoted as the configuration's ceiling. That is a decision for Yahya, not something to launch
+silently.
