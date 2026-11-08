@@ -1562,8 +1562,11 @@ def main():
     log("  --- concept fidelity audit (does each name mean what it says?) ---")
     aud = lens.audit(net._net, Xva[:4000], concepts=concepts)
     for c in aud["concepts"]:
-        au = "None" if c["auroc"] is None else f"{c['auroc']:.4f}"
-        fr = "None" if c["fires"] is None else f"{c['fires']:.3f}"
+        # 5 dp, not 4/3: at 4 dp a value of 0.54997 printed as 0.5500 and a fires rate of 0.0196 printed as 0.020, so three
+        # historical lines read as PASS-like numbers beside a FAIL verdict. A verdict must never contradict the numbers
+        # printed next to it, even when the gap is in the sixth decimal.
+        au = "None" if c["auroc"] is None else f"{c['auroc']:.5f}"
+        fr = "None" if c["fires"] is None else f"{c['fires']:.5f}"
         log(f"     {c['name']:<22} AUROC {au:>7}  fires {fr:>6}  {'PASS' if c['pass'] else 'FAIL'}")
     log(f"     -> {aud['n_pass']}/{aud['n_concepts']} pass   coverage {aud['coverage']*100:.2f}%")
 
