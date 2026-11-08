@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OURS = ROOT / "lens/runs/DATASCALE-16M-OURS.txt"
 SGD = ROOT / "lens/runs/DATASCALE-16M-NOGATE.txt"
+OURS05 = ROOT / "lens/runs/DATASCALE-16M-OURS05.txt"
 GAP_500K = 2.24      # ours 22.05 vs SGD 19.81 at 500k
 EP_RE = re.compile(r"^\s+ep (\d+)/(\d+)\s+loss\s+([0-9.]+).*?VAL ppl ([0-9.]+) acc ([0-9.]+)%")
 ASST_RE = re.compile(r"ASST\(by-position\) ppl [0-9.]+ acc ([0-9.]+)%")
@@ -83,11 +84,25 @@ def arm(log: Path, label: str, want: str):
 
 def main() -> int:
     print("16M MATCHED PAIR - plain SGD vs our step rule (prediction: ours wins, by < 2.24 pp)")
-    a = arm(OURS, "ours (relgrad)", "OURS STEP RULE")
-    b = arm(SGD, "SGD ", "standard")
+    a = arm(OURS, "ours   (opt-lr 1.0)", "OURS STEP RULE")
+    b = arm(SGD, "SGD    (lr 0.4)    ", "standard")
+    c = arm(OURS05, "ours05 (opt-lr 0.5)", "OURS STEP RULE")
     if not a or not b:
         print("\nUNDETERMINED - both arms must have finished before any comparison exists.")
         return 0
+    # Z1, from NOGATE-16M-OPT05-PREDICTIONS.md, written before the 0.5 arm ran: accuracy recovers by > 0.5 pp.
+    if c:
+        rec = c["val"] - a["val"]
+        print(f"\n  Z1 step-size probe: 0.5 {c['val']:.2f}% vs 1.0 {a['val']:.2f}%  ->  {rec:+.2f} pp")
+        if rec > 0.5:
+            print("  Z1 PASS - the smaller step recovers accuracy by more than 0.5 pp; the overshoot reading stands.")
+        elif rec > 0:
+            print("  Z1 WEAK - it recovers, but by less than the 0.5 pp the prediction required.")
+        else:
+            print("  Z1 FAIL - halving the step does not recover accuracy: the gap is the rule, not its step size.")
+        print(f"  for reference, both our arms are still {c['val'] - b['val']:+.2f} / {a['val'] - b['val']:+.2f} pp vs SGD")
+    else:
+        print("\n  Z1 step-size probe: pending (0.5 arm has no finished epoch)")
     delta = a["val"] - b["val"]
     print(f"\n  ours {a['val']:.2f}%  vs  SGD {b['val']:.2f}%   delta {delta:+.2f} pp   (500k delta was {GAP_500K:+.2f})")
     if delta <= 0:
