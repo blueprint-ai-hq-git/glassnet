@@ -40,3 +40,24 @@ T5  concepts >= 36.
 
 4M windows, 3 epochs, seed 0 - the same ~25-30 min shape as the other 4M arms. One seed: this arm locates a crossing to
 within a rung, it does not price either rule's spread. Gates off, width d=256, unchanged.
+
+## Comparability, verified against the 16M SGD arm before the result lands (20:30)
+
+The crossing claim is only worth anything if this arm differs from the other loop's 16M SGD arm in the corpus size alone. Read
+from both logs' own header blocks:
+
+    field                         theirs (16M SGD)            mine (4M SGD)
+    METHOD                        standard (plain SGD)        standard (plain SGD)
+    STEP RULE                     plain SGD, lr 0.4 -> 0.2    plain SGD, lr 0.4 -> 0.2
+    model                         d=256, K=36, 3,811,534       d=256, K=36, 3,811,534
+    vocab / window                12,002 / 32                 12,002 / 32
+    cached corpus                 294,225,090 tokens          294,225,090 tokens
+                                      740,666 conversations       740,666 conversations
+    assistant-only ratio (by pos) 71.0%                       71.0%
+    window cap                    16,000,000                  4,000,000
+    windows/val                   16,000,000 / 87,035         4,000,000 / 87,035
+
+Every field matches except the window cap and the two quantities derived from it (turn-boundary count 10,023 vs 4,650, and
+tokens/param 134.33 vs 33.58). So a difference between the two arms is a data-scale difference, not a config difference - which
+is exactly what the crossing needs to be a fair comparison. Sources: `lens/runs/DATASCALE-16M-NOGATE.txt:75-131` (their block)
+and `lens/runs/DATASCALE-4M-SGD.txt` (mine, started 20:25:02).
