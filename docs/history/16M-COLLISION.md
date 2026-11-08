@@ -46,3 +46,18 @@ guarding against.
 * Its SGD 16M run is legitimate work and is being left alone. When it finishes it must be published as its own arm
   (`datascale_16m_std_s0`), **not** graded against Y1-Y5, and not merged into the gates-off ladder's table.
 * My ours/relgrad 16M arm is prepared and will run after that trainer exits (one trainer at a time on a 6 GB card).
+
+## Their run's numbers, recorded as theirs (do not merge into the ladder)
+
+Measured from the mixed log at 09:15, and attributed to the other loop's plain-SGD configuration:
+
+    ep 1/3  loss 4.7671  concept 0.8258  train 25.97%   VAL ppl 96.20  acc 27.27%   ASST 28.96%  (28:48 elapsed)
+
+Two reasons this must not be read as a ladder result: the optimiser is plain SGD (this ladder uses our relgrad rule),
+and no matched rung exists - the closest this ladder has is 8M *relgrad* at 24.51% VAL, which differs in both optimiser
+and data. What it does say, and only as a hypothesis to test properly: plain SGD at 16M is already well above our
+relgrad number at 8M, which is the opposite direction from 500k (ours 22.05 vs SGD 19.81, ours +2.24 pp). If that
+holds, the relative advantage of our step rule shrinks with data - worth a matched arm, not a sentence.
+
+Its tag is `datascale_16m_nogate`, log `DATASCALE-16M-NOGATE.txt` (sha of its script: 02592ed024f22d45..., commit
+064b9b9). No verdict, no threshold, no publish until it is a properly registered arm.
