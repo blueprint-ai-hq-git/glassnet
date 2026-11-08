@@ -57,13 +57,30 @@ trap cleanup EXIT INT TERM
 say "===== NOGATE-16M-OURS05 start (predictions: docs/history/NOGATE-16M-OPT05-PREDICTIONS.md) vram_free=${free_mb}MiB"
 say "----- ours seed 0 : --method ours --opt-lr 0.5 --no-gates --max-windows 16000000 (step probe at 16M; sweep's preferred --opt-lr)  $(date '+%H:%M:%S')"
 
-CHAT_DATA_DIR="$PWD/data/chat/prepared_mix_ctrl_honest" taskset -c 0,1 nice -n 19 ionice -c3 \
-  .venv-gpu/bin/python3 -u lens/scripts/train_chat.py --d 256 --window 32 --epochs 3 --batch 256 \
-  --lr 0.4 --lr-decay 0.5 --lam-concept 0.3 --lam-act 0.0 --seed 0 --device gpu --assistant-only \
-  --train-turn-end --max-windows 16000000 --gate-tol 0.05 \
-  --out "$TAG" --method ours --opt-lr 0.5 --no-gates >> "$LOG" 2>&1
-rc=$?
-say "  exit=$rc"
+# RETRY LOOP (added 13:35 after the SECOND external kill in two hours): `stop_all.sh` in this repo does
+# `pkill -TERM -f "[t]rain_chat"`, which kills ANY trainer, and something outside this loop is invoking it. A kill is not
+# a result; it should not be a dead end either. Each attempt resumes from the newest epoch checkpoint on disk, so three
+# attempts cost at most one epoch of work instead of the whole arm.
+for attempt in $(seq 1 3); do
+  last=0
+  for e in 1 2 3; do [ -e "$SAVED/${TAG}_ep${e}.npz" ] && last=$e; done
+  if [ "$last" -ge 3 ]; then say "  attempt $attempt: ep3 already on disk"; break; fi
+  if [ "$last" -eq 0 ]; then
+    say "  attempt $attempt: from scratch  $(date '+%H:%M:%S')"
+    RESUME_ARGS=()
+  else
+    say "  attempt $attempt: resuming from ${TAG}_ep${last}.npz -> epochs $((last+1))..3  $(date '+%H:%M:%S')"
+    RESUME_ARGS=(--resume "$SAVED/${TAG}_ep${last}.npz" --resume-ep "$last")
+  fi
+  CHAT_DATA_DIR="$PWD/data/chat/prepared_mix_ctrl_honest" taskset -c 0,1 nice -n 19 ionice -c3 \
+    .venv-gpu/bin/python3 -u lens/scripts/train_chat.py --d 256 --window 32 --epochs 3 --batch 256 \
+    --lr 0.4 --lr-decay 0.5 --lam-concept 0.3 --lam-act 0.0 --seed 0 --device gpu --assistant-only \
+    --train-turn-end --max-windows 16000000 --gate-tol 0.05 \
+    --out "$TAG" --method ours --opt-lr 0.5 --no-gates "${RESUME_ARGS[@]}" >> "$LOG" 2>&1
+  rc=$?
+  say "  attempt $attempt exit=$rc"
+  [ "$rc" -eq 0 ] && [ -e "$SAVED/${TAG}_ep3.npz" ] && break
+done
 
 ag=$(grep -c "agreement step" "$LOG" 2>/dev/null || true); ag=${ag:-0}
 gs=$(grep -c "    gate step" "$LOG" 2>/dev/null || true); gs=${gs:-0}
