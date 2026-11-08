@@ -76,3 +76,28 @@ perplexity stays low or keeps improving. SGD, with decaying steps, should keep c
 
 Falsifier: if ours climbs strongly across epochs 2-3, the overshoot story is wrong and the epoch-1 gap is something else
 (an unlucky seed at this scale, or relgrad simply needing a smaller step) - not this mechanism.
+
+## The gap has to be read against a seed spread this project already measured - and I nearly over-read it
+
+Before quoting "SGD is 2.62 pp ahead" as if it were decisive, the existing three-seed optimiser sweep matters
+(`docs/history/PUBLIC-NUMBER-AUDIT.md:73-74`, source `lens/runs/OPT-VS-SGD.txt`, 1,500,000 windows, 12 epochs):
+
+    our relgrad --opt-lr 0.5   29.32 / 29.03 / 27.43   mean 28.59%   spread 1.89
+    plain SGD  --lr 1.0        27.99 / 27.68 / 27.76   mean 27.81%   spread 0.31
+
+Two things follow, both inconvenient for a clean story:
+
+1. **The step rule is the noisy one** (1.89 pp across seeds) while SGD is stable (0.31 pp). A single-seed gap of 2.62 pp
+   is only ~1.4x the spread of the rule it favours against - suggestive, not decisive. My interim note above said SGD is
+   "2.62 pp ahead"; with this spread in hand the accurate sentence is "2.62 pp ahead on one seed, against a rule whose
+   seed spread is 1.89 pp".
+2. **The +0.78 pp public claim and the +2.24 pp claim live in different regimes.** +0.78 is a 3-seed mean at 1.5M windows
+   and 12 epochs, and the project's own summary calls it "level with SGD, not a win" because the advantage sits inside
+   relgrad's spread. +2.24 is one seed at 500k windows and 3 epochs. Neither is wrong; quoting either without its regime
+   and n is.
+3. **This 16M pair matches neither**: my arm runs `--opt-lr 1.0` (not 0.5) and their SGD runs `--lr 0.4` (not 1.0). So it
+   is a third regime, not a replication of the sweep.
+
+So the honest expectation for the 16M pair is not "ours should win by < 2.24"; it is "ours and SGD should be within about
+2 pp of each other, and one seed cannot resolve a difference smaller than relgrad's ~1.9 pp seed spread". Any conclusion
+stronger than that from this pair would need seeds 1 and 2 at the same rung.
