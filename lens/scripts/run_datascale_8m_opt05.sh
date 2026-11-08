@@ -55,7 +55,7 @@ cleanup() { [ -e "$CLAIM" ] && grep -q "^owner: run_datascale_8m_opt05" "$CLAIM"
 trap cleanup EXIT INT TERM
 
 say "===== NOGATE-8M-OPT05 start (predictions: docs/history/NOGATE-8M-OPT05-PREDICTIONS.md) vram_free=${free_mb}MiB"
-say "----- ours seed 0 : --method ours --opt-lr 0.5 --no-gates --max-windows 8000000 (step probe at 16M; sweep's preferred --opt-lr)  $(date '+%H:%M:%S')"
+say "----- ours seed 0 : --method ours --opt-lr 0.5 --no-gates --max-windows 8000000 (8M step probe at opt-lr 0.5 vs the 24.51 twin)  $(date '+%H:%M:%S')"
 
 # RETRY LOOP (added 13:35 after the SECOND external kill in two hours): `stop_all.sh` in this repo does
 # `pkill -TERM -f "[t]rain_chat"`, which kills ANY trainer, and something outside this loop is invoking it. A kill is not
