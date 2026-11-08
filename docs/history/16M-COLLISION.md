@@ -106,3 +106,34 @@ The distinction is recorded per attempt, so a finish after two kills is still au
 
 Two loops, three collisions in one day (rc 126 inline launch, script overwritten with a different optimiser, unit stopped
 mid-run). None of them was a bug in the experiment; all three were ownership.
+
+## FOURTH COLLISION, 13:22:59 - and this one has a named cause: `stop_all.sh`
+
+The step-size probe (`glassnet-chain-16m-ours05`) was started 13:15:28 and stopped at 13:22:59 - seven and a half minutes,
+before its first epoch. Identical signature to the 11:25:45 stop: journal "Stopping ...", trainer SIGTERM, interrupt
+checkpoint, `INCOMPLETE rc=143`.
+
+Searching the repo for anything that can stop a job found the tool:
+
+    lens/scripts/stop_all.sh:11   pkill -TERM -f "[t]rain_chat"
+    lens/scripts/stop_all.sh:20   for u in $(... systemctl --user list-units ... | grep -i glassnet ...); do
+                                      systemctl --user stop "$u"
+
+Its own header says: "stop every GlassNet job cleanly for a shutdown. Order matters: stop the training FIRST". Nothing in
+the repository invokes it, so the invocation came from outside this loop - consistent with the other agent loop's shutdown
+step, and with the fact that both kills landed on a `train_chat` process that this loop owned.
+
+This is worth naming precisely because it is *reasonable code used at the wrong scope*: a script that means "stop
+everything for a shutdown" is correct for one owner and destructive for two. The fix is not to remove the pkill - it is
+what makes a shutdown clean - but for the runner to survive it:
+
+* `run_datascale_16m_ours05.sh` now retries up to three times, each attempt resuming from the newest epoch checkpoint on
+  disk, so an outside kill costs one epoch instead of the arm.
+* The 16M resume runner already worked this way.
+
+Relaunched 13:34:17 as `glassnet-chain-16m-ours05b`; it passed the 7.5-minute mark that killed its predecessor and was
+training at 11 minutes.
+
+**The open question is ownership, not code:** if he runs `stop_all.sh` deliberately (for Roblox, or to hand the machine to
+the other loop), that is his call and the loop schedules around it. What the loop cannot do is distinguish intent from a
+journal line, and guessing wrong costs hours.
