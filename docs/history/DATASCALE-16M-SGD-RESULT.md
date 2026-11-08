@@ -101,3 +101,16 @@ Two things follow, both inconvenient for a clean story:
 So the honest expectation for the 16M pair is not "ours should win by < 2.24"; it is "ours and SGD should be within about
 2 pp of each other, and one seed cannot resolve a difference smaller than relgrad's ~1.9 pp seed spread". Any conclusion
 stronger than that from this pair would need seeds 1 and 2 at the same rung.
+
+## INTERIM 11:15 - epoch 2, and the overshoot prediction is holding so far
+
+    epoch          ours VAL   ours ppl   ours ASST      SGD VAL   SGD ppl
+    1              24.65%     88.27      26.57%         27.27%    96.20
+    2              24.49%     86.04      26.36%         27.90%    84.62
+
+Ours: accuracy **-0.16 pp** from epoch 1 to 2 while perplexity fell **2.23** (88.27 -> 86.04). SGD: accuracy **+0.63 pp**
+and perplexity fell 11.58. That is the signature predicted at 10:45 - "its accuracy should plateau or fall while its
+perplexity stays low" - and it is consistent with a fixed-size unit step overshooting at this scale. It is also, still, two
+epochs.
+
+Epoch 2 took 2,051 s. One epoch left; the pair verdict waits for it and for `compare_16m_optimisers.py`.
