@@ -33,3 +33,14 @@ X5  concepts >= 36.
 
 One seed (spread 1.89 pp for this rule), so X1's band is wide on purpose. It does not re-run 500k or 2M at 0.5; those stay
 at the old step and must be labelled so.
+
+## INTERIM 17:45 - epoch 1 lands inside X1's band, at 41:45 elapsed under heavy contention
+
+    8M, epoch 1     opt-lr 1.0 (twin)   23.46%   ppl 95.71
+                    opt-lr 0.5 (this)    25.91%   ppl 88.57      -> +2.45 pp, -7.14 ppl
+
+X1 was 25.7-27.3 (the constant-handicap reading: 24.51 + 1.2..2.8). Epoch 1 sits at 25.91, inside the band with two
+epochs to go - though a finished arm is the only thing X1 is about.
+
+Note for the record: this epoch took 41:45 at 125% CPU because another loop's `train_scan.py` has held ~820% of the machine
+for hours. The slowdown is contention, not the arm; epoch times here are upper bounds.
