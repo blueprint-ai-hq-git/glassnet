@@ -62,3 +62,18 @@ This is a mechanism consistent with the data, not a proof of it: one seed, and a
   gap exceeds that, which is why it is reported as a real reversal rather than a wobble - but two seeds would settle it.
 * Not a claim about the gates (still off here) or about width (still d=256).
 * The 37.37% headline is unaffected: it was produced by plain SGD, not by this rule.
+
+## Provenance, checked after publication rather than before it
+
+I published this arm's numbers and only then ran `verify_wall_ab_ckpt.py` on both logs. That order was wrong; the result is
+clean, so it is recorded here rather than as a correction:
+
+    datascale_16m_ours_s0   24.58%  ppl 84.47  35/36  params 3,811,534  best=ep3  sha True  arrays True  meta: seed ok,
+                            direct=off/False, ep3            -> 0 problems
+    datascale_16m_nogate    28.30%  ppl 80.15  36/36  params 3,811,534  best=ep3  sha True  arrays True  meta True
+                                                              -> 0 problems
+
+So both 16M numbers quoted on STATUS rest on checkpoints that match the log lines that carry them, including the
+resumed arm - whose ep1/ep2 came from before the external stop and whose ep3 came after the resume. The verifier reads the
+mixed log correctly because it skips blocks without a final line (the killed attempt wrote none).
+Lesson kept: provenance is cheap (seconds, CPU only) and belongs BEFORE the public edit, not after it.
