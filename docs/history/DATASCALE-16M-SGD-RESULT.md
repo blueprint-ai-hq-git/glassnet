@@ -51,3 +51,28 @@ often right, which is the opposite of what the perplexity would suggest and wort
 **This is one epoch of three and is NOT a verdict.** Two epochs remain, the ordering already flipped once today between
 rungs, and no delta may be quoted until all three finish and `compare_16m_optimisers.py` applies the pre-named rule.
 Recorded now, before epochs 2 and 3, precisely so the final claim cannot be read backwards.
+
+## Is the ppl/accuracy split an artefact of the metric? Checked: no
+
+The two runs share one evaluation path. `train_chat.py` has no branch on the optimiser anywhere in the validation code -
+`--opt {sgd,relgrad}` selects only the update rule (`lens/opt.py`: `w <- w - lr * g / (||g||_2 + eps)` for relgrad), and
+`val_asst_acc` is computed from the same counts (`train_chat.py:1364`) for both arms. So ours really did learn weights that
+give lower perplexity and lower argmax accuracy on the same held-out set; the metric did not do it.
+
+Honest caveat about the pair: the two rules carry their own step-size parameter, and it is not the same number. SGD uses
+`--lr 0.4` with decay 0.5; relgrad uses `--opt-lr 1.0`, a unit-norm step in weight space, and its own header says `--lr` is
+unused. So "same hyperparameters, different rule" would be wrong to claim - the comparison is between two complete
+optimisers, each with the step size its rule requires.
+
+## One testable consequence, written before epochs 2 and 3
+
+If relgrad's constant-size step is overshooting at this data scale - 187,500 updates of fixed norm 1.0 per tensor, where
+SGD's steps shrink as the gradient shrinks - then its accuracy should PLATEAU OR FALL across epochs 2-3 while its
+perplexity stays low or keeps improving. SGD, with decaying steps, should keep climbing.
+
+    prediction (before ep2/ep3):
+      * ours: ep3 VAL <= ep2 VAL + 0.3 pp, and ep3 ppl <= ep2 ppl
+      * SGD:  ep3 VAL >  ep2 VAL (it went 27.27 -> 27.90, so a third rise is the expected shape)
+
+Falsifier: if ours climbs strongly across epochs 2-3, the overshoot story is wrong and the epoch-1 gap is something else
+(an unlucky seed at this scale, or relgrad simply needing a smaller step) - not this mechanism.
