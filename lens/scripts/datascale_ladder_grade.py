@@ -35,6 +35,15 @@ SPECS = {
         "prev": {"name": "gated 500k @ seed 0", "val": 20.81, "ppl": 171.47, "train_acc": 22.25,
                  "file": ROOT / "lens/runs/DATASCALE-500K.txt", "line": 392},
     },
+    "nogate16m_opt05": {
+        "log": ROOT / "lens/runs/DATASCALE-16M-OURS05.txt",
+        "pred": "docs/history/NOGATE-16M-OPT05-PREDICTIONS.md",
+        "expect_method": "OURS STEP RULE",
+        # Z2 lands 24.5-28.5; Z3 ppl <= 86.0; Z5 concepts >= 36; C1 strict above the 1.0 arm's 24.58
+        "c1_min": 24.58, "c1_strict": True, "band": (24.5, 28.5), "c2_max": 86.0, "c3_min": 36, "c4": True,
+        "prev": {"name": "ours opt-lr 1.0", "val": 24.58, "ppl": 84.47, "train_acc": 34.25,
+                 "file": ROOT / "lens/runs/DATASCALE-16M-OURS.txt", "line": 226},
+    },
     "nogate16m": {
         # NOT DATASCALE-16M-NOGATE.txt: that log is being written by the other agent loop's plain-SGD 16M run
         # (my script was replaced there at 08:46:33, commit 064b9b9). This ladder's arm is ours/relgrad, logged here.
