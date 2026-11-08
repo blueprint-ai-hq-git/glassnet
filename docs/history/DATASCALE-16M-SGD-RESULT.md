@@ -35,3 +35,19 @@ the step rule as an unconditional improvement needs rewriting.
 3 epoch checkpoints plus a best checkpoint on disk under `datascale_16m_nogate_*`. The log is a mixed file (it also
 holds this ladder's killed 16M attempt from 21:52), which is why both the arm registry and the ladder grader now refuse
 to read a single METHOD line from it - see `docs/history/16M-COLLISION.md`.
+
+## INTERIM 10:30 - epoch 1 of the pair, and it points against my prediction
+
+My arm's first epoch finished (`DATASCALE-16M-OURS.txt`, 53:58 elapsed, 180% CPU):
+
+    epoch 1    ours (relgrad)   VAL 24.65%   ASST 26.57%   ppl 88.27
+    epoch 1    SGD             VAL 27.27%   ASST 28.96%   ppl 96.20
+
+So after one epoch of identical data, the plain-SGD arm is **2.62 pp ahead** on held-out accuracy. My written prediction was
+that our rule would still win, by less than the 2.24 pp it won at 500k; on this epoch it is losing by more than that.
+Note the split: ours has the better perplexity (88.27 vs 96.20) and the worse accuracy - it is more confident and less
+often right, which is the opposite of what the perplexity would suggest and worth watching across epochs 2-3.
+
+**This is one epoch of three and is NOT a verdict.** Two epochs remain, the ordering already flipped once today between
+rungs, and no delta may be quoted until all three finish and `compare_16m_optimisers.py` applies the pre-named rule.
+Recorded now, before epochs 2 and 3, precisely so the final claim cannot be read backwards.
