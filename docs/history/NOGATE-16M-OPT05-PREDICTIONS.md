@@ -36,3 +36,20 @@ Z5  CONCEPTS >= 36.
 * It is not the matched pair - the matched pair is the running arm against the other loop's SGD arm. This is a
   within-rule step-size probe at the same data, and it is reported as such.
 * It does not test the gates (still off) and does not test width (still d=256).
+
+## INTERIM 15:00 - epoch 1 recovers 2.09 pp at the smaller step (NOT a verdict)
+
+    arm                  ep1 VAL   ep1 ASST   ep1 ppl
+    opt-lr 1.0            24.65%     26.57%    88.27
+    opt-lr 0.5            26.74%     28.56%    78.79     <- this arm, epoch 1 of 3
+    plain SGD (lr 0.4)    27.27%     28.96%    96.20
+
+Z1 asked for "recovers by more than 0.5 pp": at epoch 1 the smaller step recovers **2.09 pp**, and it also drops perplexity
+by 9.48. That is a large move for a single hyperparameter and it is the direction the overshoot reading predicted - the
+1.0 step was too big for 187,500 updates.
+
+It is still **one epoch of three**, and this arm is not yet comparable to the finished ones: the 1.0 arm finished at 24.58%,
+and a first epoch above the other arm's *final* is exactly the shape that has misled this project before (200k, 4M). The
+verdict waits for epoch 3 and `compare_16m_optimisers.py`, which already has the three Z1 branches written and tested.
+
+Recorded now, before epochs 2 and 3, so the reading cannot be reversed after the fact.
