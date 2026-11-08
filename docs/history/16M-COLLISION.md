@@ -61,3 +61,26 @@ holds, the relative advantage of our step rule shrinks with data - worth a match
 
 Its tag is `datascale_16m_nogate`, log `DATASCALE-16M-NOGATE.txt` (sha of its script: 02592ed024f22d45..., commit
 064b9b9). No verdict, no threshold, no publish until it is a properly registered arm.
+
+## The collision accidentally yields a matched pair: SGD vs our rule at exactly 16M
+
+Diffed the two runner scripts' trainer invocations at 09:32, with `--seed`, `--out` and `--max-windows` normalised:
+
+    theirs (064b9b9):  --d 256 --window 32 --epochs 3 --batch 256 --lr 0.4 --lr-decay 0.5 --lam-concept 0.3
+                       --lam-act 0.0 --seed 0 --device gpu --assistant-only --train-turn-end --no-gates
+                       --max-windows 16000000 --out datascale_16m_nogate
+    mine (ours):       identical, plus --method ours --opt-lr 1.0, plus --gate-tol 0.05
+
+`--gate-tol` is inert under `--no-gates` (it only sets the gap-gate tolerance, and the gate is off), and `--lr 0.4` is
+explicitly unused by the relgrad rule (the trainer says so in its own header). So the two runs differ in the optimiser,
+which is the variable the comparison is about, and in nothing else that reaches the weights: same corpus
+(`prepared_mix_ctrl_honest`), same 16,000,000 windows, same seed 0, same epochs, same batch, same lam-concept,
+assistant-only, turn-end.
+
+That makes the pair publishable as a controlled optimiser comparison at 16M - the first time this project has had one at
+a rung where the ladder is still climbing. It also means the existing 500k comparison (ours 22.05 vs SGD 19.81, +2.24 pp)
+can be checked at 14x the data, which is the question their epoch 1 raised.
+
+Caveat kept: they run on `taskset -c 2,3` and mine on `0,1`, which affects wall-clock only, never the number.
+
+Their progress at 09:32: ep 1 VAL 27.27% / ASST 28.96% / ppl 96.20; ep 2 VAL 27.90% / ppl 84.62.
