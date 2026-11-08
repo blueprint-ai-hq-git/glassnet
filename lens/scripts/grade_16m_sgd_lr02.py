@@ -42,7 +42,14 @@ def main(path=None):
     f = fin[-1]
     ppl, val, cpass, ctot = float(f.group(1)), float(f.group(2)), int(f.group(3)), int(f.group(4))
     n_ep, n_tot = eps[-1].group(1), eps[-1].group(2)
-    gate = sum(1 for l in lines if "agreement-step" in l or "gate-step" in l)
+    # The log carries its own authoritative summary: "MECHANICAL: agreement-step lines=0  gate-step lines=0".
+    # Counting substring hits instead made THIS grader report FAIL on a clean run, because the summary line itself
+    # contains both phrases. Read the summary; only fall back to counting real violation lines if it is absent.
+    mech = re.search(r"MECHANICAL: agreement-step lines=(\d+)\s+gate-step lines=(\d+)", "\n".join(lines))
+    if mech:
+        gate = int(mech.group(1)) + int(mech.group(2))
+    else:
+        gate = sum(1 for l in lines if "agreement step" in l or re.match(r"^    gate step", l))
     method_ok = any("METHOD: standard" in l for l in lines)
     print(f"result: VAL {val}%  ppl {ppl}  concepts {cpass}/{ctot}  ({n_ep}/{n_tot} epochs)")
     d = round(val - BASE_VAL, 2)
