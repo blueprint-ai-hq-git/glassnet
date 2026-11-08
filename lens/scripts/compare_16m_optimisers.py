@@ -83,7 +83,8 @@ def arm(log: Path, label: str, want: str):
 
 
 def main() -> int:
-    print("16M MATCHED PAIR - plain SGD vs our step rule (prediction: ours wins, by < 2.24 pp)")
+    print("16M THREE-ARM: plain SGD, our rule at opt-lr 1.0, our rule at opt-lr 0.5")
+    print("  the pair verdict (ours 1.0 vs SGD) is already known: PREDICTION FALSIFIED at -3.72 pp")
     a = arm(OURS, "ours   (opt-lr 1.0)", "OURS STEP RULE")
     b = arm(SGD, "SGD    (lr 0.4)    ", "standard")
     c = arm(OURS05, "ours05 (opt-lr 0.5)", "OURS STEP RULE")
