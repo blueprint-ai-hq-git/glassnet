@@ -14,6 +14,10 @@ prevented two runs sharing a prefix.
 ## Fix
 - The driver now takes `CK_PREFIX` from the environment (`CK_PREFIX=scan6`), so a run's checkpoint names
   follow its label rather than a constant baked into the file.
+- **Correction to this document's first version:** it claimed the fix was already in when it was not. The
+  first patch attempt changed the save path but never defined `CK`, which would have made the driver crash
+  with a NameError on its next checkpoint. That was caught by verifying the patch instead of trusting it,
+  and the definition is now in place and the file compiles.
 - `run_scan6.sh` pins `CK_PREFIX=scan6`, and the comment records why it must never share a prefix.
 - The 15 misnamed files were RENAMED (moved, not deleted) to `scan6_ep*.npz` with a sha256 receipt in
   `lens/runs/SCAN6-CKPT-RENAME.txt`.

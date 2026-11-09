@@ -12,6 +12,10 @@ from lens.scan_batched import train_step, renorm_recurrent
 IDS = "data/chat/prepared_mix_ctrl_honest/ids_v12000.npy"
 VOCAB = "data/chat/prepared_mix_ctrl_honest/vocab_v12000.json"
 LOG = os.environ.get("LOG", "lens/runs/SCAN-RUN5.txt")
+# checkpoint prefix comes from the environment: a run must never share a prefix with another run,
+# because writing over a previous run's names is a silent deletion (see docs/history/CKPT-OVERWRITE-INCIDENT.md)
+CK_PREFIX = os.environ.get("CK_PREFIX", "scan5")
+CK = f"lens/runs/chat/{CK_PREFIX}_ep"
 V_BATCH = int(os.environ.get("BATCH", "32")); STEPS = int(os.environ.get("STEPS", "1500"))
 D, H, CHUNK, SCORE_N = 128, 256, 128, 64
 LR0, CLIP = 0.03, 1.0
