@@ -15,7 +15,7 @@ Ladder: `d=256`, window 32, gates OFF, seed 0 unless stated, 3 epochs unless sta
 | rung | ours (opt-lr 1.0) | ours (opt-lr 0.5) | plain SGD | difference (SGD - ours@1.0) |
 |---|---|---|---|---|
 | 500k | **22.05%** | not run | 19.81% | -2.24 pp |
-| 2M | 23.12% | not run | **25.10%** | +1.98 pp |
+| 2M | 23.12% | **24.81%** | **25.10%** | +1.98 pp (-0.29 at matched step) |
 | 4M | 23.97% (3 seeds: 23.74 / 24.13 / 24.03) | **26.00%** (3 seeds: 26.06 / 26.10 / 25.84) | **26.51%** | +2.54 pp (+0.51 vs our 0.5) |
 | 16M | 24.58% | **26.76%** | **28.30%** | +3.72 pp (+1.54 vs our 0.5) |
 
@@ -69,12 +69,18 @@ the rule difference is real at small data. Predictions are written before that r
 
 ## The step-size finding, and its boundary
 
-Halving our rule's step gained **+2.32 / +2.12 / +2.18 pp** at 4M / 8M / 16M - the same size across rungs four times apart in
-update count, and it survives seeds at 4M (three seeds, 0.26 pp spread, `docs/history/NOGATE-4M-OPT05-SEEDS-RESULT.md:9`).
-**But it is not flat all the way down: at 500k the same change gained only +0.92 pp** (22.97 vs 22.05,
-`lens/runs/DATASCALE-500K-OURS05.txt:154`), where 500k is the noisiest rung in the project, so that figure is inside its own
-spread. The honest formulation is therefore **~2.2 pp wherever there is data to train on, and unmeasurably less at the
-smallest rung** - not a constant that holds everywhere.
+Halving our rule's step is worth **more as the data grows, flattening near 2.2 pp**:
+
+    500k   +0.92 pp   (22.97 vs 22.05, `lens/runs/DATASCALE-500K-OURS05.txt:154`)
+    2M     +1.69 pp   (24.81 vs 23.12, `lens/runs/DATASCALE-2M-OURS05.txt:154`)
+    4M     +2.03 pp   (26.00 vs 23.97)
+    8M     +2.12 pp   (26.63 vs 24.51)
+    16M    +2.18 pp   (26.76 vs 24.58)
+
+Five rungs, one parameter changed, a clean monotone. It also survives seeds at 4M (three seeds, 0.26 pp spread,
+`docs/history/NOGATE-4M-OPT05-SEEDS-RESULT.md:9`). My earlier phrasing - a constant ~2.2 pp handicap - was wrong in both
+directions: never constant, and half the size at the bottom. The 500k figure sits inside that rung's own spread (the noisiest
+in the project), so treat the low end as "less than 2 pp" rather than a precise 0.92.
 
 **It does not transfer.** The same idea applied to the winning rule - plain SGD at 16M with lr 0.2 -> 0.1 - gives **27.90% /
 ppl 91.17** against 28.30% / 80.15: 0.40 pp down on accuracy (inside one seed, so "buys nothing") and **11.02 ppl worse**
