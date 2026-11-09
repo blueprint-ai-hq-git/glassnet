@@ -50,6 +50,71 @@
       "log": "lens/runs/DATASCALE-16M-OURS05.txt",
       "expect_method": "OURS STEP RULE",
       "script_sha256": "794f1b455db8d248a585948b72430f33c456966f869b638e4771f1c35b94e6de"
+    },
+    "4m_sgd": {
+      "tag": "datascale_4m_sgd_s0",
+      "script": "lens/scripts/run_datascale_4m_sgd.sh",
+      "log": "lens/runs/DATASCALE-4M-SGD.txt",
+      "expect_method": "standard",
+      "script_sha256": "3dcc68e66cb1fe19df8380c4dbb338cb917eca2c6530cb2ac67a1e5fc44edd7a"
+    },
+    "2m_sgd": {
+      "tag": "datascale_2m_sgd_s0",
+      "script": "lens/scripts/run_datascale_2m_sgd.sh",
+      "log": "lens/runs/DATASCALE-2M-SGD.txt",
+      "expect_method": "standard",
+      "script_sha256": "7ca92ce7588c5f654ccafc52b01cc3f506263fb98e708695eb861ec4bfe16f42"
+    },
+    "8m_sgd": {
+      "tag": "datascale_8m_sgd_s0",
+      "script": "lens/scripts/run_datascale_8m_sgd.sh",
+      "log": "lens/runs/DATASCALE-8M-SGD.txt",
+      "expect_method": "standard",
+      "script_sha256": "3c436d9cf3422f62b18a4fb8c01588579959027d16e7af268af9c6ec81c3fef9"
+    },
+    "16m_sgd_lr02": {
+      "tag": "datascale_16m_sgd_lr02_s0",
+      "script": "lens/scripts/run_datascale_16m_sgd_lr02.sh",
+      "log": "lens/runs/DATASCALE-16M-SGD-LR02.txt",
+      "expect_method": "standard",
+      "script_sha256": "8d013213840e8fb5890d58795424659b2de958b422b79f061b7269a3c8471901"
+    },
+    "16m_sgd_ep6": {
+      "tag": "datascale_16m_sgd_ep6_s0",
+      "script": "lens/scripts/run_datascale_16m_sgd_ep6_resume.sh",
+      "log": "lens/runs/DATASCALE-16M-SGD-EP6.txt",
+      "expect_method": "standard",
+      "script_sha256": "98c01a169a587b12150f3ef75280ac025869c9eeae09821942c9d95d889e6e28"
+    },
+    "500k_ours05": {
+      "tag": "datascale_500k_ours05_s0",
+      "script": "lens/scripts/run_datascale_500k_ours05.sh",
+      "log": "lens/runs/DATASCALE-500K-OURS05.txt",
+      "expect_method": "OURS STEP RULE",
+      "script_sha256": "c7618a12aeae52a3b52d5c0bc28dfb9c7d9f80c56186b39d1369b5883690c8f3"
+    },
+    "2m_ours05": {
+      "tag": "datascale_2m_ours05_s0",
+      "script": "lens/scripts/run_datascale_2m_ours05.sh",
+      "log": "lens/runs/DATASCALE-2M-OURS05.txt",
+      "expect_method": "OURS STEP RULE",
+      "script_sha256": "ae653d7edb01b307605b1c841505f174f3f4a03ea2ae1711cecd52d56914cdcd"
+    },
+    "honest_seed1_200k": {
+      "tag": "datascale_honest_s1",
+      "script": null,
+      "script_note": "no runner in lens/scripts names this tag; it was launched before scripts were kept per-arm, so its exact flags are not recoverable from the repo",
+      "log": "lens/runs/DATASCALE-HONEST-s1.txt",
+      "expect_method": null,
+      "note": "200k-window seed 1 of the honest-arm block; final VAL 19.71% / ppl 184.32, 36/36 (log line verified)"
+    },
+    "datascale_s0_unnamed": {
+      "tag": "datascale_s0",
+      "script": null,
+      "script_note": "launched 2026-11-06 19:05:43 as an inline command recorded only in lens/runs/CHAIN-LOG.txt:75 - before the rule that every arm runs from a script file",
+      "log": "lens/runs/CHAIN-LOG.txt",
+      "expect_method": null,
+      "note": "three checkpoints exist (ep1-3) but NO epoch log was written, so no published number can be traced to it. Registered so it is not silently forgotten"
     }
   }
 }

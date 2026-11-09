@@ -44,15 +44,42 @@ def methods_of(log: Path) -> set[str]:
     return out
 
 
+def unregistered_recent(days=14):
+    """Tags named by a RECENT log's own --out token, that no registry entry names.
+
+    THE BLIND SPOT THIS CLOSES: the checker used to validate only the arms already listed, so seven arms I ran in one day were
+    invisible to it while it printed "0 drift". A registry that reports healthy while the day's arms are missing from it is worse
+    than no registry, because it manufactures confidence.
+
+    Tags are taken from the logs' own --out values, not from checkpoint filenames - the filename approach matched junk fragments
+    like "_midA" against prose in WATCHDOG.txt on the first attempt.
+    """
+    import time
+    cut = time.time() - days * 86400
+    known = {a.get("tag") for a in json.loads(REG.read_text())["arms"].values()} if REG.exists() else set()
+    found = {}
+    for lg in (ROOT / "lens/runs").glob("*.txt"):
+        if lg.stat().st_mtime < cut:
+            continue
+        for m in re.finditer(r'--out\s+"?([A-Za-z0-9_]+)', lg.read_text(errors="replace")):
+            tag = m.group(1)
+            # require a checkpoint on disk: a log can echo a truncated or example command ("--out datascale_s0" in
+            # CHAIN-LOG.txt is not an arm), and an unregistered arm with no checkpoint is not something to chase.
+            if tag not in known and tag.startswith("datascale") and any((ROOT / "lens/runs/chat").glob(f"{tag}_ep*.npz")):
+                found.setdefault(tag, lg.name)
+    return sorted(found.items())
+
+
 def main() -> int:
     src = REG if REG.exists() else REG_CACHE
     arms = json.loads(src.read_text()) if src.exists() else {"arms": {}}
     write = "--write" in sys.argv
     if write:
         for name, a in arms["arms"].items():
-            sp = ROOT / a["script"]
-            if sp.exists():
-                a["script_sha256"] = sha(sp)
+            if a.get("script"):
+                sp = ROOT / a["script"]
+                if sp.exists():
+                    a["script_sha256"] = sha(sp)
         body = json.dumps(arms, indent=2) + "\n"
         REG.write_text(body)
         REG_CACHE.write_text(body)
@@ -64,9 +91,19 @@ def main() -> int:
     drift = 0
     print(f"ARM REGISTRY CHECK - {len(arms['arms'])} arms")
     for name, a in sorted(arms["arms"].items()):
-        sp = ROOT / a["script"]
+        script = a.get("script")
+        sp = ROOT / script if script else None
         log = ROOT / a["log"]
         notes = []
+        if sp is None:
+            # arms launched before per-arm scripts existed cannot be re-verified from the repo. Report that, do not crash:
+            # registering an unscripted arm is how it gets remembered, so failing on it would defeat the registry.
+            print(f"  {name:22s} UNSCRIPTED (documented: {a.get('script_note','no note')[:80]})")
+            if not log.exists():
+                notes.append("log missing too")
+            if notes:
+                drift += 1
+            continue
         if not sp.exists():
             notes.append("SCRIPT MISSING")
         else:
@@ -105,6 +142,11 @@ def main() -> int:
             print(f"  {name:22s} DRIFT: " + "; ".join(notes))
         else:
             print(f"  {name:22s} ok")
+    unreg = unregistered_recent()
+    if unreg:
+        print("\narms on disk but NOT in the registry (recent): %d" % len(unreg))
+        for t, log in unreg[:10]:
+            print("   %-28s %s" % (t, log))
     print(f"\narms with drift: {drift}")
     if drift:
         print("A drifted arm must not be graded or published until its identity is re-established.")
