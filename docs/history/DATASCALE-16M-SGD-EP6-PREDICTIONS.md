@@ -33,3 +33,21 @@ E5  concepts >= 36.
 16M windows x 6 epochs, ~70-80 min at SGD's measured speed (36 min for 3 epochs at lr 0.2). One seed. Gates off, d=256. If E1
 fails, that is a real finding about this ladder rather than a disappointment: it would say the remaining headroom is data, and
 the corpus holds only one 15% widening.
+
+## INTERIM 09:30 (three of six epochs) - and a confound this arm contains, recorded before the result
+
+    6-epoch arm   ep1 27.27 (96.20)   ep2 27.81 (83.79)   ep3 28.17 (78.83)
+    3-epoch twin  ep1 27.27 (96.20)   ep2 27.90 (84.62)   ep3 28.30 (80.15)  <- its final
+
+Epoch 1 is identical to the twin, as it must be (same seed, same data order). From epoch 2 they diverge, and **the cause is the
+schedule, not the model**: `--lr-decay 0.5` decays linearly *over the run*, so at epoch 3 the six-epoch arm is still at about
+0.30 while the three-epoch arm has already reached 0.20. My two arms are therefore not "the same run stopped and continued";
+they are **six epochs at a stretched decay versus three epochs at a compressed one**.
+
+That matters for reading E1: if six epochs wins, the gain is "more passes at a gentler decay", not "more passes" alone. There is
+no arm here that isolates the two - a constant-lr six-epoch run, or a six-epoch run that decays to 0.2 by epoch 3 and holds,
+would be needed. I am not adding one now: the question this arm answers is whether *more training under the headline-like
+schedule* helps at this rung, which is the practical question, but the write-up must say which question it answered.
+
+The accuracy pattern so far is flat-ish (28.17 vs 28.30 at the shared epoch, -0.13) while ppl is already better (78.83 vs
+80.15), which is the "calibration improves before accuracy does" shape seen at 4M. E1 remains genuinely open.
