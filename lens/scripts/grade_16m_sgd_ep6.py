@@ -45,7 +45,10 @@ def main(path=None):
         1 for l in lines if "agreement step" in l or re.match(r"^    gate step", l))
     method_ok = any("METHOD: standard" in l for l in lines)
     lr_ok = any("lr 0.4 decaying linearly to 0.2" in l for l in lines)
-    print(f"result: VAL {val}%  ppl {ppl}  concepts {cpass}/{ctot}  ({len(eps)}/{EPOCHS} epochs)")
+    # the runner appends the last epoch/final lines to its own log on completion, so raw matches can repeat a line; count
+    # DISTINCT epoch numbers, otherwise a clean 6-epoch run reports "7/6 epochs" (it did).
+    distinct = sorted({int(m.group(1)) for m in eps})
+    print(f"result: VAL {val}%  ppl {ppl}  concepts {cpass}/{ctot}  ({len(distinct)}/{EPOCHS} epochs)")
     d = round(val - BASE_VAL, 2)
     verdict("E1 six epochs beat three", val > BASE_VAL, f"{val} vs {BASE_VAL} ({d:+.2f} pp)")
     verdict("E2 lands 28.2-29.6", 28.2 <= val <= 29.6, f"{val} vs 28.2-29.6")
