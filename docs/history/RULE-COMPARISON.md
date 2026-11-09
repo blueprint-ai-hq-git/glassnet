@@ -69,9 +69,12 @@ the rule difference is real at small data. Predictions are written before that r
 
 ## The step-size finding, and its boundary
 
-Halving our rule's step gained **+2.32 / +2.12 / +2.18 pp** at 4M / 8M / 16M - constant across rungs four times apart in
-update count, so a constant handicap rather than a scale effect, and it survives seeds at 4M (three seeds, 0.26 pp spread,
-`docs/history/NOGATE-4M-OPT05-SEEDS-RESULT.md:9`).
+Halving our rule's step gained **+2.32 / +2.12 / +2.18 pp** at 4M / 8M / 16M - the same size across rungs four times apart in
+update count, and it survives seeds at 4M (three seeds, 0.26 pp spread, `docs/history/NOGATE-4M-OPT05-SEEDS-RESULT.md:9`).
+**But it is not flat all the way down: at 500k the same change gained only +0.92 pp** (22.97 vs 22.05,
+`lens/runs/DATASCALE-500K-OURS05.txt:154`), where 500k is the noisiest rung in the project, so that figure is inside its own
+spread. The honest formulation is therefore **~2.2 pp wherever there is data to train on, and unmeasurably less at the
+smallest rung** - not a constant that holds everywhere.
 
 **It does not transfer.** The same idea applied to the winning rule - plain SGD at 16M with lr 0.2 -> 0.1 - gives **27.90% /
 ppl 91.17** against 28.30% / 80.15: 0.40 pp down on accuracy (inside one seed, so "buys nothing") and **11.02 ppl worse**
