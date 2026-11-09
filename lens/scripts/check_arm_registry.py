@@ -58,14 +58,28 @@ def unregistered_recent(days=14):
     cut = time.time() - days * 86400
     known = {a.get("tag") for a in json.loads(REG.read_text())["arms"].values()} if REG.exists() else set()
     found = {}
+    # one directory listing instead of a glob per candidate tag: the glob ran over ~6,000 checkpoint files for every tag found
+    # in every recent log, which is why the whole check still took 132 s after the log-read fix.
+    # strip the _epN / _best / _rng suffix with a regex, not rsplit: rsplit("_ep", 1) turns "t5_ep192_ep1.npz" into "t5", and
+    # any tag that itself contains "_ep" would be truncated into a tag that does not exist.
+    HAVE_CKPTS = {re.sub(r"(?:_ep\d+)?(?:_best)?(?:_rng)?\.npz$", "", f.name)
+                  for f in (ROOT / "lens/runs/chat").glob("*.npz")}
     for lg in (ROOT / "lens/runs").glob("*.txt"):
         if lg.stat().st_mtime < cut:
             continue
-        for m in re.finditer(r'--out\s+"?([A-Za-z0-9_]+)', lg.read_text(errors="replace")):
+        # read only the head of each log: the --out token is in the launch line at the top, and reading whole multi-MB logs for
+        # every candidate made this checker time out at 180 s under load (measured 2026-11-09), i.e. it stopped being run.
+        try:
+            if lg.stat().st_size > 20_000_000:
+                continue
+            head = lg.open(errors="replace").read(200_000)
+        except OSError:
+            continue
+        for m in re.finditer(r'--out\s+"?([A-Za-z0-9_]+)', head):
             tag = m.group(1)
             # require a checkpoint on disk: a log can echo a truncated or example command ("--out datascale_s0" in
             # CHAIN-LOG.txt is not an arm), and an unregistered arm with no checkpoint is not something to chase.
-            if tag not in known and tag.startswith("datascale") and any((ROOT / "lens/runs/chat").glob(f"{tag}_ep*.npz")):
+            if tag not in known and tag.startswith("datascale") and tag in HAVE_CKPTS:
                 found.setdefault(tag, lg.name)
     return sorted(found.items())
 
