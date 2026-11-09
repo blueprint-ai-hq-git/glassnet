@@ -33,3 +33,23 @@ say so.
 
 ## Measured state identity stays a public number
 This is now tracked per checkpoint: docs/history/SCAN5-MIDRUN-STATE-CHECK.md and this file.
+
+## Update, checkpoints 750 and 1000: the drift decelerates, my extrapolation was wrong
+
+| checkpoint | steps | cosine max | mean | tanh slope |
+|---|---|---|---|---|
+| standalone | 120 | 0.2068 | 0.1216 | 0.9896 |
+| ep250 | 250 | 0.5029 | 0.4385 | 0.9840 |
+| ep500 | 500 | 0.6878 | 0.6449 | 0.9751 |
+| ep750 | 750 | 0.7680 | 0.7358 | 0.9671 |
+| ep1000 | 1000 | **0.8088** | 0.7823 | 0.9607 |
+
+Increments: +0.30, +0.19, +0.08, +0.04. The similarity is approaching a plateau just under the 0.9 bar,
+not crossing it.
+
+**I predicted a crossing near step 1000 and that was wrong.** The trend is decelerating, so the radius-0.9
+constraint is sufficient for this run rather than merely slowing a collapse. Both readings are recorded
+because I wrote the prediction down before the checkpoints existed.
+
+State norms rose 1.6 -> 3.1 across the same span while staying far from the 15.96 saturation of run 4,
+and the tanh slope stays above 0.96 throughout.
