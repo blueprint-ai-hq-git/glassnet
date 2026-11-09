@@ -50,9 +50,10 @@ def held_out(n=12):
         xs = p["emb"][ch[:, :-1]].astype(np.float64); T = xs.shape[1]
         hs = np.zeros((1, T + 1, H))
         for t in range(T): hs[:, t + 1] = np.tanh(xs[:, t] @ p["Wx"] + hs[:, t] @ p["Wh"] + p["b"])
-        lg = hs[:, pos + 1][0] @ p["Wa"] + p["ba"]; lg[:, UNK] = -1e9
+        pos_h = np.arange(T - SCORE_N, T)          # positions that actually exist in this window
+        lg = hs[:, pos_h + 1][0] @ p["Wa"] + p["ba"]; lg[:, UNK] = -1e9
         m = lg.max(axis=1, keepdims=True); z = np.exp(lg - m); pr = z / z.sum(axis=1, keepdims=True)
-        tg = ch[0, 1:][pos]
+        tg = ch[0, 1:][pos_h]
         tl += float(-np.log(pr[np.arange(len(tg)), tg] + 1e-12).mean()); ta.append(float((pr.argmax(axis=1) == tg).mean()))
     return tl / n, float(np.mean(ta))
 
