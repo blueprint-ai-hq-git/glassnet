@@ -137,3 +137,36 @@ training at 11 minutes.
 **The open question is ownership, not code:** if he runs `stop_all.sh` deliberately (for Roblox, or to hand the machine to
 the other loop), that is his call and the loop schedules around it. What the loop cannot do is distinguish intent from a
 journal line, and guessing wrong costs hours.
+
+
+## Collision 5, 2026-11-08 21:34:11 - and a correction to my own attribution
+
+The six-epoch 16M SGD arm was stopped 8 min 56 s after launch, before epoch 1 finished, so it left no checkpoint and the
+overnight slot produced nothing. Earlier entries in this file blamed a `stop_all.sh` sweep belonging to the other loop. **That
+attribution does not survive the journal**, and I am correcting it here rather than letting it stand.
+
+The sequence, from `journalctl --user` at that minute:
+
+    21:34:10  Stopped glassnet-wake.timer - Wake the GlassNet agent every 30 minutes.
+    21:34:10  Reload requested from client PID 3962362 ('systemctl') (unit hermes-gateway.service)
+    21:34:11  Reloading finished in 493 ms.
+    21:34:11  Stopping glassnet-chain-16m-sgd-ep6.service ...
+    21:34:11  Stopped  glassnet-chain-16m-sgd-ep6.service (8min 30.662s CPU over 8min 56.410s wall, 8.2G peak)
+    21:34:11  Stopping glassnet-liveview.service ...
+    21:34:11  Stopped  glassnet-liveview.service
+
+That is an **ordered teardown**: the wake timer first, then a systemd reload, then the training unit and the live view. It is not
+what a `pkill -TERM -f "[t]rain_chat"` looks like (that would kill the trainer without stopping the timer, and without the reload
+in between). Nothing in `/home/yahya/.local/bin`, the user unit directory, or the Hermes cron/config files references
+`stop_all.sh`, so no automated path in the repo or the agent configuration can be shown to have done it.
+
+**What the evidence supports:** a deliberate, human-initiated "stop everything" (the shape of a night shutdown or an agent
+restart), not the other loop and not a resource failure. **What it does not identify:** who or what typed the command. I did not
+check shell history - that is his private record, not mine to read for a postmortem.
+
+## Why this matters more than the previous four
+
+The earlier collisions cost epochs because something in the project's own tooling swept units. This one cost a whole night
+because **nothing outside the unit ever looked again** after a teardown that may recur every evening. That is the case for
+`lens/scripts/resume_watch.sh`, which is written, syntax-checked and dry-run tested, and deliberately left **not enabled** -
+restarting compute on his machine while he is away is his decision.
