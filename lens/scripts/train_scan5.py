@@ -41,7 +41,7 @@ for st in range(1, STEPS + 1):
     if st % 25 == 0:
         log(f"step {st}/{STEPS} loss {loss:.4f} ema {ema:.4f} acc {acc*100:.2f}% gnorm {gnorm:.2f} lr {lr:.4f} tokens_seen {seen:,} {time.time()-t0:.0f}s")
     if st % 250 == 0:
-        np.savez(f"lens/runs/chat/scan5_ep{st}.npz", **p, __meta__=json.dumps({"V": V, "D": D, "H": H, "step": st}))
+        np.savez(f"{CK}{st}.npz", **p, __meta__=json.dumps({"V": V, "D": D, "H": H, "step": st}))
         log(f"checkpoint scan5_ep{st}.npz")
 
 def held_out(n=12):
