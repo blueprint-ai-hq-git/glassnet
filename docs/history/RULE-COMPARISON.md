@@ -17,14 +17,28 @@ Ladder: `d=256`, window 32, gates OFF, seed 0 unless stated, 3 epochs unless sta
 | 500k | **22.05%** | **22.97%** | 19.81% | -2.24 pp (-3.16 at matched step) |
 | 2M | 23.12% | **24.81%** | **25.10%** | +1.98 pp (-0.29 at matched step) |
 | 4M | 23.97% (3 seeds: 23.74 / 24.13 / 24.03) | **26.00%** (3 seeds: 26.06 / 26.10 / 25.84) | **26.51%** | +2.54 pp (+0.51 vs our 0.5) |
-| 8M | 24.51% | **26.63%** | running (F1-F5 on disk) | - |
+| 8M | 24.51% | **26.63%** | **27.58%** | +3.07 pp (-0.95 at matched step) |
 | 16M | 24.58% | **26.76%** | **28.30%** | +3.72 pp (+1.54 vs our 0.5) |
 
 Sources: 500k ours `lens/runs/DATASCALE-500K-NOGATE.txt:69`, 500k our 0.5 `lens/runs/DATASCALE-500K-OURS05.txt:154`, 500k SGD `lens/runs/SGD-500K.txt:66`; 2M ours
 `lens/runs/DATASCALE-2M-NOGATE.txt:69`, 2M SGD `lens/runs/DATASCALE-2M-SGD.txt:143`; 4M ours `lens/runs/DATASCALE-4M-NOGATE.txt:69`
 and `docs/history/NOGATE-4M-SEEDS-RESULT.md:9`, 4M our 0.5 `docs/history/NOGATE-4M-OPT05-SEEDS-RESULT.md:9`, 4M SGD
-`lens/runs/DATASCALE-4M-SGD.txt:143`; 16M ours `lens/runs/DATASCALE-16M-OURS.txt:226`, 16M our 0.5
+`lens/runs/DATASCALE-4M-SGD.txt:143`, 8M SGD `lens/runs/DATASCALE-8M-SGD.txt:143`; 16M ours `lens/runs/DATASCALE-16M-OURS.txt:226`, 16M our 0.5
 `docs/history/NOGATE-16M-OPT05-RESULT.md:6`, 16M SGD `lens/runs/DATASCALE-16M-NOGATE.txt:136`.
+
+## The matched-step ordering, which is the cleanest statement this comparison can make
+
+    rung    ours (0.5)   plain SGD   difference
+    500k      22.97%      19.81%      ours +3.16
+    2M        24.81%      25.10%        -0.29
+    4M        26.00%      26.51%        -0.51
+    8M        26.63%      27.58%        -0.95
+    16M       26.76%      28.30%        -1.54
+
+Five rungs, one configuration change, monotone. Our step rule's advantage is a **small-data effect that decays smoothly and is
+gone by 2M**; after that the deficit grows steadily. There is no threshold rung where it flips - my earlier "level at 2M-4M,
+worse at 16M" phrasing implied one. Individually the -0.29 and -0.51 cells are inside one-seed noise; the monotone across five
+rungs is what carries the claim.
 
 ## The same table with concept coverage and perplexity, which explain the 500k result
 
