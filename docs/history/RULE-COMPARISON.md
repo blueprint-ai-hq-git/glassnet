@@ -25,6 +25,39 @@ and `docs/history/NOGATE-4M-SEEDS-RESULT.md:9`, 4M our 0.5 `docs/history/NOGATE-
 `lens/runs/DATASCALE-4M-SGD.txt:143`; 16M ours `lens/runs/DATASCALE-16M-OURS.txt:226`, 16M our 0.5
 `docs/history/NOGATE-16M-OPT05-RESULT.md:6`, 16M SGD `lens/runs/DATASCALE-16M-NOGATE.txt:136`.
 
+## The same table with concept coverage and perplexity, which explain the 500k result
+
+| rung | ours | concepts | ppl | plain SGD | concepts | ppl |
+|---|---|---|---|---|---|---|
+| 500k | 22.05% | **36/36** | **140.27** | 19.81% | **31/36** | **221.78** |
+| 2M | 23.12% | 36/36 | 104.71 | 25.10% | 36/36 | 133.41 |
+| 4M | 23.74% (0.5: 26.06%) | 36/36 | 95.99 (85.60) | 26.51% | 36/36 | 110.50 |
+| 16M | 24.58% (0.5: 26.76%) | **35/36** | 84.47 (71.69) | 28.30% | 36/36 | 80.15 |
+
+Sources: each arm's own final line - 500k ours `lens/runs/DATASCALE-500K-NOGATE.txt:154`, 500k SGD
+`lens/runs/SGD-500K.txt:151`, 2M `lens/runs/DATASCALE-2M-NOGATE.txt:154` and `lens/runs/DATASCALE-2M-SGD.txt:151`, 4M
+`lens/runs/DATASCALE-4M-NOGATE.txt:154` and `lens/runs/DATASCALE-4M-SGD.txt:151`, 4M/0.5 `lens/runs/DATASCALE-4M-OPT05.txt:155`,
+16M `lens/runs/DATASCALE-16M-OURS.txt:226` and `lens/runs/DATASCALE-16M-NOGATE.txt:213`, 16M/0.5
+`lens/runs/DATASCALE-16M-OURS05.txt:226`.
+
+**This is the part that changes the story.** At the one rung where our rule wins, plain SGD is *manifestly undertrained*, not
+merely mis-stepped: it loses **five of 36 concepts** (31/36 against 36/36) and its perplexity is **221.78 against 140.27** - a
+58% worse calibration. From 2M upward it has all 36 concepts and its ppl gap narrows (133.41 vs 104.71 at 2M; 110.50 vs 95.99 at
+4M; 80.15 vs 84.47 at 16M, where it is *better*).
+
+So the defensible reading of the crossing is not "our rule is better on small data" but **"plain SGD is short of training signal at
+500k and catches up"** - its loss at that rung comes with the unmistakable signature of an under-trained model rather than a
+worse-converged one. Both arms train on the same **500,000 windows over 3 epochs** (verified in both headers). Neither log prints its batch
+size, so I do **not** claim the update counts are equal - if both used the documented batch 256 they would be identical
+(5,859), and that is worth verifying before leaning on this mechanism. On what is verified, the difference at 500k is how
+far each rule moves per update at that point on the curve, or how many updates each made; the data above cannot separate
+those two, and the lr probe below is the cheapest way to try.
+
+That makes a cheap, decisive follow-up possible: **run 500k plain SGD at a larger lr** (0.8). If the 2.24 pp gap closes, the
+small-data result was a step-size artefact of the fixed SGD schedule and the crossing moves down or disappears; if it does not,
+the rule difference is real at small data. Predictions are written before that run, in
+`docs/history/DATASCALE-500K-SGD-LR08-PREDICTIONS.md`.
+
 ## What the table says
 
 1. **Our rule is ahead at exactly one rung measured, and it is the smallest** (500k, +2.24 pp).
