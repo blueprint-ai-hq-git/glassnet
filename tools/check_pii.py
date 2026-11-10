@@ -21,6 +21,12 @@ import re
 import sys
 import tarfile
 
+# Addresses that are published ON PURPOSE so people can reach the project (Yahya's decision, 2026-11-10:
+# "one blueprint image is just for helping like for anything like if they want to reach out").
+# They are reported as "info" instead of "high", so the auditor never removes them by mistake, and the
+# exemption is written down here rather than buried in a pattern.
+PROJECT_CONTACTS = {"blueprintai.help1@gmail.com"}
+
 # Each rule: (label, regex, severity). Severity "high" = must not be public.
 RULES = [
     ("personal name",        r"(?i)\byahya\b",                                  "high"),
@@ -41,6 +47,23 @@ RULES = [
 ]
 
 COMPILED = [(label, re.compile(pat), sev) for label, pat, sev in RULES]
+
+ALLOW_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pii_allow.txt")
+
+
+def load_allow():
+    """Lines the AI auditor examined and judged NOT private. Keyed by rule + path + sha1(line text),
+    so editing the line makes the exemption expire automatically."""
+    allow = set()
+    if os.path.exists(ALLOW_FILE):
+        for line in open(ALLOW_FILE, encoding="utf-8"):
+            parts = line.rstrip("\n").split("|")
+            if len(parts) == 3:
+                allow.add(tuple(parts))
+    return allow
+
+
+ALLOW = load_allow()
 
 BINARY_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".so", ".o", ".a", ".zip", ".gz",
               ".npz", ".npy", ".safetensors", ".gguf", ".bin", ".pdf", ".woff", ".woff2", ".ttf",
@@ -81,7 +104,19 @@ def scan_file(path):
                 s = m.group(0)
                 if len(s) > 40:
                     s = s[:40] + "..."
-                hits.append({"rule": label, "severity": sev, "line": line_no,
+                # NEVER mutate the rule's own sev here: it is the outer loop variable, so downgrading one
+                # match would downgrade every later match of the same rule in the same file (found by test).
+                sev_eff = sev
+                if sev_eff == "high" and m.group(0).strip().lower() in PROJECT_CONTACTS:
+                    sev_eff = "info"      # intentional project contact only, exact match, kept for reach-out
+                if sev_eff == "high" and ALLOW:
+                    import hashlib
+                    ln = text.splitlines()[line_no - 1] if line_no - 1 < len(text.splitlines()) else ""
+                    h = hashlib.sha1(ln.encode("utf-8", "replace")).hexdigest()
+                    rel = os.path.basename(path)
+                    if (label, rel, h) in ALLOW or (label, path, h) in ALLOW:
+                        continue
+                hits.append({"rule": label, "severity": sev_eff, "line": line_no,
                              "sample": s, "encoding": enc, "ext": ext or "(none)"})
     return hits
 

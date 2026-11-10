@@ -43,7 +43,7 @@ __all__ = ["Net", "train", "explain", "explain_text", "audit", "save", "load",
 # ---------------------------------------------------------------- construction
 def Net(vocab, concepts, d=128, window=8, seed=0, lam_concept=0.1, lam_act=0.2,
         device="cpu", lr=0.3, attention=False, mtp=1, numeric=False,
-        direct=False, direct_rank=16, direct_mode="lowrank"):
+        direct=False, direct_rank=16, direct_mode="lowrank", copy_symbol_ids=None):
     """Build a readable model. `concepts` is required -- the concept layer IS the architecture.
 
     `mtp=2` adds a second answer head predicting the token two steps ahead (arXiv:2404.19737 reports
@@ -58,7 +58,8 @@ def Net(vocab, concepts, d=128, window=8, seed=0, lam_concept=0.1, lam_act=0.2,
     T.set_device(device)
     net = LensNet(vocab, concepts, d=d, window=window, seed=seed,
                   lam_concept=lam_concept, lam_act=lam_act, attention=attention, mtp=mtp, numeric=numeric,
-                  direct=direct, direct_rank=direct_rank, direct_mode=direct_mode)
+                  direct=direct, direct_rank=direct_rank, direct_mode=direct_mode,
+                  copy_symbol_ids=copy_symbol_ids)
     net.lr = float(lr)
     net.device_name = device
     return net
@@ -221,6 +222,7 @@ def save(net, path):
             "direct": bool(getattr(net, "direct", False)),
             "direct_rank": int(getattr(net, "drank", 16)),
             "direct_mode": str(getattr(net, "dmode", "lowrank")),
+            "copy_symbol_ids": list(getattr(net, "copy_symbol_ids", [])),
             "concepts": [{"name": c.name, "ids": c.ids, "support": c.support}
                          for c in net.concepts],
             "device": net.device_name}
@@ -248,6 +250,7 @@ def load(path, device="cpu"):
               numeric=bool(meta.get("numeric", False)),
               direct=bool(meta.get("direct", False)),
               direct_rank=int(meta.get("direct_rank", 16)),
+              copy_symbol_ids=meta.get("copy_symbol_ids") or None,
               direct_mode=str(meta.get("direct_mode", "lowrank")))
     for p in net.parameters():
         if p.name not in z:

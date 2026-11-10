@@ -220,6 +220,76 @@ def _bw_matmul(out, parents, saved, grad):
         _accumulate(b, a.data.T @ grad)
 
 
+@register("mask_last")
+def _bw_mask_last(out, parents, saved, grad):
+    """out[i, j] = x[i, j] * mask[j]. The mask is a CONSTANT, so the gradient is the upstream
+    gradient times the same mask - no mask gradient, nothing to accumulate into."""
+    _accumulate(parents[0], grad * saved["mask"])
+
+
+def mask_last(x, mask, name=None):
+    """Zero chosen COLUMNS of a (batch, features) tensor.
+
+    Written for one specific job (2026-11-10): the copy path's logits on pure-symbol tokens. Measured
+    reason, not a guess: on `the capital of france is` the concept path's symbol probability stays at
+    0.007-0.008 for all 14 generated tokens while the copy path climbs 0.021 -> 0.965 and carries the
+    whole backtick loop (docs/SYMBOL-FORENSICS.md). Masking the copy path's symbol columns removes the
+    echo without touching the 36 concepts, which stay free to choose punctuation when they mean it.
+    """
+    m = backend.to_dev(backend.xp.asarray(backend.to_cpu(np.asarray(mask)), dtype=x.data.dtype))
+    if m.ndim == 1:
+        m = m.reshape((1, -1))
+    if m.shape[-1] != x.data.shape[-1]:
+        raise ValueError(f"mask_last: mask has {m.shape[1]} columns, tensor has {x.data.shape[1]}")
+    return Tensor(x.data * m, x.requires_grad, name=name, _parents=(x,), _op="mask_last",
+                  _saved={"mask": m})
+
+
+@register("copy_pressure")
+def _bw_copy_pressure(out, parents, saved, grad):
+    """Forward: mean over rows of the probability mass sitting on tokens already visible in that row's window.
+    Backward: scatter the upstream gradient onto exactly those (row, token) entries.
+
+    Written for the copy-pressure penalty (2026-11-10). Measured need: the copy path puts 30.8-48.4% of its
+    probability on tokens already in the window where frequency justifies 7-9%, and the rate GROWS with training -
+    the 6-epoch flagship scored best and copied the hardest (docs/COPY-ECHO.md). A mask matrix would be
+    (batch x vocabulary) floats per step; scattering into the visible positions costs 32 numbers per row.
+    """
+    # grad arrives on WHICHEVER device the loss ran on; np.asarray on a cupy scalar raises
+    # "Implicit conversion to a NumPy array is not allowed" and killed the first launch of this arm.
+    g_cpu = np.asarray(backend.to_cpu(grad))
+    g = float(g_cpu.reshape(-1)[0]) if g_cpu.size == 1 else g_cpu
+    idx, w, rows = saved["idx"], saved["w"], saved["rows"]
+    d = backend.xp.asarray(g, dtype=parents[0].data.dtype)
+    contrib = d * w / rows                      # (N, K)
+    flat = backend.xp.zeros_like(parents[0].data)
+    backend.xp.add.at(flat, (backend.xp.arange(idx.shape[0])[:, None], idx), contrib)
+    _accumulate(parents[0], flat)
+
+
+def copy_pressure(probs, idx, weight=None, name=None):
+    """Mean probability mass that `probs` (N, V) places on the token ids in `idx` (N, K).
+
+    `weight` (N, K) selects real positions; padding entries must be weighted 0 or the sum counts them. Repeats of
+    the same id inside a window are summed once per occurrence, which is what "how much mass is on what I can see"
+    means here.
+    """
+    idx = backend.to_dev(backend.xp.asarray(backend.to_cpu(np.asarray(idx)), dtype=backend.xp.int64))
+    if idx.ndim == 1:
+        idx = idx[None, :]
+    if weight is None:
+        w = backend.xp.ones_like(idx, dtype=probs.data.dtype)
+    else:
+        w = backend.to_dev(backend.xp.asarray(backend.to_cpu(np.asarray(weight)), dtype=probs.data.dtype))
+    rows = float(idx.shape[0])
+    if idx.shape[0] != probs.data.shape[0]:
+        raise ValueError(f"copy_pressure: {idx.shape[0]} windows for {probs.data.shape[0]} rows")
+    picked = probs.data[backend.xp.arange(idx.shape[0])[:, None], idx]     # (N, K)
+    val = (picked * w).sum() / rows
+    return Tensor(val, probs.requires_grad, name=name, _parents=(probs,), _op="copy_pressure",
+                  _saved={"idx": idx, "w": w, "rows": rows})
+
+
 @register("relu")
 def _bw_relu(out, parents, saved, grad):
     x = parents[0]

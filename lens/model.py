@@ -104,7 +104,7 @@ class LensNet:
 
     def __init__(self, vocab_size, concepts, d=64, window=8, seed=0,
                  lam_concept=0.1, lam_act=0.2, lam_w=1.0, attention=False, mtp=1, numeric=False,
-                 direct=False, direct_rank=16, direct_mode="lowrank"):
+                 direct=False, direct_rank=16, direct_mode="lowrank", copy_symbol_ids=None):
         concepts = list(concepts)
         if not concepts:
             raise ValueError("LensNet needs at least one named concept; the concept layer IS "
@@ -116,6 +116,13 @@ class LensNet:
         self.lam_act = float(lam_act)
         self.lam_w = float(lam_w)
         self.seed = int(seed)
+        # COPY-PATH SYMBOL MASK (2026-11-10). Measured cause of the punctuation loop: on
+        # `the capital of france is` the concept path's symbol probability stays at 0.007-0.008 for all 14
+        # generated tokens while the copy path (dmix -> tied embedding) climbs 0.021 -> 0.965 and supplies the
+        # loop (docs/SYMBOL-FORENSICS.md). With copy_symbol_ids given, the copy path is not allowed to emit a
+        # pure-symbol token; the 36 concepts still can, so punctuation stays possible when it is meant.
+        self.copy_symbol_ids = [int(i) for i in copy_symbol_ids] if copy_symbol_ids else []
+        self.sym_mask = None
         # MULTI-TOKEN PREDICTION (added 2026-10-18). mtp=2 adds a SECOND answer head that predicts the
         # token AFTER the next one from the same concept representation. Published reason to do this
         # here: the benefit of 2-token prediction is reported to be LARGEST for models at or below 30M
@@ -139,6 +146,10 @@ class LensNet:
         self.emb = T.Tensor(backend.to_dev(rng.standard_normal((self.V, self.D))
                                            .astype(np.float32) * self.D ** -0.5),
                             requires_grad=True, name="emb")
+        if self.copy_symbol_ids:
+            mm = np.ones(self.V, dtype=np.float32)
+            mm[np.asarray(self.copy_symbol_ids, dtype=np.int64)] = 0.0
+            self.sym_mask = mm
         self.attention = attention
         self.attn = CausalSelfAttention(self.D, self.W, rng, name="attn") if attention else None
         self.concept = Dense(self.D * self.W, self.K, rng, name="concept")
@@ -221,11 +232,19 @@ class LensNet:
         if self.direct and self.dmode == "tied":
             # full-rank per-position mix, then the TIED readout: logits += relu(x @ dmix) @ E^T
             hmix = T.relu(T.matmul(x, self.dmix))
-            logits = T.add(logits, T.matmul(hmix, T.transpose(self.emb)))
+            copylog = T.matmul(hmix, T.transpose(self.emb))
+            if self.sym_mask is not None:
+                copylog = T.mask_last(copylog, self.sym_mask)     # the copier may not echo punctuation
+            logits = T.add(logits, copylog)
+            # exposed so the copy-pressure penalty can measure how much probability the echo puts on tokens
+            # that are already visible (docs/COPY-ECHO.md: measured 30.8-48.4% against 7-9% justified by
+            # frequency, and it grows with training).
+            copy_out = copylog
         elif self.direct:
             # low-rank position-aware path (kept for comparison; measured NOT sufficient at rank 16)
             logits = T.add(logits, T.matmul(T.relu(T.matmul(x, self.dproj)), self.dout))
-        out = {"concepts": h, "logits": logits, "window_input": x}
+        out = {"concepts": h, "logits": logits, "window_input": x,
+               "copy_logits": copy_out if (self.direct and self.dmode == "tied") else None}
         if self.answer2 is not None:
             out["logits2"] = self.answer2(h)
         if self.mag is not None:
@@ -262,7 +281,8 @@ class LensNet:
 
     # ---------------------------------------------------------------- loss
     def loss(self, ids, y, use_concept_loss=True, soft_concepts="off", weights=None, y2=None,
-             mag=None, ynum=None, lam_num=1.0, magmask=None, ynum_mask=None, concept_ids=None):
+             mag=None, ynum=None, lam_num=1.0, magmask=None, ynum_mask=None, concept_ids=None,
+             lam_copy=0.0, copy_winmask=None):
         """Cross-entropy on the next token, plus the auxiliary concept loss.
 
         `weights` (optional, one value per sample) re-weights each sample's CE term. Used for
@@ -287,6 +307,20 @@ class LensNet:
 
         parts = {"ce": float(backend.to_cpu(ce.data))}
         total = ce
+
+        # COPY-PRESSURE TERM (2026-11-10). Measured problem: the copy path puts 30.8-48.4% of its probability
+        # on tokens already visible in the window, where frequency justifies 7-9%, and the rate GROWS with
+        # training - the 6-epoch model scored best and echoed the previous token 61.5% of the time
+        # (docs/COPY-ECHO.md). The symbol mask proved that banning one token class only relocates the loop
+        # (docs/SYMBOL-MASK-VERDICT.md), so this penalises the ECHO itself: mean probability mass the copy path
+        # places on the tokens it can already see. lam_copy=0 (default) leaves every existing caller unchanged.
+        if lam_copy > 0 and copy_winmask is not None and out.get("copy_logits") is not None:
+            cm = np.asarray(copy_winmask, dtype=np.int64)
+            wv = (cm != 0).astype(np.float32)          # windows are left-padded with 0, which is not a token here
+            cp = T.copy_pressure(T.softmax_rows(out["copy_logits"]), cm, weight=wv)
+            parts["copy_pressure"] = float(backend.to_cpu(cp.data))
+            parts["copy_weight"] = float(lam_copy)
+            total = T.add(total, T.mul(cp, T.Tensor(np.asarray(lam_copy, dtype=T.current_dtype()))))
 
         # THE NUMERIC TERM (2026-10-20): the answer as a QUANTITY, beside the token classifier. This is
         # the half of the numeric path that can answer 27 when 27 was never a training label. It only

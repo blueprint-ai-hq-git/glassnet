@@ -39,3 +39,28 @@ Run this and it must exit 0 before anything is pushed:
 It groups results by file ending, so an entire class of file cannot be missed. The first check missed the
 disk label ("HARD DISK 4") everywhere and the project email in three documents; this one caught 18 hits in
 16 files that the git-grep pass did not see.
+
+## 2026-11-10 - public repo rebuilt clean, and two safety nets now run forever
+- `tools/pii_audit_llm.py` = keyword pass + independent AI confirmation + second AI verification + removal.
+- `tools/pii_audit_run.sh` + `glassnet-pii-audit.timer` = runs every 30 minutes, Persistent, logs to
+  `lens/runs/PII-AUDIT.log`. A clean tree costs about a second because the AI is asked only about candidates.
+- `tools/reopen_public.sh` = the pre-publish gate: it refuses to make anything public while a high-severity
+  hit exists.
+- The old repository was renamed to `glassnet-private-archive` and kept private; a NEW repository owns the
+  old URL with only the 95-file curated history, so no old commit is reachable there at all.
+- Proof of the public state comes from an anonymous download of the release, scanned by ending, not from the
+  repository page.
+
+## Contact address: kept on purpose (decision 2026-11-10)
+
+`blueprintai.help1@gmail.com` stays as the project contact and as the commit author address. Yahya's decision:
+"let just don't change it let it be". It is a project address, not his personal one, and it exists so people can
+reach out.
+
+Recorded so nobody "tidies" it later:
+- `tools/check_pii.py` reports this address as **info**, never **high**, by exact match against `PROJECT_CONTACTS`.
+  Tested both directions: the address alone -> info, exit 0; a private address alone -> HIGH, exit 1.
+- `tools/pii_audit_llm.py` excludes it from the redaction rule.
+- The Google Account email is **not** being changed: that is a sign-in identity behind the owner's password and
+  2FA, not the agent's to touch.
+- Commit authorship is **not** being rewritten.

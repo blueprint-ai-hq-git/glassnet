@@ -74,15 +74,18 @@ class ChatNet:
     """
 
     def __init__(self, vocab, concepts, d=128, window=8, seed=0, lam_concept=0.3,
-                 lam_act=0.0, device="gpu", attention=False, mtp=1, direct=False, direct_rank=16, direct_mode="lowrank"):
+                 lam_act=0.0, device="gpu", attention=False, mtp=1, direct=False, direct_rank=16, direct_mode="lowrank",
+                 copy_symbol_ids=None, lam_copy=0.0):
         T.set_device(device)
         self._net = lens.Net(vocab=vocab, concepts=concepts, d=d, window=window, mtp=mtp,
                              seed=seed, lam_concept=lam_concept, lam_act=lam_act,
                              attention=attention, device=device, direct=direct,
-                             direct_rank=direct_rank, direct_mode=direct_mode)
+                             direct_rank=direct_rank, direct_mode=direct_mode,
+                             copy_symbol_ids=copy_symbol_ids)
         self.concepts = self._net.concepts
         self.K, self.V, self.D, self.W = self._net.K, self._net.V, self._net.D, self._net.W
         self.seed = int(seed)
+        self.lam_copy = float(lam_copy)
         self.lam_concept, self.lam_act, self.lam_w = lam_concept, lam_act, getattr(self._net,
                                                                                  "lam_w", 1.0)
         self.emb, self.concept, self.answer = self._net.emb, self._net.concept, self._net.answer
@@ -95,7 +98,9 @@ class ChatNet:
         # `concept_ids` (2026-10-25 self-wake): passed straight through to the library's loss. The
         # self-context (exposure-bias) step gives the CE term the rolled-in window but keeps the CONCEPT
         # target on the original one. Default None = unchanged for every caller.
-        return self._net.loss(X, Y, weights=weights, y2=y2, concept_ids=concept_ids)
+        return self._net.loss(X, Y, weights=weights, y2=y2, concept_ids=concept_ids,
+                              lam_copy=self.lam_copy,
+                              copy_winmask=(np.asarray(X) if self.lam_copy > 0 else None))
 
     def forward_arrays(self, X):
         return self._net.forward_arrays(X)
@@ -310,6 +315,10 @@ def main():
                          "of the run is this fraction of the first. 1.0 = constant. It is given per RUN "
                          "because the per-step factor depends on the step count, which is only known here: "
                          "0.02 over 12 epochs x 5,860 steps/epoch = 70,320 steps is 0.99994437 per step.")
+    ap.add_argument("--split-file", default=None,
+                    help="npy split array (one byte per conversation) to use instead of the shipped"
+                         " one; build it with tools/make_matched_split.py. Shape is validated against"
+                         " the corpus so a mismatched split cannot be applied silently.")
     ap.add_argument("--probe-grads", action="store_true",
                     help="CALIBRATION ONLY, no training: run ONE batch's forward/backward through the REAL "
                          "data path, mask and loss, print every tensor's size, gradient norm and the relgrad "
@@ -365,6 +374,16 @@ def main():
     ap.add_argument("--direct", action="store_true",
                     help="position-aware direct path from the token-level window to the answer (fixes the "
                          "measured bottleneck: the answer layer otherwise sees only the concept values)")
+    ap.add_argument("--lam-copy-penalty", type=float, default=0.0,
+                    help="penalise the copy path's probability mass on tokens already visible in the window. "
+                         "Measured motivation: that mass is 30.8-48.4%% where frequency justifies 7-9%%, and it grows "
+                         "with training (docs/COPY-ECHO.md). 0 = off, every existing behaviour unchanged.")
+    ap.add_argument("--copy-symbol-mask", action="store_true",
+                    help="forbid the COPY path from emitting pure-symbol tokens. The measured cause of the "
+                         "punctuation loop is the copy path, not the concepts: on 'the capital of france is' "
+                         "the concept path's symbol probability stays at 0.007-0.008 while the copy path climbs "
+                         "0.021 -> 0.965 (docs/SYMBOL-FORENSICS.md). The concepts keep the right to choose "
+                         "punctuation, so this removes the echo without removing punctuation from the model.")
     ap.add_argument("--direct-mode", default="lowrank", choices=["lowrank", "tied"],
                     help="lowrank = the rank-16 path (measured NOT sufficient: val 28.06%% vs 28.30%% baseline, "
                          "talk still salad); tied = full-rank per-position mix read out through the model's own "
@@ -550,6 +569,23 @@ def main():
 
     d = chat_data.build()
     ids, vocab, bounds, split = d["ids"], d["vocab"], d["bounds"], d["split"]
+    if getattr(a, "split_file", None):
+        # MATCHED HOLDOUT (2026-11-10). The shipped split marks the last conversations as validation, and those
+        # are Python code while the corpus is mostly conversation: symbol share 13.29% at the start against
+        # 44.04% at the tail, and the tail measured as the model's EASIEST region (docs/DATA-SPLIT-SHIFT.md,
+        # docs/CORRECTION-TAIL-IS-EASIEST.md). --split-file replaces it with a conversation-level hash holdout
+        # built by tools/make_matched_split.py, whose composition matches the training data (+1.28 pp symbol
+        # share against +16 pp). Shape is checked so a split cannot be silently applied to the wrong corpus.
+        # chat_data.build() returns split as a Python list, so compare through np.asarray - the first version of
+        # this guard used split.shape and died with AttributeError on the launch (2026-11-10).
+        _sp = np.load(a.split_file).astype(np.int8, copy=False)
+        _cur = np.asarray(split)
+        if _sp.shape != _cur.shape:
+            raise SystemExit(f"--split-file {a.split_file} has {_sp.shape[0]:,} conversations, "
+                             f"corpus has {_cur.shape[0]:,} - refusing to apply a split from a different corpus")
+        split = _sp
+        log(f"  SPLIT: using {a.split_file} - {int((split == 1).sum()):,} validation conversations, "
+            f"{100.0 * float((split == 1).mean()):.3f}% of them (matched holdout, not the code tail)")
     if int(getattr(a, "mtp", 1)) >= 2:
         # MTP needs each window's absolute start so the second head can target ids[start+window+1].
         Xtr, Ytr, Str = chat_data.make_windows(ids, bounds, split, a.window, which=0,
@@ -819,9 +855,16 @@ def main():
         log(f"     DROPPED {c['name']:<16} {c['reason']}")
     concepts = [Concept(c["name"], c["ids"], support=c["support"]) for c in cs]
 
+    _sym_ids = None
+    if getattr(a, "copy_symbol_mask", False):
+        _sym_ids = [i for i, w in enumerate(vocab) if w and not any(c.isalnum() for c in w)]
+        log(f"  COPY-SYMBOL-MASK: the copy path may not emit {len(_sym_ids)} pure-symbol tokens "
+            f"({', '.join(repr(vocab[i]) for i in _sym_ids[:8])}...). The concept layer keeps that right.")
     net = ChatNet(len(vocab), concepts, d=a.d, window=a.window, seed=a.seed,
                   lam_concept=a.lam_concept, lam_act=a.lam_act, device=a.device,
-                  attention=a.attention, mtp=a.mtp, direct=a.direct, direct_rank=a.direct_rank, direct_mode=a.direct_mode)
+                  attention=a.attention, mtp=a.mtp, direct=a.direct, direct_rank=a.direct_rank,
+                  direct_mode=a.direct_mode, copy_symbol_ids=_sym_ids,
+                  lam_copy=float(getattr(a, "lam_copy_penalty", 0.0)))
 
     # T10-2026-10-11: concept-strength boost (ONE change from R5). The strict audit named
     # is_a_greeting / is_formal as weak: |own| vs |best-other| margin 0.09 (needs >0.10).
