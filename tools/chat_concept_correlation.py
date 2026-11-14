@@ -97,8 +97,11 @@ def main():
         if split[j] == 0:
             train_mask[bounds[j]:bounds[j + 1]] = True
 
-    Xtr, _Ytr, _Str = chat_data.make_windows(ids, bounds, split, a.window, which=0,
-                                             max_windows=a.max_windows, seed=a.seed)
+    # make_windows returns (X, Y) and only appends the index array when return_index=True - the 3-tuple unpack died with
+    # "not enough values to unpack (expected 3, got 2)" on the first real run (2026-11-14).
+    _mw = chat_data.make_windows(ids, bounds, split, a.window, which=0,
+                                 max_windows=a.max_windows, seed=a.seed)
+    Xtr = _mw[0]
     print("windows sampled: %s (window %d)" % (f"{len(Xtr):,}", a.window))
 
     cs_mod = "chat_concepts_wide" if os.environ.get("TC_WIDE", "1") == "1" else "chat_concepts"
