@@ -34,12 +34,59 @@ import chat_data
 import importlib
 
 
+def phi_matrix(L):
+    """Pairwise phi coefficient (correlation) between columns of a binary/0-1 label matrix.
+
+    Extracted so it can be SELF-TESTED without loading the 1.1 GB corpus: a wrong formula here would silently produce a fake
+    answer about concept redundancy, and this instrument has never run on real data.
+    """
+    L = np.asarray(L, dtype=np.float64)
+    Z = (L - L.mean(0)) / (L.std(0) + 1e-9)
+    phi = (Z.T @ Z) / len(L)
+    np.fill_diagonal(phi, 0.0)
+    return phi
+
+
+def selftest():
+    """Synthetic labels with KNOWN answers. If any line here fails, the real run's numbers are meaningless."""
+    rng = np.random.default_rng(0)
+    n = 20000
+    a = (rng.random(n) < 0.3).astype(float)
+    b_identical = a.copy()                       # phi must be exactly 1.0
+    b_independent = (rng.random(n) < 0.3).astype(float)   # phi must be ~0
+    b_opposite = 1.0 - a                         # phi must be -1.0
+    # NOTE (my own bad TEST, 2026-11-14): the first version of this case flipped exactly HALF the array, which decorrelates the
+    # two variables completely - phi ~ 0 is the CORRECT answer there, so the test was wrong, not the function. Flipping 30%
+    # leaves a real positive correlation, which is what "partial" was meant to check.
+    b_half = a.copy(); k30 = int(0.30 * n); b_half[:k30] = 1.0 - b_half[:k30]
+    L = np.stack([a, b_identical, b_independent, b_opposite, b_half], axis=1)
+    phi = phi_matrix(L)
+    cases = [("identical", phi[0, 1], 1.0), ("independent", phi[0, 2], 0.0),
+             ("opposite", phi[0, 3], -1.0)]
+    ok = True
+    for name, got, want in cases:
+        good = abs(got - want) < 0.02
+        ok &= good
+        print("  %-12s phi %+.3f  expected %+.1f  -> %s" % (name, got, want, "PASS" if good else "FAIL"))
+    partial = abs(phi[0, 4])
+    good = 0.10 < partial < 0.95
+    ok &= good
+    print("  %-12s phi %+.3f  expected strictly between 0 and 1 -> %s" % ("half-flipped", phi[0, 4], "PASS" if good else "FAIL"))
+    print("  diagonal zeroed: %s" % ("PASS" if np.allclose(np.diag(phi), 0.0) else "FAIL"))
+    print("SELFTEST %s" % ("PASS - the phi instrument is correct" if ok else "FAILED - do not trust the real run"))
+    return 0 if ok else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-windows", type=int, default=200000)
     ap.add_argument("--window", type=int, default=8)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--selftest", action="store_true",
+                    help="run the synthetic-data check of the phi instrument and exit, without loading the corpus")
     a = ap.parse_args()
+    if a.selftest:
+        raise SystemExit(selftest())
 
     d = chat_data.build()
     ids, vocab, bounds, split = d["ids"], d["vocab"], d["bounds"], d["split"]
@@ -71,9 +118,7 @@ def main():
     for k in np.argsort(-prev):
         print("  %-22s %.4f" % (names[k], prev[k]))
 
-    Z = (L - L.mean(0)) / (L.std(0) + 1e-9)
-    phi = (Z.T @ Z) / len(L)
-    np.fill_diagonal(phi, 0.0)
+    phi = phi_matrix(L)
 
     pairs = []
     for i, j in itertools.combinations(range(len(names)), 2):
