@@ -173,13 +173,25 @@ def explain(net, window, vocab=None, top_k=None):
 
 
 # ---------------------------------------------------------------- audit
-def audit(net, X, concepts=None, auroc_bar=0.55, fire_floor=0.02):
+def audit(net, X, concepts=None, auroc_bar=0.55, fire_floor=0.02, const_guard=0.90, const_bar=0.75):
     """Does each concept mean what its name says?
 
     Measures every concept against its OWN declared target, with the same bars used across the
     project. Returns the pass count, the coverage, and the per-concept numbers. Coverage is
     returned WITH the audit and never on its own, because 100% coverage with dead concepts is
     possible -- the old project proved it.
+
+    STRICT VERDICT (added 2026-11-14, docs/history/CONCEPT-AUDIT-INSTRUMENT-FLAW.md). The original
+    "pass" rule (auroc_bar=0.55 AND fires >= 0.02) has two inversions, both measured on the chat
+    concept layer:
+      * a WELL-DETECTED RARE concept is FAILED for being rare -- mentions_a_number scored AUROC
+        0.84468 and was failed only because it fires on 1.70% of windows against a 2% floor;
+      * a NEARLY CONSTANT concept can PASS for free -- seven concepts passing at lam 0.6 fire on
+        90-97% of windows and score 0.556-0.599 AUROC, which a near-constant detector gets by luck.
+    So every row also carries pass_strict, which does NOT penalise rarity (no fire_floor) and
+    demands const_bar (a real margin, not 0.55) from any concept firing on more than const_guard of
+    windows. "pass" is left EXACTLY as it was so every published number stays comparable; the
+    trainer prints "pass" and the strict count is reported beside it, never instead of it.
     """
     X = np.asarray(X)
     concepts = list(concepts if concepts is not None else net.concepts)
@@ -200,12 +212,22 @@ def audit(net, X, concepts=None, auroc_bar=0.55, fire_floor=0.02):
         au = float((ranks[tgt].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
         fires = float((score > 0.5).mean())
         ok = bool(au >= auroc_bar and fires >= fire_floor)
+        near_const = bool(fires > const_guard)
+        bar_strict = const_bar if near_const else auroc_bar
+        ok_strict = bool(au >= bar_strict)
         rows.append({"name": c.name, "auroc": au, "fires": fires, "pass": ok,
                      "why": "" if ok else
-                     ("auroc below bar" if au < auroc_bar else "fires below floor")})
+                     ("auroc below bar" if au < auroc_bar else "fires below floor"),
+                     "pass_strict": ok_strict, "near_constant": near_const,
+                     "why_strict": "" if ok_strict else
+                     ("near-constant and only %.5f auroc, needs %.2f" % (au, const_bar) if near_const
+                      else "auroc below %.5f" % auroc_bar)})
     npass = sum(1 for r in rows if r["pass"])
-    return {"n_pass": npass, "n_concepts": len(rows), "coverage": coverage(net, X),
-            "auroc_bar": auroc_bar, "fire_floor": fire_floor, "concepts": rows}
+    npass_strict = sum(1 for r in rows if r.get("pass_strict"))
+    return {"n_pass": npass, "n_pass_strict": npass_strict, "n_concepts": len(rows),
+            "coverage": coverage(net, X),
+            "auroc_bar": auroc_bar, "fire_floor": fire_floor,
+            "const_guard": const_guard, "const_bar": const_bar, "concepts": rows}
 
 
 # ---------------------------------------------------------------- persistence
