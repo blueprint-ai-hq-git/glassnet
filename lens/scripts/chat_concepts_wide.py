@@ -59,7 +59,11 @@ DEFS = {
     "mentions_music":       ["music", "song", "sing", "band", "guitar", "piano", "listen"],
     "mentions_art":         ["art", "paint", "draw", "picture", "photo", "movie", "film", "book"],
     "mentions_science":     ["science", "research", "study", "experiment", "theory", "evidence"],
-    "mentions_law":         ["law", "legal", "court", "police", "crime", "right", "rule"],
+    # "right" REMOVED from mentions_law on 2026-11-14: it was the only token shared with any other concept, and it manufactured the
+    # only meaningful co-occurrence in the whole set - phi +0.415 between mentions_law and is_an_agreement
+    # (docs/history/CHAT-CONCEPT-CORRELATION.md). In conversation "right" overwhelmingly means agreement ("you're right"), so it
+    # stays in is_an_agreement and the law concept keeps law/legal/court/police/crime/rule.
+    "mentions_law":         ["law", "legal", "court", "police", "crime", "rule"],
     "mentions_politics":    ["government", "president", "vote", "law", "country", "state", "policy"],
     "mentions_body":        ["head", "hand", "eye", "face", "body", "arm", "leg", "hair"],
     "mentions_clothing":    ["wear", "clothes", "shirt", "dress", "shoes", "coat", "hat"],
