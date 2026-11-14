@@ -119,6 +119,19 @@ def explain(net, window, vocab=None, top_k=None, verify=True):
         reconstructed = float(b[pred]) + float(contrib.sum())
         out["residual"] = abs(reconstructed - float(logits[pred]))
         out["exact"] = bool(out["residual"] < 1e-4)
+        # THE MISSING PATHWAY, NAMED (2026-11-14). On a checkpoint with the direct/tied path the logits are
+        #     logits = h @ W + b + relu(x @ dmix) @ E^T          (lens/model.py:427)
+        # and this decomposition covers only the first two terms. Measured on exposure_d512_e9_s0_best: the concepts
+        # below account for a median of 9.74% of the predicted token's logit, and the residual reaches 18.7734 while
+        # `exact` stays False (docs/history/CHAT-EXPLAIN-CAUSAL.md). Reporting `residual` without naming what it is
+        # makes an incomplete explanation look like a complete one, which is exactly what this project must not do.
+        # So the direct term is computed and reported as its own share, and the two numbers always travel together.
+        direct = float(logits[pred]) - (float(b[pred]) + float(contrib.sum()))
+        out["direct_term"] = direct
+        concept_abs = float(np.abs(contrib).sum())
+        direct_abs = abs(direct)
+        out["concept_share"] = concept_abs / (concept_abs + direct_abs) if (concept_abs + direct_abs) > 0 else None
+        out["direct_share"] = direct_abs / (concept_abs + direct_abs) if (concept_abs + direct_abs) > 0 else None
     return out
 
 
