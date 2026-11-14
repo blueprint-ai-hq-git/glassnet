@@ -585,3 +585,126 @@ def softmax_ce(logits, labels, class_weights=None, sample_weights=None):
 
     return Tensor(loss, logits.requires_grad, _parents=(logits,), _op="softmax_ce",
                   _saved={"dlogits": dlog, "probs": probs, "w_sample": w_sample})
+
+
+@register("pg_loss")
+def _bw_pg_loss(out, parents, saved, grad):
+    """d/dlogits of  -(1/N) sum_i adv_i * log p_i(sampled_i)  is already stored, divided by rows."""
+    logits = parents[0]
+    if not logits.requires_grad:
+        return
+    _accumulate(logits, saved["dlogits"] * _scalar(grad))
+
+
+def pg_loss(logits, sampled, advantage):
+    """Policy-gradient (REINFORCE) loss for ONE decision per row. Written for our own RL trainer.
+
+        L = -(1/N) * sum_i  advantage_i * log softmax(logits_i)[sampled_i]
+
+        dL/dz_ij = -(1/N) * advantage_i * (p_ij - delta_{j, sampled_i})
+
+    `sampled` is the token index the model actually chose (drawn from its own distribution, or argmax),
+    and `advantage` is the reward minus a baseline, computed OUTSIDE this op. Both are treated as
+    constants: no gradient flows through a sample and none flows through a reward. That is the
+    score-function estimator, and it is the reason a reward can contain things a cross-entropy loss
+    cannot express - repetition, confidence honesty, length, anything checkable.
+
+    WHY IT EXISTS: supervised next-token training can only imitate. Every anti-repetition lever tried on
+    2026-11-10 was a patch on the outside of that objective (symbol mask, decode guard, copy penalty,
+    exposure bias) and every one of them failed by its final epoch. A reward that charges for repetition
+    puts the requirement inside the objective instead.
+
+    The advantage is NOT normalised here on purpose. Whether a baseline exists, what it is, and whether the
+    reward is divided by its own scale are training-method decisions that belong in the trainer where they
+    can be recorded and ablated, not hidden in an op.
+    """
+    if not isinstance(logits, Tensor):
+        logits = Tensor(logits)
+    arr = np.ascontiguousarray(sampled, dtype=np.int64)
+    if arr.ndim != 1:
+        raise ValueError(f"pg_loss: sampled must be 1-D, got shape {arr.shape}")
+    x = logits.data
+    rows = x.shape[0]
+    if arr.shape[0] != rows:
+        raise ValueError(f"pg_loss: {rows} logit rows but {arr.shape[0]} sampled tokens")
+    if int(arr.min()) < 0 or int(arr.max()) >= x.shape[1]:
+        raise ValueError(f"pg_loss: sampled token out of range for {x.shape[1]} classes")
+    adv = np.ascontiguousarray(advantage, dtype=current_dtype()).reshape(-1)
+    if adv.shape[0] != rows:
+        raise ValueError(f"pg_loss: {rows} logit rows but {adv.shape[0]} advantages")
+
+    z = x - x.max(axis=1, keepdims=True)
+    e = backend.xp.exp(z)
+    probs = e / e.sum(axis=1, keepdims=True)
+    idx = backend.xp.arange(rows)
+    lab = backend.to_dev(arr)
+    a = backend.to_dev(adv)
+    loss = float(backend.to_cpu(-(a * backend.xp.log(probs[idx, lab] + 1e-12)).mean()))
+    dlog = probs
+    dlog[idx, lab] -= 1.0
+    dlog *= a[:, None]
+    dlog /= float(rows)
+    return Tensor(loss, logits.requires_grad, _parents=(logits,), _op="pg_loss",
+                  _saved={"dlogits": dlog, "probs": probs})
+
+
+@register("scale_cols")
+def _bw_scale_cols(out, parents, saved, grad):
+    """x (N,V) scaled per column by v (V,).  dx = g * v      dv = sum over rows of (g * x)"""
+    x, v = parents
+    if x.requires_grad:
+        _accumulate(x, grad * v.data)
+    if v.requires_grad:
+        _accumulate(v, (grad * x.data).sum(axis=0))
+
+
+def scale_cols(x, v):
+    """Multiply every row of `x` by the per-column vector `v`.
+
+    Added for the POINTER GATE (2026-11-11). The pointer pathway copies held-out words at 66.3% on its own but the full
+    model scores 0.5%, because its logits are summed with pathways trained for days on corpus statistics and simply
+    outvote it (docs/history/POINTER-WORKS-DROWNED-OUT.md). A learned per-token gate lets the network turn the pointer
+    up when the task is a lookup. `mul` cannot do this job: it requires matching shapes, and the pointer logits are
+    (N,V) against a (V,) gate.
+
+    Initialised to 1.0 by the caller, so attaching the gate changes nothing at step zero.
+    """
+    if not isinstance(x, Tensor) or not isinstance(v, Tensor):
+        raise ValueError("scale_cols: both arguments must be Tensors")
+    if x.data.ndim != 2:
+        raise ValueError(f"scale_cols: x must be 2D (N,V), got {x.shape}")
+    if v.data.shape != (x.data.shape[1],):
+        raise ValueError(f"scale_cols: v must have shape ({x.data.shape[1]},), got {v.shape}")
+    return Tensor(x.data * v.data[None, :], x.requires_grad or v.requires_grad,
+                  _parents=(x, v), _op="scale_cols")
+
+
+@register("scale_rows")
+def _bw_scale_rows(out, parents, saved, grad):
+    """x (N,V) scaled per ROW by g (N,).   dx = g * grad      dg = sum over columns of (grad * x)"""
+    x, g = parents
+    if x.requires_grad:
+        _accumulate(x, grad * g.data[:, None])
+    if g.requires_grad:
+        _accumulate(g, (grad * x.data).sum(axis=1))
+
+
+def scale_rows(x, g):
+    """Multiply every column of `x` by the per-ROW vector `g`.
+
+    Added for the CONFIDENCE GATE (2026-11-11). Evidence that forced it: the pointer copies held-out words at 58.0% on
+    its own, but the moment any second pathway is trained on the corpus, that pathway outvotes it and held-out copying
+    falls to 0.2-8.5%. Freezing the pointer does not help either - measured 0.2% with the pointer frozen at 58.0% -
+    because a fixed weight cannot express "trust the pointer only when the pointer is sure". A per-row gate can, because
+    the row factor is computed from the pointer's own confidence in that example.
+
+    `scale_cols` scales per token and `mul` needs equal shapes; neither can do this job.
+    """
+    if not isinstance(x, Tensor) or not isinstance(g, Tensor):
+        raise ValueError("scale_rows: both arguments must be Tensors")
+    if x.data.ndim != 2:
+        raise ValueError(f"scale_rows: x must be 2D (N,V), got {x.shape}")
+    if g.data.shape != (x.data.shape[0],):
+        raise ValueError(f"scale_rows: g must have shape ({x.data.shape[0]},), got {g.shape}")
+    return Tensor(x.data * g.data[:, None], x.requires_grad or g.requires_grad,
+                  _parents=(x, g), _op="scale_rows")

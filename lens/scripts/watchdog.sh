@@ -1,7 +1,15 @@
 #!/bin/bash
 # RESIDENT JOBS: long runs that must be alive. If one dies, it restarts without a human noticing.
 RESIDENT_1_NAME="long_compare"; RESIDENT_1_PAT="stable_vs_plain.py"
-RESIDENT_2_NAME="gpu_trainer";  RESIDENT_2_PAT="train_chat.py"
+# RESIDENT JOBS - CHANGED 2026-11-14 (Yahya: "just do everything"). The two residents used to be:
+#   resident 1: stable_vs_plain.py   (long_compare, written 2026-11-04)
+#   resident 2: run_resume_best.sh   -> train_chat.py --d 256 --epochs 3 --out rb_best_d256 (written 2026-11-04)
+# A reboot therefore resumed NINE-DAY-OLD arms instead of the current line. Measured cost: the PC went down at 21:39 on
+# 2026-11-13 and came back into rb_best_d256 and long_compare, and the night's real arm never ran.
+# Resident 1 is retired (its results are kept; the line is superseded). Resident 2 is now the queue itself:
+# run_next_queued.sh reads lens/runs/QUEUE.txt, launches the first pending script through glassnet_chain.sh, refuses to
+# start a second trainer, and never launches anything already in lens/runs/LAUNCHED.txt.
+RESIDENT_2_NAME="gpu_trainer";  RESIDENT_2_PAT="train_chat.py|run_next_queued.sh"
 resident() {
   local name="$1" pat="$2" cmd="$3" mem="${4:-8G}"
   # GPU CLAIM (2026-11-06 16:4x, MEASURED NEED). A chained experiment (run_wall_ab.sh) takes the card for
@@ -26,8 +34,10 @@ resident() {
     echo "    RESIDENT '$name': $res" >> lens/runs/WATCHDOG.txt
   fi
 }
-resident "$RESIDENT_1_NAME" "$RESIDENT_1_PAT" "taskset -c 4,5,6,7 nice -n 19 .venv-gpu/bin/python3 -u lens/scripts/stable_vs_plain.py >> lens/runs/LONG-COMPARE.txt 2>&1" 3G
-resident "$RESIDENT_2_NAME" "$RESIDENT_2_PAT" "bash lens/scripts/run_resume_best.sh" 9G
+# RESIDENT 1 RETIRED 2026-11-14: long_compare is the 2026-11-04 line. Output files kept; re-enable only on request.
+# resident "$RESIDENT_1_NAME" "$RESIDENT_1_PAT" "taskset -c 4,5,6,7 nice -n 19 .venv-gpu/bin/python3 -u lens/scripts/stable_vs_plain.py >> lens/runs/LONG-COMPARE.txt 2>&1" 3G
+# RESIDENT 2 is now THE QUEUE, not the 2026-11-04 d256 arm it used to resume:
+resident "$RESIDENT_2_NAME" "$RESIDENT_2_PAT" "bash lens/scripts/run_next_queued.sh" 9G
 
 # WATCHDOG - stays updated on its own, and FIXES what it finds instead of reporting a problem and waiting.
 #

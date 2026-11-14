@@ -43,7 +43,7 @@ __all__ = ["Net", "train", "explain", "explain_text", "audit", "save", "load",
 # ---------------------------------------------------------------- construction
 def Net(vocab, concepts, d=128, window=8, seed=0, lam_concept=0.1, lam_act=0.2,
         device="cpu", lr=0.3, attention=False, mtp=1, numeric=False,
-        direct=False, direct_rank=16, direct_mode="lowrank", copy_symbol_ids=None):
+        direct=False, direct_rank=16, direct_mode="lowrank", copy_symbol_ids=None, pointer=False, pointer_qk=False, pointer_gate=False, pointer_only=False, conf_gate=False, amp_gate=False, route=False, idptr=False):
     """Build a readable model. `concepts` is required -- the concept layer IS the architecture.
 
     `mtp=2` adds a second answer head predicting the token two steps ahead (arXiv:2404.19737 reports
@@ -58,6 +58,7 @@ def Net(vocab, concepts, d=128, window=8, seed=0, lam_concept=0.1, lam_act=0.2,
     T.set_device(device)
     net = LensNet(vocab, concepts, d=d, window=window, seed=seed,
                   lam_concept=lam_concept, lam_act=lam_act, attention=attention, mtp=mtp, numeric=numeric,
+                  pointer=pointer, pointer_qk=pointer_qk, pointer_gate=pointer_gate, pointer_only=pointer_only, conf_gate=conf_gate, amp_gate=amp_gate, route=route, idptr=idptr,
                   direct=direct, direct_rank=direct_rank, direct_mode=direct_mode,
                   copy_symbol_ids=copy_symbol_ids)
     net.lr = float(lr)
@@ -223,6 +224,14 @@ def save(net, path):
             "direct_rank": int(getattr(net, "drank", 16)),
             "direct_mode": str(getattr(net, "dmode", "lowrank")),
             "copy_symbol_ids": list(getattr(net, "copy_symbol_ids", [])),
+            "pointer": bool(getattr(net, "pointer", False)),
+            "pointer_qk": bool(getattr(net, "pointer_qk", False)),
+            "pointer_gate": bool(getattr(net, "ptrgate", None) is not None),
+            "pointer_only": bool(getattr(net, "pointer_only", False)),
+            "conf_gate": bool(getattr(net, "conf_gate", False)),
+            "amp_gate": bool(getattr(net, "amp_gate", False)),
+            "route": bool(getattr(net, "route", False)),
+            "idptr": bool(getattr(net, "idptr", False)),
             "concepts": [{"name": c.name, "ids": c.ids, "support": c.support}
                          for c in net.concepts],
             "device": net.device_name}
@@ -251,7 +260,15 @@ def load(path, device="cpu"):
               direct=bool(meta.get("direct", False)),
               direct_rank=int(meta.get("direct_rank", 16)),
               copy_symbol_ids=meta.get("copy_symbol_ids") or None,
-              direct_mode=str(meta.get("direct_mode", "lowrank")))
+              direct_mode=str(meta.get("direct_mode", "lowrank")),
+              pointer=bool(meta.get("pointer", False)),
+              pointer_qk=bool(meta.get("pointer_qk", False)),
+              pointer_gate=bool(meta.get("pointer_gate", False)),
+              pointer_only=bool(meta.get("pointer_only", False)),
+              conf_gate=bool(meta.get("conf_gate", False)),
+              amp_gate=bool(meta.get("amp_gate", False)),
+              route=bool(meta.get("route", False)),
+              idptr=bool(meta.get("idptr", False)))
     for p in net.parameters():
         if p.name not in z:
             raise KeyError(f"{path} has no parameter {p.name!r}")

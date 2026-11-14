@@ -54,6 +54,17 @@ class PatchEmbed:
         B, C = X.shape[0], X.shape[1]
         g, p = self.grid, self.patch
         # (B, C, g, p, g, p) -> (B, g, g, C, p, p) -> (B, P, C*p*p)
+        # A patch size that does not divide the image fails here as a bare reshape error. Refuse loudly instead: found
+        # 2026-11-14 when --patch 5 crashed the readability sweep on 28x28 images (28/5 = 5 remainder 3, so the reshape
+        # asks for 5*5*5*5 = 625 values per image where there are 784).
+        # NOTE (my own bug, fixed 2026-11-14): the first version of this guard tested X.ndim == 2, but X has already been
+        # reshaped to 4-D above, so it never fired. The check belongs on the geometry, which is known from the config.
+        if self.image % p != 0:
+            raise ValueError(
+                "patch size %d does not divide the %dx%d image (%d %% %d = %d). "
+                "Valid patch sizes here: %s."
+                % (p, self.image, self.image, self.image, p, self.image % p,
+                   ", ".join(str(q) for q in range(1, self.image + 1) if self.image % q == 0)))
         blocks = X.reshape(B, C, g, p, g, p).transpose(0, 2, 4, 1, 3, 5)
         return blocks.reshape(B, self.P, C * p * p)
 

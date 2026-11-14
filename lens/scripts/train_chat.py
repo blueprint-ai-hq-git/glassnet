@@ -74,12 +74,14 @@ class ChatNet:
     """
 
     def __init__(self, vocab, concepts, d=128, window=8, seed=0, lam_concept=0.3,
-                 lam_act=0.0, device="gpu", attention=False, mtp=1, direct=False, direct_rank=16, direct_mode="lowrank",
+                 lam_act=0.0, device="gpu", attention=False, mtp=1, direct=False, direct_rank=16, pointer=False,
+                 pointer_qk=False, direct_mode="lowrank",
                  copy_symbol_ids=None, lam_copy=0.0):
         T.set_device(device)
         self._net = lens.Net(vocab=vocab, concepts=concepts, d=d, window=window, mtp=mtp,
                              seed=seed, lam_concept=lam_concept, lam_act=lam_act,
                              attention=attention, device=device, direct=direct,
+                             pointer=pointer, pointer_qk=pointer_qk,
                              direct_rank=direct_rank, direct_mode=direct_mode,
                              copy_symbol_ids=copy_symbol_ids)
         self.concepts = self._net.concepts
@@ -341,6 +343,11 @@ def main():
     # this machine is stopped most nights, so epoch-boundary saving alone cannot produce ANY artifact from
     # that run -- not "less progress", nothing. Predictions P81a-f: lens/runs/MID-CKPT-RESUME-PREDICTIONS-P81.txt.
     # Both flags default OFF, and with them off this file writes no new file and behaves as it always did.
+    ap.add_argument("--no-epoch-ckpts", action="store_true",
+                    help="do not write the {out}_epNN.npz checkpoint at the end of every epoch. The BEST checkpoint and the final "
+                         "one are still written, so every published number stays reproducible, but a 9-epoch run drops from 11 "
+                         "checkpoints (~1.6 GB on d1024) to 2. Added 2026-11-14 because the disk ran to 8 GB free. OFF by default, "
+                         "so every existing script and arm behaves exactly as before.")
     ap.add_argument("--ckpt-seconds", type=float, default=0.0,
                     help="mid-epoch checkpoint + resume state every N seconds (0 = off, the default). "
                          "Writes {out}_mid.pkl (weights + step rule state + both gates' state + the epoch's "
@@ -371,6 +378,13 @@ def main():
                          "class_weights (weight 1 on assistant targets, 0 on human targets), so the "
                          "model only pays for predicting the assistant's own words (see loss "
                          "docstring); the loss scale stays comparable to the unmasked run.")
+    ap.add_argument("--pointer", action="store_true",
+                    help="add the readable POINTER pathway (score every window position, copy the pick). Use "
+                         "INSTEAD of --direct: the pointer copies unseen words at 58.0%% where the dmix echo path "
+                         "manages 0.5%%, and the two cannot both be present because the echo path outvotes the "
+                         "pointer (docs/history/POINTER-GENERALISES.md).")
+    ap.add_argument("--pointer-qk", action="store_true",
+                    help="with --pointer: learn what to look for (Wq) and what to match (Wk)")
     ap.add_argument("--direct", action="store_true",
                     help="position-aware direct path from the token-level window to the answer (fixes the "
                          "measured bottleneck: the answer layer otherwise sees only the concept values)")
@@ -863,6 +877,7 @@ def main():
     net = ChatNet(len(vocab), concepts, d=a.d, window=a.window, seed=a.seed,
                   lam_concept=a.lam_concept, lam_act=a.lam_act, device=a.device,
                   attention=a.attention, mtp=a.mtp, direct=a.direct, direct_rank=a.direct_rank,
+                  pointer=a.pointer, pointer_qk=a.pointer_qk,
                   direct_mode=a.direct_mode, copy_symbol_ids=_sym_ids,
                   lam_copy=float(getattr(a, "lam_copy_penalty", 0.0)))
 
@@ -1445,7 +1460,8 @@ def main():
                     f"of learning the rule. Checkpoint for this epoch is kept.")
                 lens.save(net._net, os.path.join(OUT, f"{a.out}_ep{ep}.npz"))
                 break
-        lens.save(net._net, os.path.join(OUT, f"{a.out}_ep{ep}.npz"))
+        if not getattr(a, "no_epoch_ckpts", False):
+            lens.save(net._net, os.path.join(OUT, f"{a.out}_ep{ep}.npz"))
         # BEST-VAL CHECKPOINT (2026-10-21). Every epoch was saved, so the file anyone would ship was always
         # the LAST one - and the last is the most overfit. Measured on the tied run: it peaked at epoch 4
         # with 29.71% held-out and ended at 27.37% with perplexity tripling from 86.7 to 300.8. Shipping

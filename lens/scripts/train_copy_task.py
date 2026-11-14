@@ -60,6 +60,11 @@ ap.add_argument("--sep-emb", action="store_true",
                      "identical at step zero, but updatable only by the copy pathway. Freezing the pointer's matrices "
                      "was measured NOT to protect it (58.0% -> 0.2%) because it reads the shared table that corpus "
                      "batches keep moving.")
+ap.add_argument("--keep-pointer-weights", action="store_true",
+                help="with --pointer, do NOT re-initialise Wq/Wk/ptrW: keep the matrices already in the checkpoint. "
+                     "Needed by any memory-protection arm, because the re-initialisation wipes a trained pointer "
+                     "(measured before training: 83.0%% taught / 71.0%% held-out becomes 19.2%% / 0.0%%). "
+                     "Default off, so every existing invocation is unchanged.")
 ap.add_argument("--items-eval", type=int, default=600,
                 help="how many held-out TEST items to evaluate per checkpoint. 600 gives a +/-2 point band; the "
                      "step-2,000 claim was measured on 600 and is being re-measured on more.")
@@ -80,6 +85,10 @@ ap.add_argument("--amp-gate", action="store_true",
 ap.add_argument("--conf-gate", action="store_true",
                 help="gate the pointer's output by its own sharpness, so it can win when it is sure. Freezing the "
                      "pointer at 58.0% while a corpus-trained pathway competes was measured at 0.2% held-out.")
+ap.add_argument("--private-copy", action="store_true",
+                help="give the copy path its OWN pointer matrices, used only on copy batches. The successor to freezing: the copy "
+                     "path keeps learning from copy batches while language gradients never touch those tensors, so the 0.73-point "
+                     "language cost of --freeze-scope corpus should disappear")
 ap.add_argument("--freeze-scope", choices=["all", "corpus"], default="all",
                 help="all = the frozen tensors never update (last wake's arm). corpus = they are frozen ONLY on language "
                      "batches, so the copy path keeps learning from copy batches while the language phase runs. That is the "
@@ -155,14 +164,12 @@ if a.pointer:
     m.amp_gate = bool(a.amp_gate) or bool(a.route_gate)
     m.route = bool(a.route_gate)
     m.idptr = bool(a.identity_pointer)
-    if a.sep_emb:
-        m.sep_emb = True
-        # start from the loaded table so the pointer behaves exactly as it did before the split
-        # copy ON THE DEVICE. np.asarray on a CuPy array raises "Implicit conversion to a NumPy array is not allowed" -
-        # the same device-boundary mistake the copy-penalty launch hit earlier today.
-        m.pemb = T.Tensor(m.emb.data.copy(), requires_grad=True, name="pemb")
-        print("SEPARATE embedding for the copy pathway: pemb %s (%d params)"
-              % (tuple(m.pemb.shape), int(m.pemb.data.size)))
+    # KEEP THE LOADED POINTER (added 2026-11-14 by measurement): lines 179-182 below unconditionally rebuild Wq/Wk as the
+    # identity and ptrW as 0.5 * identity. On a checkpoint that ALREADY carries a trained pointer that wipes the ability
+    # being studied: measured before training 83.0% taught / 71.0% held-out without --pointer, and 19.2% / 0.0% with it.
+    # --keep-pointer-weights keeps the loaded matrices and only re-reads the other flags, which is what a memory-protection
+    # experiment needs. Default off, so every existing invocation behaves exactly as before.
+    keep_ptr = bool(getattr(a, "keep_pointer_weights", False))
     if m.amp_gate:
         m.kamp = T.Tensor(T.backend.to_dev(np.asarray([1.0], dtype=T.current_dtype())), requires_grad=True, name="kamp")
     if m.conf_gate:
@@ -172,13 +179,32 @@ if a.pointer:
     if m.pointer_gate:
         m.ptrgate = T.Tensor(T.backend.to_dev(np.ones(m.V, dtype=T.current_dtype())), requires_grad=True,
                             name="ptrgate")
-    if m.pointer_qk:
+    if m.pointer_qk and not keep_ptr:
         m.Wq = T.Tensor(T.backend.to_dev(np.eye(m.D, dtype=T.current_dtype())), requires_grad=True, name="Wq")
         m.Wk = T.Tensor(T.backend.to_dev(np.eye(m.D, dtype=T.current_dtype())), requires_grad=True, name="Wk")
-    m.ptrW = T.Tensor(T.backend.to_dev(np.eye(m.D, dtype=T.current_dtype()) * 0.5), requires_grad=True, name="ptrW")
+    if not keep_ptr:
+        m.ptrW = T.Tensor(T.backend.to_dev(np.eye(m.D, dtype=T.current_dtype()) * 0.5), requires_grad=True, name="ptrW")
     m.last_alpha = None
-    print("POINTER ATTACHED: ptrW %s, parameters now %d"
-          % (tuple(m.ptrW.shape), sum(int(p.data.size) for p in m.parameters())))
+    print("POINTER ATTACHED: ptrW %s, parameters now %d%s"
+          % (tuple(m.ptrW.shape), sum(int(p.data.size) for p in m.parameters()),
+             " (loaded weights KEPT)" if keep_ptr else ""))
+# SEPARATE MEMORY TABLE (moved OUT of the `if a.pointer:` block on 2026-11-14): it used to be nested there, so passing
+# --sep-emb WITHOUT --pointer silently did nothing and the "split memory" arm became a byte-for-byte duplicate of the
+# control - measured: sep and control both 56.7/61.3 held-out and 17.70/17.62 language to the decimal, with no
+# "SEPARATE embedding" line in the log. A flag that silently does nothing is worse than a flag that fails, so this now
+# either builds the table or refuses to run.
+if a.sep_emb:
+    if not getattr(m, "pointer", False):
+        raise SystemExit("--sep-emb needs a pointer to attach the table to: the loaded checkpoint carries no pointer and "
+                         "--pointer was not passed. Refusing to run a 'separate memory' arm that would silently be an "
+                         "ordinary copy arm.")
+    m.sep_emb = True
+    # start from the loaded table so the pointer behaves exactly as it did before the split
+    # COPY ON THE DEVICE. np.asarray on a CuPy array raises "Implicit conversion to a NumPy array is not allowed" -
+    # the same device-boundary mistake the copy-penalty launch hit earlier today.
+    m.pemb = T.Tensor(m.emb.data.copy(), requires_grad=True, name="pemb")
+    print("SEPARATE embedding for the copy pathway: pemb %s (%d params)"
+          % (tuple(m.pemb.shape), int(m.pemb.data.size)))
 W = m.W
 
 
@@ -260,6 +286,9 @@ def accuracy(X, Y):
     return 100.0 * hits / len(X)
 
 
+if a.private_copy:
+    _pp = m.enable_private_pointer()
+    print("PRIVATE COPY PATH: %s" % (sorted(_pp.keys()) if _pp else "NONE (model has no pointer tensors)"), flush=True)
 print("\nbefore training: taught %.1f%% | held-out %.1f%%" % (accuracy(Xta, Yta), accuracy(Xhe, Yhe)))
 
 params = m.parameters()
@@ -267,6 +296,9 @@ baseline = 0.0
 hist = []
 for step in range(1, a.steps + 1):
     is_corpus = bool(Xco is not None and rng.random() < a.corpus_frac)
+    if a.private_copy:
+        # per-batch switch: the copy path uses its own matrices only on COPY batches
+        m.use_priv = (not is_corpus)
     if is_corpus:
         idx = rng.integers(0, len(Xco), size=a.batch)
         xb, yb = Xco[idx], Yco[idx]

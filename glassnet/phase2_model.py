@@ -9,7 +9,7 @@ Phase 3's auto-pilot trainer will drive this same model (see phase2_train).
 """
 import numpy as np
 
-from .tensor import Tensor, sigmoid, relu
+from .tensor import Tensor, sigmoid, relu, add, mul, abs_, sum_all, sum_axis
 from .layers import Dense
 from .losses import cross_entropy, bce_logits, l1_sum
 from .concepts import NAMES as DEFAULT_CONCEPT_NAMES, K as DEFAULT_K
@@ -54,6 +54,18 @@ class GlassNetPhase2:
         else:
             z_c = self.concept(x)        # pre-sigmoid (bce_logits wants this)
         h = sigmoid(z_c)             # concept activations — the named meanings
+        # CONCEPT DROPOUT. Measured defect: concepts that change 0.00% of predictions survive deletion, a weight-coverage
+        # penalty and dispersion-based selection, so deadness is produced by TRAINING - the answer path is free to ignore a
+        # channel. Dropping a random subset of concepts during training removes that freedom: no rule may assume any single
+        # concept is present. Applied only when self.training is True, so evaluation always uses the full concept vector; the
+        # trainer sets and clears that flag explicitly and prints the flag state so a silent no-op is visible.
+        if getattr(self, "training", False) and getattr(self, "concept_dropout", 0.0) > 0.0:
+            rng = np.random.default_rng()
+            mask = (rng.random(h.shape) >= self.concept_dropout).astype(h.data.dtype)
+            # INVERTED dropout: rescale the survivors by 1/(1-p) so a training batch and an evaluation pass see the same
+            # expected activation magnitude. Without this the first version of this experiment produced a train/test
+            # mismatch and any accuracy loss could not be attributed to the idea - the correction is what makes the test fair.
+            h = mul(h, Tensor(mask * (1.0 / (1.0 - self.concept_dropout))))
         if self.no_rules:
             r = h                    # classes read the named concepts directly
             logits = self.answer(h)
@@ -62,11 +74,18 @@ class GlassNetPhase2:
                 r = self.rules(h)    # linear rules (still pruned to 2-3)
             else:
                 r = sigmoid(self.rules(h))
+            # center_rules: the answer layer reads (r - 0.5). Motivated by a measured defect - 15 of 48 rules had near-zero
+            # input weights, so sigmoid output a CONSTANT (0.5 with no bias, or 1/(1+e^-br) with one) and the answer row
+            # turned that constant into a hidden class prior. Centering makes a constant rule contribute exactly nothing,
+            # so "reads no concepts" and "does nothing" become the same statement again. Class priors still have a legitimate,
+            # visible home: the answer bias.
+            if getattr(self, "center_rules", False):
+                r = r + (-0.5)
             logits = self.answer(r)
         return {"logits": logits, "concepts": h, "concept_pre": z_c, "rules": r}
 
     def loss(self, x, y, c, alpha=0.5, lam=0.02, return_parts=False, f=None,
-             include_ce=True):
+             include_ce=True, cov_lam=0.0, cov_margin=0.30, rfloor=0.0, varfloor=0.0):
         f = f or self.forward(x)
         ce = cross_entropy(f["logits"], y) if include_ce else None
         cb = bce_logits(f["concept_pre"], c,
@@ -75,7 +94,42 @@ class GlassNetPhase2:
             l1 = lam * 0.0
         else:
             l1 = l1_sum(self.rules.W)
-        total = (cb * 0.0 if not include_ce else ce) + alpha * cb + lam * l1
+        # COVERAGE PENALTY. Measured defect: 3 of 12 concepts changed 0.00-0.01% of predictions, and DELETING them cost 8.62
+        # points of accuracy - the concept layer is the only path from pixels to answers, so an unused concept is a wasted
+        # channel rather than a removable one. This penalises any concept whose total incoming rule weight is below cov_margin,
+        # which makes "every named concept is read by some rule" a training objective instead of a hope. Gradient flows through
+        # abs_ and relu only, so it cannot leak into the answer layer.
+        cov = 0.0
+        if cov_lam and not self.no_rules:
+            usage = sum_axis(abs_(self.rules.W), axis=1)                    # (K,) how much each concept is read
+            floor = Tensor(np.full((usage.shape[0],), float(cov_margin), dtype=usage.data.dtype))
+            short = relu(add(floor, mul(usage, -1.0)))                     # (K,) shortfall below the floor
+            cov = sum_all(short)
+        # RULE FLOOR. The six-lever ledger showed a concept is only as useful as the best rule that reads it, and that a rule with
+        # no decision weight makes its concepts dead. This penalises any rule whose answer row is below a floor, so every rule is
+        # pushed to carry weight instead of riding along. Coverage-aware pruning could not fix this after the fact (it preserved a
+        # rule worth exactly 0.000 points), so the pressure has to be applied while the model trains.
+        rf = 0.0
+        if rfloor and not self.no_rules:
+            mag = sum_axis(abs_(self.answer.W), axis=1)                 # (R,) total push of each rule onto the classes
+            rf = sum_all(relu(add(Tensor(np.full((mag.shape[0],), float(rfloor), dtype=mag.data.dtype)),
+                                  mul(mag, -1.0))))
+        # OUTPUT-VARIANCE FLOOR, on the RIGHT quantity. A pre-run check falsified the answer-row floor (--rfloor) before it was ever
+        # trained: in the shipped arm every rule already carries answer weight (min L1 1.747, median 5.648) yet some rules are worth
+        # exactly 0.000 points, so weight is not the quantity that decides whether a rule does anything. A rule that emits a nearly
+        # constant value across a batch makes no decisions and renders its concepts dead. This penalises per-rule OUTPUT variance
+        # below a floor, which is the measured quantity (concepts whose activation barely moves cannot change an answer, and the
+        # same holds one level up for rules). Gradient verified exact (0.00e+00) away from the relu kink.
+        vf = 0.0
+        if varfloor and not self.no_rules and f.get("rules") is not None:
+            rr = f["rules"]
+            B = rr.shape[0]
+            mu = mul(sum_axis(rr, axis=0), 1.0 / B)
+            dev = add(rr, mul(mu, -1.0))
+            var = mul(sum_axis(mul(dev, dev), axis=0), 1.0 / B)
+            vf = sum_all(relu(add(Tensor(np.full((var.shape[0],), float(varfloor), dtype=var.data.dtype)),
+                                  mul(var, -1.0))))
+        total = (cb * 0.0 if not include_ce else ce) + alpha * cb + lam * l1 + cov_lam * cov + rfloor + vf
         return (total, ce, cb, l1) if return_parts else total
 
     def parameters(self):
@@ -90,7 +144,7 @@ class GlassNetPhase2:
     def predict(self, x):
         return self.forward(Tensor(x))
 
-    def prune_rule_connections(self, keep=3):
+    def prune_rule_connections(self, keep=3, floor=0.0):
         """Keep only the top-`keep` absolute connections per rule — no-op
         when the rule layer is absent (no_rules variant)."""
         if self.rules is None:
@@ -101,6 +155,20 @@ class GlassNetPhase2:
             vals = W[idx, r].copy()
             W[:, r] = 0.0
             W[idx, r] = vals
+            if floor > 0.0:
+                # MINIMUM CONTRIBUTION. Without this a rule keeps three weights of which two can be 0.01, so "2-3 concepts per
+                # rule" is true in span and false in effect (measured 2026-11-14: at |w| > 0.50 the median rule reads ONE
+                # concept, 27 of 32 rules read one or fewer). With a floor every rule either has two weights above it or is
+                # honestly a single-concept rule.
+                W[np.abs(W[:, r]) < floor, r] = 0.0
+
+    def honest_connectivity(self, floor):
+        """Count rules by how many concepts they REALLY read (|w| >= floor): multi / single / dead."""
+        if self.rules is None:
+            return {"multi": 0, "single": 0, "dead": 0, "rules": 0}
+        cnt = (np.abs(self.rules.W.data) >= floor).sum(axis=0)
+        return {"multi": int((cnt >= 2).sum()), "single": int((cnt == 1).sum()),
+                "dead": int((cnt == 0).sum()), "rules": int(cnt.size)}
 
     def connection_stats(self, threshold=1e-4):
         if self.rules is None:

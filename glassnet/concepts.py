@@ -61,6 +61,22 @@ DESC = {
     "light_region_count":"fraction of 4x4 blocks whose mean ink < 0.2 — bright gaps",
     "corner_ink":       "mean ink of the four 5x5 image corners — frame/background presence",
     "streak_ink":       "longest horizontal run of ink>0.25 pixels over all rows, /28 — streaks",
+    # ---- PER-REGION statistics (2026-11-14). Same measurements as the whole-image concepts, but computed on each 14x14
+    # quadrant so the concept layer keeps SPATIAL information while every concept stays nameable ("ink in the top-left
+    # quadrant", "vertical stripes in the bottom-right"). The whole-image versions throw that detail away, which is the
+    # suspected reason the readable model falls further behind a plain network as it grows.
+    "ink_TL":           "mean ink in the top-left 14x14 quadrant",
+    "ink_TR":           "mean ink in the top-right 14x14 quadrant",
+    "ink_BL":           "mean ink in the bottom-left 14x14 quadrant",
+    "ink_BR":           "mean ink in the bottom-right 14x14 quadrant",
+    "hedge_TL":         "mean |horizontal pixel difference| in the top-left quadrant — vertical stripes there",
+    "hedge_TR":         "mean |horizontal pixel difference| in the top-right quadrant — vertical stripes there",
+    "hedge_BL":         "mean |horizontal pixel difference| in the bottom-left quadrant — vertical stripes there",
+    "hedge_BR":         "mean |horizontal pixel difference| in the bottom-right quadrant — vertical stripes there",
+    "vedge_TL":         "mean |vertical pixel difference| in the top-left quadrant — horizontal stripes there",
+    "vedge_TR":         "mean |vertical pixel difference| in the top-right quadrant — horizontal stripes there",
+    "vedge_BL":         "mean |vertical pixel difference| in the bottom-left quadrant — horizontal stripes there",
+    "vedge_BR":         "mean |vertical pixel difference| in the bottom-right quadrant — horizontal stripes there",
 }
 
 
@@ -101,6 +117,19 @@ def _f(X):
         "quad_bottom_diff": (X[:, 14:, :14].mean(axis=(1, 2))
                              - X[:, 14:, 14:].mean(axis=(1, 2)) + 1.0) / 2.0,
         "lowres_symmetry": 1.0 - 2.0 * np.abs(X[:, ::2, ::2] - X[:, ::2, ::-2]).mean(axis=(1, 2)),
+        # ---- per-region statistics (2026-11-14): each quadrant measured separately, so the concept layer keeps spatial detail
+        "ink_TL": X[:, :14, :14].mean(axis=(1, 2)),
+        "ink_TR": X[:, :14, 14:].mean(axis=(1, 2)),
+        "ink_BL": X[:, 14:, :14].mean(axis=(1, 2)),
+        "ink_BR": X[:, 14:, 14:].mean(axis=(1, 2)),
+        "hedge_TL": np.abs(X[:, :14, 1:14] - X[:, :14, :13]).mean(axis=(1, 2)),
+        "hedge_TR": np.abs(X[:, :14, 15:28] - X[:, :14, 14:27]).mean(axis=(1, 2)),
+        "hedge_BL": np.abs(X[:, 14:, 1:14] - X[:, 14:, :13]).mean(axis=(1, 2)),
+        "hedge_BR": np.abs(X[:, 14:, 15:28] - X[:, 14:, 14:27]).mean(axis=(1, 2)),
+        "vedge_TL": np.abs(X[:, 1:14, :14] - X[:, :13, :14]).mean(axis=(1, 2)),
+        "vedge_TR": np.abs(X[:, 1:14, 14:] - X[:, :13, 14:]).mean(axis=(1, 2)),
+        "vedge_BL": np.abs(X[:, 15:28, :14] - X[:, 14:27, :14]).mean(axis=(1, 2)),
+        "vedge_BR": np.abs(X[:, 15:28, 14:] - X[:, 14:27, 14:]).mean(axis=(1, 2)),
         # ---- loop widening: region variants ----
         "symmetry_top": 1.0 - 2.0 * np.abs(X[:, :14, :] - X[:, :14, ::-1]).mean(axis=(1, 2)),
         "symmetry_bottom": 1.0 - 2.0 * np.abs(X[:, 14:, :] - X[:, 14:, ::-1]).mean(axis=(1, 2)),
@@ -205,8 +234,16 @@ def separation_score(C, y):
 
 
 def load(data_dir, force=False):
-    """Phase-2 set for both splits (cached; archive format untouched)."""
-    cache = os.path.join(data_dir, "concepts.npz")
+    """Phase-2 set for both splits (cached; archive format untouched).
+
+    GLASSNET_CONCEPTS=<path> makes training use a different concept cache (same Ctr/Cte/lo/hi layout). Added so a concept-set
+    experiment cannot silently train on the default set - before this, a --K change alone would have silently reused the 14
+    cached concepts and the run would have looked like a concept-set experiment while measuring nothing.
+    """
+    alt = os.environ.get("GLASSNET_CONCEPTS", "")
+    cache = alt if alt else os.path.join(data_dir, "concepts.npz")
+    if alt and not os.path.exists(alt):
+        raise FileNotFoundError("GLASSNET_CONCEPTS points at %r which does not exist" % alt)
     if os.path.exists(cache) and not force:
         z = np.load(cache)
         return z["Ctr"], z["Cte"], z["lo"], z["hi"]

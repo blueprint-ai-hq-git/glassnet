@@ -22,7 +22,21 @@ import numpy as np
 
 from lens import tensor as T
 from lens import _capi as C
+import os as _os
 from lens import backend
+
+# OPT-IN, OFF BY DEFAULT (2026-11-13). When route is on, forward() captures the route base BEFORE the direct path contributes, so the
+# dmix term is computed and discarded (measured: drift exactly 0.0000, zeroing it changes nothing). Setting GLASSNET_ROUTE_DIRECT=1
+# makes the base include the direct term. It is OFF by default because enabling it on a checkpoint TRAINED under the old ordering
+# collapses accuracy 14.75% -> 0.25% (docs/ROUTE-FIX-NEEDS-RETRAIN.md): the fix needs retraining and must not silently reinterpret
+# existing checkpoints.
+ROUTE_INCLUDES_DIRECT = _os.environ.get("GLASSNET_ROUTE_DIRECT", "0") == "1"
+
+# SKIP BUILDING A PATHWAY THAT CANNOT BE USED (2026-11-13). With route on, the direct term is computed every step and discarded
+# (measured: drift exactly 0.0000; docs/ROUTE-VS-DIRECT-VERDICT.md). Wiring the term back in is much worse (copy -82.8 points), so the
+# repair is to not build it: GLASSNET_ROUTE_SKIP_DIRECT=1 leaves self.dmix as None when route is on, which changes no behaviour and
+# saves 8,388,608 parameters plus the model's largest matmul. OFF by default so every existing checkpoint loads byte-identical.
+ROUTE_SKIP_DIRECT = _os.environ.get("GLASSNET_ROUTE_SKIP_DIRECT", "0") == "1"
 from lens.numeric import MagnitudeLayer, NumericHead, num_mse
 
 
@@ -104,13 +118,83 @@ class LensNet:
 
     def __init__(self, vocab_size, concepts, d=64, window=8, seed=0,
                  lam_concept=0.1, lam_act=0.2, lam_w=1.0, attention=False, mtp=1, numeric=False,
-                 direct=False, direct_rank=16, direct_mode="lowrank", copy_symbol_ids=None):
+                 direct=False, direct_rank=16, direct_mode="lowrank", copy_symbol_ids=None, pointer=False,
+                 pointer_qk=False, pointer_gate=False, pointer_only=False, conf_gate=False, amp_gate=False, sep_emb=False, route=False, idptr=False):
         concepts = list(concepts)
         if not concepts:
             raise ValueError("LensNet needs at least one named concept; the concept layer IS "
                              "the architecture. Pass concepts=[Concept(...), ...].")
         self.concepts = concepts
         self.K = len(concepts)
+        # OPTIONAL POINTER (2026-11-11). The copy task proved this architecture cannot select one position out of its
+        # window: 17.5% on taught words, 0.0% on held-out at every checkpoint (docs/history/COPY-TASK-STRUCTURAL.md).
+        # With the pointer, every position is scored against the last position, softmax gives readable weights, and the
+        # weighted pick goes through ptrW and the TIED embedding table, so "attend to position t" means "output the
+        # token at position t". Initialised at 0.5 * identity so the copy path starts near-identity. Off by default, so
+        # every existing checkpoint stays byte-identical.
+        self.pointer = bool(pointer)
+        self.ptrW = None
+        self.last_alpha = None
+        self._route_base = None
+        self._route_gate = None
+        # LEARNED MATCHING (2026-11-11). With the query fixed to the last position's embedding, the 15,000-step arm
+        # memorised its training windows exactly (loss 0.0055) and still copied held-out words at 0.2%: it learned
+        # "which answer goes with this window", not "copy the thing I am looking at". Wq and Wk let the model learn
+        # WHAT to look for and WHAT to match it against, which is the part a fixed query cannot do.
+        self.pointer_qk = bool(pointer_qk)
+        self.Wq = None
+        self.Wk = None
+        # GATE ON THE POINTER (2026-11-11). The pointer copies held-out words at 66.3% alone but the assembled model
+        # scores 0.5%: its logits are summed with pathways trained for days on corpus statistics, which outvote it.
+        # A learned per-token gate lets the network turn the pointer up for lookups. Initialised to 1.0, so attaching
+        # the gate changes nothing at step zero and every difference is attributable to what it learns.
+        self.pointer_gate = bool(pointer_gate)
+        self.ptrgate = None
+        # POINTER-ONLY MODE (2026-11-11). The gate could not help (93.2% taught / 0.5% held-out) because a shared gate
+        # is trained by a loss computed on TAUGHT words only: on those the model already wins through the other
+        # pathways, so nothing pushes the gate up, and held-out words contribute no gradient at all. So the honest test
+        # is to remove the competing pathways and see whether the assembled model then reproduces what the isolated
+        # pointer already does (66.3% held-out).
+        self.pointer_only = bool(pointer_only)
+        # CONFIDENCE GATE (2026-11-11). Evidence: the pointer copies 58.0% of held-out words on its own, but any second
+        # pathway trained on the corpus outvotes it (0.2-8.5% held-out), and FREEZING the pointer does not help either
+        # (measured 0.2% with the pointer frozen at 58.0%). A fixed or frozen weight cannot express "trust the pointer
+        # only when it is sure". This gate is a 2-parameter function of the pointer's own sharpness: how much of the
+        # position mass sits on its top position. Sharp pointer -> gate opens; vague pointer -> gate closes.
+        self.conf_gate = bool(conf_gate)
+        self.amp_gate = bool(amp_gate)
+        # SEPARATE EMBEDDING FOR THE COPY PATHWAY (2026-11-11). Measured: freezing ptrW/Wq/Wk does NOT protect the
+        # pointer, because it reads the SHARED embedding table, which 90% corpus batches keep updating - its 58.0%
+        # held-out ability fell to 0.2% with all of its own matrices frozen. A separate table (V x D) gives the copy
+        # pathway a space that only its own objective can move, so language training cannot erode it.
+        self.sep_emb = bool(sep_emb)
+        self.pemb = None
+        # ROUTE instead of ADD (2026-11-11). Measured with tools/pointer_alpha_mixed.py on the trainer's own items: on
+        # held-out words the pointer's attention still lands on the correct slot with 0.77 of its mass (chance 0.031) and
+        # its own answer is right 58-63% of the time, but the assembled model outputs it only 0.5-14.8% of the time. The
+        # operation is intact and the SUM outvotes it. Adding a small correct voice to a loud wrong one loses; a SWITCH
+        # between the two readouts is a routing decision and does not need to out-sum anything.
+        self.route = bool(route)
+        # IDENTITY POINTER READOUT (2026-11-11). Measured on early_s0_best (the 70.2% checkpoint): replacing the learned
+        # 512x512 ptrW with the identity raised held-out copying from 71.5% to 85.3% on the same items. The identity is
+        # not a trick, it is the honest form of copying: (alpha-weighted window embedding) @ E^T is the attention-weighted
+        # sum of one-hot token scores, so "attend to position t" literally means "output the token at position t". It also
+        # leaves nothing for language training to overwrite.
+        self.idptr = bool(idptr)
+        # Built HERE, in the constructor, not only in the trainer. parameters() lists these when the flags are set, so
+        # a checkpoint saved with a gate and reloaded through api.load() crashed with
+        # "'NoneType' object has no attribute 'name'" - the model claimed parameters it had never created.
+        self.Wg = None
+        self.bg = None
+        self.kamp = None
+        if self.conf_gate:
+            self.Wg = T.Tensor(backend.to_dev(np.asarray([[4.0]], dtype=T.current_dtype())), requires_grad=True,
+                               name="Wg")
+            self.bg = T.Tensor(backend.to_dev(np.asarray([-2.0], dtype=T.current_dtype())), requires_grad=True,
+                               name="bg")
+        if self.amp_gate:
+            self.kamp = T.Tensor(backend.to_dev(np.asarray([1.0], dtype=T.current_dtype())), requires_grad=True,
+                                 name="kamp")
         self.V, self.D, self.W = int(vocab_size), int(d), int(window)
         self.lam_concept = float(lam_concept)
         self.lam_act = float(lam_act)
@@ -177,7 +261,27 @@ class LensNet:
         self.direct = bool(direct)
         self.dmode = str(direct_mode) if direct else "off"
         self.drank = int(direct_rank)
-        if self.direct and self.dmode == "tied":
+        if self.pointer:
+            self.ptrW = T.Tensor(backend.to_dev(np.eye(self.D, dtype=T.current_dtype()) * 0.5),
+                                 requires_grad=True, name="ptrW")
+        if self.pointer_qk:
+            # created HERE and not next to the flags above, because self.D does not exist yet at that point - th
+            # first version crashed with "'LensNet' object has no attribute 'D'" on every load.
+            eye = np.eye(self.D, dtype=T.current_dtype())
+            self.Wq = T.Tensor(backend.to_dev(eye), requires_grad=True, name="Wq")
+            self.Wk = T.Tensor(backend.to_dev(eye), requires_grad=True, name="Wk")
+        # PRIVATE COPY PATH (2026-11-13). Freezing the SHARED pointer tensors works - +1.98 points of held-out copy, paired over five
+        # seeds, t = 6.2 (docs/history/COPY-FREEZE-SEEDS5.md) - but it costs 0.73 points of language, because language is then not
+        # allowed to update them. A private copy of the pointer matrices, used ONLY on copy batches, gives the copy path its own
+        # parameters: language keeps and updates its own, so nothing is sacrificed. Call enable_private_pointer() once, then set
+        # use_priv per batch. Off by default so every existing checkpoint loads byte-identical.
+        self.priv_ptr = None
+        self.use_priv = False
+        self.dmix_skipped = bool(self.route and ROUTE_SKIP_DIRECT and self.direct and self.dmode == "tied")
+        if self.dmix_skipped:
+            # route would discard this term every step; see ROUTE_SKIP_DIRECT above
+            self.dmix = None
+        elif self.direct and self.dmode == "tied":
             # TIED, FULL-RANK (2026-10-21, after the low-rank version failed to move the talk test).
             # WHY: a rank-16 bottleneck cannot carry WHICH of 12,002 tokens it was - 16 numbers are far too
             # few, which is why the toy test (vocab 50, rank 8) passed while the real model did not improve.
@@ -210,14 +314,50 @@ class LensNet:
             ps += self.answer2.parameters()
         if self.mag is not None:
             ps += self.mag.parameters() + self.num.parameters()
-        if self.direct and self.dmode == "tied":
+        if self.pointer and not getattr(self, "idptr", False):
+            ps += [self.ptrW]
+        if self.pointer_qk:
+            ps += [self.Wq, self.Wk]
+        if getattr(self, "priv_ptr", None):
+            ps += list(self.priv_ptr.values())
+        if self.ptrgate is not None:
+            ps += [self.ptrgate]
+        if self.conf_gate:
+            ps += [self.Wg, self.bg]
+        if self.amp_gate:
+            ps += [self.kamp]
+        if self.pemb is not None:
+            ps += [self.pemb]
+        if self.direct and self.dmode == "tied" and getattr(self, "dmix", None) is not None:
             ps += [self.dmix]
-        elif self.direct:
+        elif self.direct and self.dmode != "tied":
             ps += [self.dproj, self.dout]
         return ps
 
+    def enable_private_pointer(self):
+        """Give the copy path its OWN pointer matrices, copied from the current ones.
+
+        They are listed in parameters() so the optimiser updates them, but forward() only uses them when use_priv is True - set that
+        per batch (copy batches True, language batches False). Language gradients therefore never touch them.
+        """
+        d = {}
+        if self.pointer and not getattr(self, "idptr", False):
+            d["ptrW"] = T.Tensor(np.array(backend.to_cpu(self.ptrW.data), copy=True), requires_grad=True, name="ptrW_priv")
+            d["ptrW"].data = backend.to_dev(d["ptrW"].data)
+        if self.pointer_qk:
+            d["Wq"] = T.Tensor(np.array(backend.to_cpu(self.Wq.data), copy=True), requires_grad=True, name="Wq_priv")
+            d["Wq"].data = backend.to_dev(d["Wq"].data)
+            d["Wk"] = T.Tensor(np.array(backend.to_cpu(self.Wk.data), copy=True), requires_grad=True, name="Wk_priv")
+            d["Wk"].data = backend.to_dev(d["Wk"].data)
+        self.priv_ptr = d or None
+        return self.priv_ptr
+
     # ---------------------------------------------------------------- forward
     def forward(self, ids, mag=None, magmask=None):
+        # route state is per-call. Leaving it on the object let a stale base from one call pair with a missing gate in
+        # the next, which crashed the first route-gate launch with "'NoneType' object has no attribute 'data'".
+        self._route_base = None
+        self._route_gate = None
         ids = np.asarray(ids)
         if ids.ndim == 1:
             ids = ids[None, :]
@@ -229,7 +369,62 @@ class LensNet:
             x = self.attn(x)
         h = T.sigmoid(self.concept(x))
         logits = self.answer(h)
-        if self.direct and self.dmode == "tied":
+        if self.pointer:
+            # READABLE POINTER: score every position against the last position, softmax, copy the pick.
+            n = len(E_ids)
+            if self.pemb is not None:
+                x3 = T.reshape(T.embedding(self.pemb, E_ids, self.W, self.D), (n, self.W, self.D))
+                q = T.reshape(T.embedding(self.pemb, E_ids[:, -1:], 1, self.D), (n, 1, self.D))
+            else:
+                x3 = T.reshape(x, (n, self.W, self.D))
+                q = T.reshape(T.embedding(self.emb, E_ids[:, -1:], 1, self.D), (n, 1, self.D))
+            if self.pointer_qk:
+                # scores[n,t] = (E_t Wk) . (q_n Wq): both what to look FOR and what to look AT are learned.
+                # Our matmul is 2D only (it raises on 3D), so the window is flattened for the projections and
+                # reshaped back - the same arithmetic, done with an op that exists.
+                # private copy path: on a COPY batch the pointer uses its own matrices, so language batches can never move them
+                Wk_eff = self.priv_ptr["Wk"] if (self.use_priv and self.priv_ptr and "Wk" in self.priv_ptr) else self.Wk
+                Wq_eff = self.priv_ptr["Wq"] if (self.use_priv and self.priv_ptr and "Wq" in self.priv_ptr) else self.Wq
+                Ek = T.reshape(T.matmul(T.reshape(x3, (n * self.W, self.D)), Wk_eff), (n, self.W, self.D))
+                qw = T.reshape(T.matmul(T.reshape(q, (n, self.D)), Wq_eff), (n, 1, self.D))
+                scores = T.reshape(T.bmm3(Ek, qw, trans_b=True), (n, self.W))
+            else:
+                scores = T.reshape(T.bmm3(x3, q, trans_b=True), (n, self.W))
+            self.last_alpha = T.softmax_rows(scores)
+            ptr = T.reshape(T.bmm3(T.reshape(self.last_alpha, (n, 1, self.W)), x3), (n, self.D))
+            out_table = self.pemb if self.pemb is not None else self.emb
+            if self.idptr:
+                logits_ptr = T.matmul(ptr, T.transpose(out_table))
+            else:
+                ptrW_eff = self.priv_ptr["ptrW"] if (self.use_priv and self.priv_ptr and "ptrW" in self.priv_ptr) else self.ptrW
+                logits_ptr = T.matmul(T.matmul(ptr, ptrW_eff), T.transpose(out_table))
+            if self.conf_gate:
+                # alpha_max is read off the pointer as a number. The max is not differentiable and is deliberately
+                # treated as a constant: the gate's own two parameters (Wg, bg) still receive gradient through the
+                # matmul below, which is what lets the network LEARN how much sharpness to trust.
+                amax_np = np.asarray(backend.to_cpu(self.last_alpha.data), dtype=np.float32).max(axis=1)
+                ct = T.Tensor(backend.to_dev(amax_np.reshape(-1, 1)), requires_grad=False)
+                gate = T.sigmoid(T.add(T.matmul(ct, self.Wg), self.bg))
+                if self.kamp is not None:
+                    # gate in (1, 1+K): 1 means "unchanged", above 1 means amplified
+                    K = T.add(T.relu(self.kamp), T.Tensor(backend.to_dev(np.asarray([1.0], dtype=T.current_dtype())),
+                                                          requires_grad=False))
+                    # the constant must match gate's shape (n,1): add() requires equal shapes, and a (1,1)
+                    # constant against an (n,1) gate raised on the first launch of this arm
+                    ones_n = T.Tensor(backend.to_dev(np.ones((n, 1), dtype=T.current_dtype())), requires_grad=False)
+                    gate = T.add(ones_n, T.scale_cols(gate, K))
+                logits_ptr = T.scale_rows(logits_ptr, T.reshape(gate, (n,)))
+            if self.ptrgate is not None:
+                logits_ptr = T.scale_cols(logits_ptr, self.ptrgate)
+            logits_pointer = logits_ptr
+            if not self.route:
+                logits = T.add(logits, logits_ptr)
+            else:
+                # keep both readouts apart; they are mixed at the END of forward(), after every other pathway has
+                # contributed, so nothing can be added back on top of the switch
+                self._route_base = logits
+                self._route_gate = gate if self.conf_gate else None
+        if self.direct and self.dmode == "tied" and getattr(self, "dmix", None) is not None:
             # full-rank per-position mix, then the TIED readout: logits += relu(x @ dmix) @ E^T
             hmix = T.relu(T.matmul(x, self.dmix))
             copylog = T.matmul(hmix, T.transpose(self.emb))
@@ -240,11 +435,30 @@ class LensNet:
             # that are already visible (docs/COPY-ECHO.md: measured 30.8-48.4% against 7-9% justified by
             # frequency, and it grows with training).
             copy_out = copylog
-        elif self.direct:
+            if ROUTE_INCLUDES_DIRECT and self.route:
+                # the fix: the switch now chooses between (main + direct) and the pointer readout
+                self._route_base = logits
+        elif self.direct and self.dmode != "tied":
             # low-rank position-aware path (kept for comparison; measured NOT sufficient at rank 16)
             logits = T.add(logits, T.matmul(T.relu(T.matmul(x, self.dproj)), self.dout))
-        out = {"concepts": h, "logits": logits, "window_input": x,
-               "copy_logits": copy_out if (self.direct and self.dmode == "tied") else None}
+        # POINTER-ONLY is applied HERE, after every pathway has contributed. It used to be applied in the middle of
+        # forward(), immediately after the pointer block - and the old dmix copy path is added AFTER that block, so its
+        # contribution was silently added back on top. Measured consequence: the "pointer only" arm reported 0.7%
+        # held-out copying while the SAME checkpoint computed through the pointer alone scores 58.0%, and the model's own
+        # forward disagreed with a hand-computed pointer on identical items (0.7% vs 58.0%). The switch was a no-op.
+        if self.route and getattr(self, "_route_base", None) is not None and getattr(self, "_route_gate", None) is not None:
+            g1 = T.reshape(self._route_gate, (n,))
+            neg = T.scale_cols(self._route_gate, T.Tensor(backend.to_dev(np.asarray([-1.0], dtype=T.current_dtype())),
+                                                          requires_grad=False))
+            one_minus = T.add(T.Tensor(backend.to_dev(np.ones((n, 1), dtype=T.current_dtype())), requires_grad=False), neg)
+            logits = T.add(T.scale_rows(self._route_base, T.reshape(one_minus, (n,))),
+                           T.scale_rows(logits_pointer, g1))
+            self._route_base = None
+            self._route_gate = None
+        if self.pointer and self.pointer_only:
+            logits = logits_pointer
+        out = {"concepts": h, "logits": logits, "window_input": x, "pointer_alpha": self.last_alpha,
+               "copy_logits": copy_out if (self.direct and self.dmode == "tied" and getattr(self, "dmix", None) is not None) else None}
         if self.answer2 is not None:
             out["logits2"] = self.answer2(h)
         if self.mag is not None:
