@@ -10,19 +10,24 @@ Two jobs:
     used the NET signed contribution at the predicted token). This reports explain()'s own distribution so the claim
     is not resting on three windows or on one metric.
 """
-import sys, os, json, numpy as np
+import sys, os, json, argparse, numpy as np
 ROOT = "/run/media/yahya/HARD DISK 4/GlassNet"
 sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "lens", "scripts")); os.chdir(ROOT)
 os.environ.setdefault("CHAT_DATA_DIR", os.path.join(ROOT, "data", "chat", "prepared_mix_ctrl_honest"))
 import lens, chat_data
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ckpt", default="lens/runs/chat/exposure_d512_e9_s0_best.npz")
+    ap.add_argument("--windows", type=int, default=200)
+    ap.add_argument("--out-json", default="lens/runs/EXPLAIN-SHARE-DISTRIBUTION.json")
+    args = ap.parse_args()
     d = chat_data.build()
     vocab = d["vocab"]
-    Xva = chat_data.make_windows(d["ids"], d["bounds"], d["split"], 32, which=1, max_windows=200, seed=0)[0]
-    ck = os.path.join(ROOT, "lens/runs/chat/exposure_d512_e9_s0_best.npz")
+    Xva = chat_data.make_windows(d["ids"], d["bounds"], d["split"], 32, which=1, max_windows=args.windows, seed=0)[0]
+    ck = os.path.join(ROOT, args.ckpt)
     net = lens.load(ck, device="cpu")
-    out = {"regression": {}, "distribution": {}}
+    out = {"checkpoint": args.ckpt, "regression": {}, "distribution": {}}
 
     # ---- 1. consumer regression checks
     ex = lens.explain(net, Xva[0], vocab=vocab, top_k=3)
@@ -63,7 +68,7 @@ def main():
         "distinct_predictions": len(set(preds)),
     }
     print(json.dumps(out, indent=2))
-    open(os.path.join(ROOT, "lens/runs/EXPLAIN-SHARE-DISTRIBUTION.json"), "w").write(json.dumps(out, indent=2))
+    open(os.path.join(ROOT, args.out_json), "w").write(json.dumps(out, indent=2))
 
 if __name__ == "__main__":
     main()
