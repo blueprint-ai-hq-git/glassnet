@@ -136,8 +136,9 @@ def main():
     # 0.87449 for the same checkpoint (logs/exposure/d512_e9_s0.log). Both are "the concept ranks its own labels well",
     # but they are NOT the same number, most likely because this tool samples its own 4,000 val windows with a different
     # seed/order than the trainer's Xva[:4000]. Recorded as a known discrepancy rather than papered over.
-    log("SELF-CHECK: on the trained labels these neurons score %.4f median; the trainer's audit logged 0.87449 for the same" % st.median(tr))
-    log("checkpoint. Same conclusion (strong on own labels) but NOT the same number - this tool draws its 4,000 val windows")
+    tag = os.path.basename(a.ckpt).replace("exposure_", "").replace("_best.npz", "")
+    log("SELF-CHECK: on the trained labels these neurons score %.4f median. The trainer's own audit for this checkpoint is in" % st.median(tr))
+    log("logs/exposure/%s.log (the two numbers are close in kind but not identical - this tool draws its 4,000 val windows" % tag)
     log("with its own seed, so the two instruments are comparable in kind, not identical. Stated rather than smoothed over.")
     log("")
     log("NOISE WARNING: held-out positives are RARE (pos_ho column). A concept with 10-30 held-out positives has an AUROC")
