@@ -857,7 +857,8 @@ def main():
         if split[j] == 0:
             train_mask[bounds[j]:bounds[j + 1]] = True
     # the concept set: narrow (9, the original) or wide (~48, the measured fix for the bottleneck)
-    cs_mod = "chat_concepts_wide" if os.environ.get("TC_WIDE", "1") == "1" else "chat_concepts"
+    # TC_CONCEPTS names the module explicitly (the widening arm); otherwise the original switch is unchanged
+    cs_mod = os.environ.get("TC_CONCEPTS") or ("chat_concepts_wide" if os.environ.get("TC_WIDE", "1") == "1" else "chat_concepts")
     import importlib
     cmod = importlib.import_module(cs_mod)
     cs, spec = cmod.build(vocab, ids, train_mask, windows=Xtr)
