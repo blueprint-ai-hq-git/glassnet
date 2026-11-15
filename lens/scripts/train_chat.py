@@ -74,12 +74,12 @@ class ChatNet:
     """
 
     def __init__(self, vocab, concepts, d=128, window=8, seed=0, lam_concept=0.3,
-                 lam_act=0.0, device="gpu", attention=False, mtp=1, direct=False, direct_rank=16, pointer=False,
+                 lam_act=0.0, lam_decorr=0.0, device="gpu", attention=False, mtp=1, direct=False, direct_rank=16, pointer=False,
                  pointer_qk=False, direct_mode="lowrank",
                  copy_symbol_ids=None, lam_copy=0.0):
         T.set_device(device)
         self._net = lens.Net(vocab=vocab, concepts=concepts, d=d, window=window, mtp=mtp,
-                             seed=seed, lam_concept=lam_concept, lam_act=lam_act,
+                             seed=seed, lam_concept=lam_concept, lam_act=lam_act, lam_decorr=lam_decorr,
                              attention=attention, device=device, direct=direct,
                              pointer=pointer, pointer_qk=pointer_qk,
                              direct_rank=direct_rank, direct_mode=direct_mode,
@@ -88,6 +88,7 @@ class ChatNet:
         self.K, self.V, self.D, self.W = self._net.K, self._net.V, self._net.D, self._net.W
         self.seed = int(seed)
         self.lam_copy = float(lam_copy)
+        self.lam_decorr = float(lam_decorr)
         self.lam_concept, self.lam_act, self.lam_w = lam_concept, lam_act, getattr(self._net,
                                                                                  "lam_w", 1.0)
         self.emb, self.concept, self.answer = self._net.emb, self._net.concept, self._net.answer
@@ -285,6 +286,8 @@ def main():
     ap.add_argument("--batch", type=int, default=256)
     ap.add_argument("--lr", type=float, default=0.4)
     ap.add_argument("--lam-concept", type=float, default=0.3)
+    ap.add_argument("--lam-decorr", type=float, default=0.0,
+                    help="penalty on correlated concept activations; 0.0 keeps every existing arm unchanged")
     ap.add_argument("--lam-act", type=float, default=0.0,
                     help="penalty on mean(|concept activation|). 0.0 = off (every run so far). Raising it "
                          "pressures units to stay SILENT unless their own evidence is present, which is "
@@ -876,7 +879,7 @@ def main():
         log(f"  COPY-SYMBOL-MASK: the copy path may not emit {len(_sym_ids)} pure-symbol tokens "
             f"({', '.join(repr(vocab[i]) for i in _sym_ids[:8])}...). The concept layer keeps that right.")
     net = ChatNet(len(vocab), concepts, d=a.d, window=a.window, seed=a.seed,
-                  lam_concept=a.lam_concept, lam_act=a.lam_act, device=a.device,
+                  lam_concept=a.lam_concept, lam_act=a.lam_act, lam_decorr=a.lam_decorr, device=a.device,
                   attention=a.attention, mtp=a.mtp, direct=a.direct, direct_rank=a.direct_rank,
                   pointer=a.pointer, pointer_qk=a.pointer_qk,
                   direct_mode=a.direct_mode, copy_symbol_ids=_sym_ids,

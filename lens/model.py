@@ -117,7 +117,7 @@ class LensNet:
     this architecture."""
 
     def __init__(self, vocab_size, concepts, d=64, window=8, seed=0,
-                 lam_concept=0.1, lam_act=0.2, lam_w=1.0, attention=False, mtp=1, numeric=False,
+                 lam_concept=0.1, lam_act=0.2, lam_w=1.0, lam_decorr=0.0, attention=False, mtp=1, numeric=False,
                  direct=False, direct_rank=16, direct_mode="lowrank", copy_symbol_ids=None, pointer=False,
                  pointer_qk=False, pointer_gate=False, pointer_only=False, conf_gate=False, amp_gate=False, sep_emb=False, route=False, idptr=False):
         concepts = list(concepts)
@@ -199,6 +199,11 @@ class LensNet:
         self.lam_concept = float(lam_concept)
         self.lam_act = float(lam_act)
         self.lam_w = float(lam_w)
+        # DECORRELATION PENALTY (2026-11-15): sum of squared off-diagonal entries of the concept second-moment matrix over the
+        # batch. Targets the one measured candidate for the breadth ceiling - the effective dimensionality of the concept cloud,
+        # which supervision strength left at 9.7-11.0 of 53 across a 3x breadth range (docs/history/BREADTH-IS-SUPERVISION.md).
+        # Default 0.0 so every existing checkpoint and arm is byte-identical in behaviour.
+        self.lam_decorr = float(lam_decorr)
         self.seed = int(seed)
         # COPY-PATH SYMBOL MASK (2026-11-10). Measured cause of the punctuation loop: on
         # `the capital of france is` the concept path's symbol probability stays at 0.007-0.008 for all 14
@@ -572,6 +577,23 @@ class LensNet:
             ids_c = np.asarray(ids if concept_ids is None else concept_ids)
             h = out["concepts"]
             hd = backend.to_cpu(h.data)
+            if float(getattr(self, "lam_decorr", 0.0)) > 0.0:
+                # P = sum_{i != j} G_ij^2 with G = Ac^T Ac / n, Ac = A - mean_batch(A).
+                # Analytic gradient (derived and numerically checked in tools/decorr_penalty.py):
+                #   dP/dAc = (4/n) Ac @ offdiag(G) ; dP/dA = center_batch(dP/dAc)
+                _A = np.asarray(hd, dtype=np.float64)
+                _n = max(1, int(_A.shape[0]))
+                _Ac = _A - _A.mean(axis=0, keepdims=True)
+                _G = (_Ac.T @ _Ac) / _n
+                _off = _G - np.diag(np.diag(_G))
+                _dval = float((_off * _off).sum())
+                _dg = (4.0 / _n) * (_Ac @ _off)
+                _dg = (_dg - _dg.mean(axis=0, keepdims=True)).astype(T.current_dtype())
+                _aux = T.Tensor(backend.to_dev(np.asarray(_dval, dtype=T.current_dtype())),
+                                requires_grad=h.requires_grad, _parents=(h,), _op="concept_decorr",
+                                _saved={"g": backend.to_dev(_dg)})
+                total = T.add(total, T.mul(_aux, T.Tensor(np.asarray(self.lam_decorr, dtype=T.current_dtype()))))
+                parts["concept_decorr"] = _dval
             eps = 1e-7
             if soft_concepts == "mse":
                 # GRADED target: the fraction of the window occupied by this concept's tokens.
@@ -677,6 +699,20 @@ def _bw_l1_act(out, parents, saved, grad):
 
 T.OPS["concept_bce"] = _bw_concept_bce
 T.OPS["concept_mse"] = _bw_concept_mse
+def _bw_concept_decorr(out, parents, saved, grad):
+    """Gradient of the off-diagonal decorrelation penalty w.r.t. the concept activations.
+
+    The derivative is taken through the batch centring, which is why the stored analytic gradient is already centred again.
+    Derivation and numerical verification: tools/decorr_penalty.py (max abs error 1.3e-10 random, 1.0e-9 on a deliberately
+    correlated case). Verified BEFORE this op was wired into any training arm.
+    """
+    h = parents[0]
+    if not h.requires_grad:
+        return
+    T._accumulate(h, saved["g"] * T._scalar(grad))
+
+
+T.OPS["concept_decorr"] = _bw_concept_decorr
 T.OPS["l1_act"] = _bw_l1_act
 
 

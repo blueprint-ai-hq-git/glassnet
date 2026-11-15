@@ -41,7 +41,7 @@ __all__ = ["Net", "train", "explain", "explain_text", "audit", "save", "load",
 
 
 # ---------------------------------------------------------------- construction
-def Net(vocab, concepts, d=128, window=8, seed=0, lam_concept=0.1, lam_act=0.2,
+def Net(vocab, concepts, d=128, window=8, seed=0, lam_concept=0.1, lam_act=0.2, lam_decorr=0.0,
         device="cpu", lr=0.3, attention=False, mtp=1, numeric=False,
         direct=False, direct_rank=16, direct_mode="lowrank", copy_symbol_ids=None, pointer=False, pointer_qk=False, pointer_gate=False, pointer_only=False, conf_gate=False, amp_gate=False, route=False, idptr=False):
     """Build a readable model. `concepts` is required -- the concept layer IS the architecture.
@@ -57,7 +57,7 @@ def Net(vocab, concepts, d=128, window=8, seed=0, lam_concept=0.1, lam_act=0.2,
     """
     T.set_device(device)
     net = LensNet(vocab, concepts, d=d, window=window, seed=seed,
-                  lam_concept=lam_concept, lam_act=lam_act, attention=attention, mtp=mtp, numeric=numeric,
+                  lam_concept=lam_concept, lam_act=lam_act, lam_decorr=lam_decorr, attention=attention, mtp=mtp, numeric=numeric,
                   pointer=pointer, pointer_qk=pointer_qk, pointer_gate=pointer_gate, pointer_only=pointer_only, conf_gate=conf_gate, amp_gate=amp_gate, route=route, idptr=idptr,
                   direct=direct, direct_rank=direct_rank, direct_mode=direct_mode,
                   copy_symbol_ids=copy_symbol_ids)
