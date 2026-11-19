@@ -74,12 +74,14 @@ class ChatNet:
     """
 
     def __init__(self, vocab, concepts, d=128, window=8, seed=0, lam_concept=0.3,
-                 lam_act=0.0, lam_decorr=0.0, device="gpu", attention=False, mtp=1, direct=False, direct_rank=16, pointer=False,
+                 lam_act=0.0, lam_decorr=0.0, lam_answer_content=0.0, structural_answer=False, structural_rank=32, lam_corr_norm=0.0, structural_scale=1.0, concept_target="window", device="gpu", attention=False, mtp=1, direct=False, direct_rank=16, pointer=False,
                  pointer_qk=False, direct_mode="lowrank",
                  copy_symbol_ids=None, lam_copy=0.0):
         T.set_device(device)
         self._net = lens.Net(vocab=vocab, concepts=concepts, d=d, window=window, mtp=mtp,
                              seed=seed, lam_concept=lam_concept, lam_act=lam_act, lam_decorr=lam_decorr,
+                             lam_answer_content=lam_answer_content,
+                             structural_answer=structural_answer, structural_rank=structural_rank, lam_corr_norm=lam_corr_norm, structural_scale=structural_scale, concept_target=concept_target,
                              attention=attention, device=device, direct=direct,
                              pointer=pointer, pointer_qk=pointer_qk,
                              direct_rank=direct_rank, direct_mode=direct_mode,
@@ -115,11 +117,50 @@ class ChatNet:
         return int(sum(p.data.size for p in self.parameters()))
 
 
-def concept_targets(X, concepts, K):
-    """1 where a concept's tokens appear in the window, else 0. Targets come from TRAIN windows."""
+def _proj_corr_cap(net, cap, ref_norm):
+    """HARD projection: rescale the learned correction so ||A_c B||_F <= cap * ref_norm.
+
+    A soft price was measured to cut the correction 3.2x and the meaning share by only 0.003 (docs/history/CORR-NORM.md), so its own
+    falsifier demanded a projection. ||A@B||_F is computed from the factors without forming the 53x12002 product:
+    ||A@B||_F^2 = trace(B^T A^T A B). Applied every --corr-cap-every steps because the reference norm is a full product.
+    """
+    n = getattr(net, "_net", net)
+    if getattr(n, "ans_A", None) is None or cap <= 0 or ref_norm <= 0:
+        return (None, float("nan"), float("nan"))
+    A = n.ans_A.data; B = n.ans_B.data
+    xp = A.__class__.__module__.split(".")[0]
+    mod = __import__(xp)
+    AtA = A.T @ A                       # (r, r)
+    BBt = B @ B.T                       # (r, r)
+    sq = float(mod.asarray(AtA * BBt.T).sum())   # trace(A^T A B B^T)
+    nc = max(sq, 0.0) ** 0.5
+    target = cap * ref_norm
+    if nc > target and nc > 0:
+        scale = target / nc
+        n.ans_A.data = A * scale
+        return (float(scale), nc, target)
+    return (None, nc, target)
+
+
+def concept_targets(X, concepts, K, Y=None):
+    """Concept labels for a batch.
+
+    Default (unchanged): 1 where a concept's tokens appear IN THE WINDOW.
+
+    NEXT-TOKEN MODE (2026-11-16): with Y given, a concept is labelled 1 only when one of its own words is the token being PREDICTED.
+    Why: every row-level mechanism failed because a concept's input detector and its output row had different jobs - the input side is
+    honest at AUROC 0.9997 while the row contains 0.08% of its own words, decoupled at rank correlation -0.307. Under this target the two
+    jobs coincide: the concept must fire exactly when its words are about to be said, so a row that promotes those words is the correct
+    answer rather than a competing pressure. This is a SUPERVISION change, not a row-level fix.
+    """
     t = np.zeros((len(X), K), dtype=np.float32)
+    if Y is None:
+        for k, c in enumerate(concepts):
+            t[:, k] = np.isin(X, c.ids).any(axis=1).astype(np.float32)
+        return t
+    Y = np.asarray(Y)
     for k, c in enumerate(concepts):
-        t[:, k] = np.isin(X, c.ids).any(axis=1).astype(np.float32)
+        t[:, k] = np.isin(Y, c.ids).astype(np.float32)
     return t
 
 
@@ -288,6 +329,40 @@ def main():
     ap.add_argument("--lam-concept", type=float, default=0.3)
     ap.add_argument("--lam-decorr", type=float, default=0.0,
                     help="penalty on correlated concept activations; 0.0 keeps every existing arm unchanged")
+    ap.add_argument("--lam-answer-content", type=float, default=0.0,
+                    help="OUTPUT-SIDE concept supervision: each concept's ANSWER row must put mass on its own trained words "
+                         "(docs/history/LOOK-INSIDE-INOUT.md: own-word mass is 0.0008 at the median, 0 of 53 above 0.05, while "
+                         "input-side detection is 0.999, i.e. the two sides are decoupled). 0.0 = off, byte-identical behaviour. "
+                         "Gradient derived and finite-difference checked in tools/output_concept_penalty.py.")
+    ap.add_argument("--structural-answer", action="store_true",
+                    help="STRUCTURAL ANSWER ROWS: row_c = (mean E over concept c's own words) @ E^T + A_c B, so the row's meaning is a "
+                         "property of the trained embeddings instead of a free matrix. docs/history/MEANING-BRACKET.md explains why this "
+                         "is the only remaining option after the penalty and both blends failed.")
+    ap.add_argument("--corr-norm-cap", type=float, default=0.0,
+                    help="HARD constraint (2026-11-16): after every --corr-cap-every optimiser steps, rescale the learned correction so that "
+                         "||A_c B||_F cannot exceed this multiple of the structural rows' Frobenius norm measured once at start. The soft price "
+                         "was measured to cut the correction 3.2x and the meaning share by only 0.003, so the falsifier demanded a projection "
+                         "instead: a cap has no weight to fail at. 0.0 = off.")
+    ap.add_argument("--concept-target", choices=("window", "next"), default="window",
+                    help="SUPERVISION TARGET: 'window' (default, unchanged) labels a concept when its words appear anywhere in the window; "
+                         "'next' labels it only when one of its words is the TOKEN BEING PREDICTED, so the input detector and the answer row "
+                         "share one job. Added 2026-11-16 after five row-level fixes failed; see lens/runs/NEXT-TARGET-PREDICTIONS.txt.")
+    ap.add_argument("--corr-cap-abs", action="store_true",
+                    help="INTERPRET --corr-norm-cap AS AN ABSOLUTE Frobenius bound instead of a multiple of the structural norm. Added 2026-11-16 "
+                         "after the ratio form was measured to be self-defeating: it caps the correction at 0.5 x a structural norm that starts "
+                         "near 0.34 while the correction wants ~27, so the cap starves it to nothing and the arm becomes the pure-structural arm.")
+    ap.add_argument("--corr-cap-every", type=int, default=50,
+                    help="apply the correction cap every N optimiser steps (the structural norm is a 53x12002 product, so not every step)")
+    ap.add_argument("--structural-scale", type=float, default=1.0,
+                    help="FIXED multiplier on the structural answer rows. Added 2026-11-16 because the measured structural norm is 0.28 "
+                         "against a useful correction's 19-47, so the row's meaning share is lost on RATIO before any price can act. "
+                         "A constant, never learnable, so it cannot be used to shrink the structural term back to nothing.")
+    ap.add_argument("--lam-corr-norm", type=float, default=0.0,
+                    help="penalty lam * mean_k(||A_c B||^2) so the learned correction cannot swamp the structural term. Added 2026-11-16 "
+                         "after the first structural arm measured the correction carrying 1.0000 of every row's energy, median norm 46.89 "
+                         "against the structural term's 0.27, with own-word mass still 0.0008.")
+    ap.add_argument("--structural-rank", type=int, default=32,
+                    help="rank of the learned correction added to each structural answer row (A zero-init, so step 0 is pure structural)")
     ap.add_argument("--lam-act", type=float, default=0.0,
                     help="penalty on mean(|concept activation|). 0.0 = off (every run so far). Raising it "
                          "pressures units to stay SILENT unless their own evidence is present, which is "
@@ -878,12 +953,84 @@ def main():
         _sym_ids = [i for i, w in enumerate(vocab) if w and not any(c.isalnum() for c in w)]
         log(f"  COPY-SYMBOL-MASK: the copy path may not emit {len(_sym_ids)} pure-symbol tokens "
             f"({', '.join(repr(vocab[i]) for i in _sym_ids[:8])}...). The concept layer keeps that right.")
+    # SILENT-NO-OP GUARD (2026-11-16). A flag that does nothing must make the trainer refuse to run, not ignore it. This exact class
+    # of failure caught me once already: --structural-answer reached argparse but not the model, the arm trained the ordinary
+    # architecture for two epochs, and only the parameter count (14,674,913, identical to non-structural) revealed it.
+    if getattr(a, "structural_answer", False):
+        log("  STRUCTURAL ANSWER ROWS: row_c = (mean E over concept c's own words) @ E^T + A_c B, correction rank %d, A zero-init."
+            % a.structural_rank)
+        log("  answer.W is NOT a parameter in this mode (it is excluded from parameters(), so it is neither trained nor saved).")
     net = ChatNet(len(vocab), concepts, d=a.d, window=a.window, seed=a.seed,
-                  lam_concept=a.lam_concept, lam_act=a.lam_act, lam_decorr=a.lam_decorr, device=a.device,
+                  lam_concept=a.lam_concept, lam_act=a.lam_act, lam_decorr=a.lam_decorr,
+                  lam_answer_content=a.lam_answer_content, device=a.device,
+                  structural_answer=a.structural_answer, structural_rank=a.structural_rank, lam_corr_norm=a.lam_corr_norm,
+                  structural_scale=a.structural_scale, concept_target=a.concept_target,
                   attention=a.attention, mtp=a.mtp, direct=a.direct, direct_rank=a.direct_rank,
                   pointer=a.pointer, pointer_qk=a.pointer_qk,
                   direct_mode=a.direct_mode, copy_symbol_ids=_sym_ids,
                   lam_copy=float(getattr(a, "lam_copy_penalty", 0.0)))
+
+    # HARD CORRECTION CAP (2026-11-16): a projection, applied every --corr-cap-every steps. The soft price was measured to cut the
+    # correction 3.2x and the meaning share by only 0.003 (docs/history/CORR-NORM.md), so its falsifier demanded this instead: a cap has
+    # no weight to fail at. The reference is the structural rows' Frobenius norm, measured ONCE here, before training.
+    _cap_state = {"ref": 0.0, "last": -10**9}
+    if float(getattr(a, "corr_norm_cap", 0.0)) > 0.0:
+        _n = net._net
+        if getattr(_n, "ans_A", None) is None:
+            log("  --corr-norm-cap set but this model has no learned correction: refusing to run")
+            raise SystemExit(2)
+        try:
+            # DEVICE FIX (2026-11-16 11:14): this first used np.asarray on the tensors, and under NumPy 2.x a CuPy array refuses implicit
+            # conversion - "Implicit conversion to a NumPy array is not allowed" - so the arm exited rc=2 AT STARTUP. The library's own
+            # backend.to_cpu is the correct bridge and is what model.py already uses. The refusal itself was correct behaviour: the guard
+            # was written to refuse rather than silently not cap, and it did.
+            import numpy as _np
+            from lens import backend as _bk
+            _E = _np.asarray(_bk.to_cpu(_n.emb.data), dtype=_np.float64)
+            _M = _np.asarray(_bk.to_cpu(_n._Mmat.data), dtype=_np.float64)
+            _cap_state["ref"] = float(_np.linalg.norm((_M @ _E) @ _E.T))
+            # the reference must be a real positive number, or the cap cannot mean anything
+            if not (_cap_state["ref"] > 0):
+                raise RuntimeError("structural norm is %r" % _cap_state["ref"])
+        except Exception as _ex:
+            log("  corr-cap: could not measure the structural norm (%s): refusing to run" % _ex)
+            raise SystemExit(2)
+        log("  CORRECTION CAP: ||A_c B||_F held at or below %.3f x the structural norm (%.3f), applied every %d steps" % (
+            float(a.corr_norm_cap), _cap_state["ref"], int(a.corr_cap_every)))
+
+    def _apply_corr_cap():
+        if float(getattr(a, "corr_norm_cap", 0.0)) <= 0.0:
+            return
+        # STEP COUNTER FIX (2026-11-16 12:05): the counter came from opt.steps, but with --opt unset the trainer takes the manual-step
+        # branch where opt is None, so _now was always 0 and after the first call the "every N steps" test could never advance again -
+        # the cap silently did nothing for two full epochs (its epoch lines reproduced the uncapped run to four decimals). Count CALLS
+        # here, independently of the optimiser, and log the decision every time including refusals.
+        _cap_state["calls"] = int(_cap_state.get("calls", 0)) + 1
+        _every = max(1, int(getattr(a, "corr_cap_every", 50)))
+        if _cap_state["calls"] % _every != 0:
+            return
+        _now = _cap_state["calls"]
+        _cap_state["last"] = _now
+        # REFERENCE FIX (2026-11-16 11:22): the first version froze the structural norm measured at RANDOM INIT (0.337). By epoch 8 the
+        # structural term reaches ~1.5, so a cap of 0.5 x 0.337 held the correction at an absolute 0.169 - effectively removing it and
+        # re-asking the pure-structural question (13.74%) instead of the intended one. The ratio must be against the CURRENT structural norm.
+        try:
+            import numpy as _np2
+            from lens import backend as _bk2
+            _n2 = net._net
+            _E2 = _np2.asarray(_bk2.to_cpu(_n2.emb.data), dtype=_np2.float64)
+            _M2 = _np2.asarray(_bk2.to_cpu(_n2._Mmat.data), dtype=_np2.float64)
+            _ref2 = float(_np2.linalg.norm((_M2 @ _E2) @ _E2.T))
+            if _ref2 > 0:
+                _cap_state["ref"] = _ref2
+        except Exception:
+            pass
+        _ref_used = 1.0 if bool(getattr(a, "corr_cap_abs", False)) else _cap_state["ref"]
+        _sc, _nc, _tg = _proj_corr_cap(net, float(a.corr_norm_cap), _ref_used)
+        if _sc is None:
+            log("  corr-cap check at call %d: ||A_c B||_F %.4f <= target %.4f, no rescale needed" % (_now, _nc, _tg))
+        else:
+            log("  corr-cap at call %d: ||A_c B||_F %.4f > target %.4f -> rescaled by %.5f" % (_now, _nc, _tg, _sc))
 
     # T10-2026-10-11: concept-strength boost (ONE change from R5). The strict audit named
     # is_a_greeting / is_formal as weak: |own| vs |best-other| margin 0.09 (needs >0.10).
@@ -1021,6 +1168,8 @@ def main():
     # --- THE STEP RULE (--opt), SET UP HERE ------------------------------------------------------
     # This file did plain SGD by hand until now (PLAN.txt line 32-33, FROM-SCRATCH.md GAP 2):
     #   p.data = p.data - lr_now * p.grad
+    # (stray _apply_corr_cap() call removed 2026-11-16 12:05: my earlier insertion loop put one here, in a comment block at STEP-RULE
+    # setup time, so it ran ONCE before any training step - the one moment when the correction is still zero and rescaling is pointless)ath logged 0 cap applications
     # --opt sgd is exactly that rule, bit-identical (the smoke regression checks it digit for digit
     # against lens/runs/_tmp/train_chat_prefix.py, the pre-change copy). --opt relgrad is OUR rule:
     # one step per batch, per tensor, of norm exactly opt_lr in weight space. The decay is expressed
@@ -1292,10 +1441,14 @@ def main():
                     for p in net.parameters():
                         if p.grad is not None:
                             p.data = p.data - lr_now * p.grad
+                            _apply_corr_cap()   # cap after the MANUAL step path too
+                            # (stray _apply_corr_cap() call removed 2026-11-16 12:05: my earlier insertion loop put one here, in a comment block at STEP-RULE
+    # setup time, so it ran ONCE before any training step - the one moment when the correction is still zero and rescaling is pointless)ath logged 0 cap applications
                 else:
                     # OUR rule: one normalised step per tensor (norm exactly opt_lr), with the decay
                     # schedule the numeric path measured as necessary (lens/runs/NUMERIC-PATH-OPT-DECAY.txt)
                     opt.step()
+                    _apply_corr_cap()
             else:
                 # ---- THE MEMORISATION RULE, APPLIED TO THE CANDIDATE STEP (PLAN item d2b) -------------
                 # The step is computed and APPLIED, then the model's own probe is re-scored; a step that
@@ -1310,8 +1463,12 @@ def main():
                     for p in net.parameters():
                         if p.grad is not None:
                             p.data = p.data - lr_now * p.grad
+                            _apply_corr_cap()   # cap after the MANUAL step path too
+                            # (stray _apply_corr_cap() call removed 2026-11-16 12:05: my earlier insertion loop put one here, in a comment block at STEP-RULE
+    # setup time, so it ran ONCE before any training step - the one moment when the correction is still zero and rescaling is pointless)ath logged 0 cap applications
                 else:
                     opt.step()
+                    _apply_corr_cap()
                 train_after = target_ce(net, Xtr[idx], Ytr[idx],
                                         (Wtr[idx] if Wtr is not None else None))
                 probe_after = target_ce(net, Xpr, Ypr, Wpr)

@@ -55,10 +55,19 @@ def left_heavier(X):
 
 
 def centre_heavier(X):
+    """The centre is MUCH heavier than the border.
+
+    THRESHOLD CHANGED 0.05 -> 0.40 on 2026-11-18, from a measurement (tools/concept_honesty_detail.py). At 0.05 this concept fired on 96.9% of training images - a
+    near-constant claim with almost nothing to rank against - and the neuron trained against it scored AUROC 0.3196, i.e. BELOW chance: it fired more on the 3.2% of images
+    where the claim was FALSE than on the 96.8% where it was true. A concept nobody can be wrong about cannot be read.
+
+    The statistic is mean 0.2993 sd 0.1364 over the training set, so 0.40 is roughly one standard deviation above the mean: it keeps the concept meaningful (about a
+    quarter to a third of images) instead of letting nearly every image satisfy it. Same formula, sharper claim - not a different concept.
+    """
     I = _img(X)
     c = I[:, 7:21, 7:21].mean(axis=(1, 2))
     border = (I.sum(axis=(1, 2)) - I[:, 7:21, 7:21].sum(axis=(1, 2))) / (784 - 196)
-    return ((c - border) > 0.05).astype(np.float32)
+    return ((c - border) > 0.40).astype(np.float32)
 
 
 # ------------------------------------------------------------------ symmetry
@@ -120,6 +129,24 @@ def thin_structure(X):
     return ((frac > 0.10) & (frac < 0.35)).astype(np.float32)
 
 
+def edge_mass_top(X):
+    """Ink touches the TOP edge: mean of the top 5 rows is high. Shoes and bags sit low, coats and tops fill upward."""
+    return (_img(X)[:, :5, :].mean(axis=(1, 2)) > 0.35).astype(np.float32)
+
+
+def edge_mass_bottom(X):
+    """Ink touches the BOTTOM edge: mean of the bottom 5 rows is high."""
+    return (_img(X)[:, -5:, :].mean(axis=(1, 2)) > 0.35).astype(np.float32)
+
+
+def diagonal_energy(X):
+    """More diagonal than horizontal-or-vertical structure: mean|dI/dx - dI/dy| is large."""
+    I = _img(X)
+    gx = np.abs(np.diff(I, axis=2))[:, :27, :]      # (N, 28, 27) -> (N, 27, 27)
+    gy = np.abs(np.diff(I, axis=1))[:, :, :27]      # (N, 27, 28) -> (N, 27, 27)
+    return (np.abs(gx - gy).mean(axis=(1, 2)) > 0.12).astype(np.float32)
+
+
 SPEC = [
     ("is_bright", bright, "mean(pixel) > 0.50"),
     ("is_dark", dark, "mean(pixel) < 0.20"),
@@ -128,7 +155,7 @@ SPEC = [
     ("top_half_heavier", top_heavier, "mean(top 14 rows) - mean(bottom 14 rows) > 0.05"),
     ("bottom_half_heavier", bottom_heavier, "mean(bottom 14) - mean(top 14) > 0.05"),
     ("left_half_heavier", left_heavier, "mean(left 14 cols) - mean(right 14 cols) > 0.05"),
-    ("centre_heavier", centre_heavier, "mean(centre 14x14) - mean(border) > 0.05"),
+    ("centre_heavier", centre_heavier, "mean(centre 14x14) - mean(border) > 0.40"),
     ("left_right_symmetric", left_right_symmetric, "mean|I - mirror(I)| < 0.05"),
     ("top_bottom_symmetric", top_bottom_symmetric, "mean|I - flipud(I)| < 0.05"),
     ("has_vertical_edges", vertical_edges, "mean|dI/dx| > 0.18"),
@@ -139,6 +166,9 @@ SPEC = [
     ("mostly_ink", mostly_ink, "fraction(pixel>0.5) > 0.55"),
     ("mostly_empty", mostly_empty, "fraction(pixel>0.5) < 0.10"),
     ("is_thin_structure", thin_structure, "0.10 < fraction(pixel>0.5) < 0.35"),
+    ("has_top_edge_ink", edge_mass_top, "mean(top 5 rows) > 0.35"),
+    ("has_bottom_edge_ink", edge_mass_bottom, "mean(bottom 5 rows) > 0.35"),
+    ("has_diagonal_structure", diagonal_energy, "mean|dI/dx - dI/dy| > 0.12"),
 ]
 
 

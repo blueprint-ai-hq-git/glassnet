@@ -41,7 +41,7 @@ __all__ = ["Net", "train", "explain", "explain_text", "audit", "save", "load",
 
 
 # ---------------------------------------------------------------- construction
-def Net(vocab, concepts, d=128, window=8, seed=0, lam_concept=0.1, lam_act=0.2, lam_decorr=0.0,
+def Net(vocab, concepts, d=128, window=8, seed=0, lam_concept=0.1, lam_act=0.2, lam_decorr=0.0, lam_answer_content=0.0, structural_answer=False, structural_rank=32, lam_corr_norm=0.0, structural_scale=1.0, concept_target="window",
         device="cpu", lr=0.3, attention=False, mtp=1, numeric=False,
         direct=False, direct_rank=16, direct_mode="lowrank", copy_symbol_ids=None, pointer=False, pointer_qk=False, pointer_gate=False, pointer_only=False, conf_gate=False, amp_gate=False, route=False, idptr=False):
     """Build a readable model. `concepts` is required -- the concept layer IS the architecture.
@@ -57,7 +57,8 @@ def Net(vocab, concepts, d=128, window=8, seed=0, lam_concept=0.1, lam_act=0.2, 
     """
     T.set_device(device)
     net = LensNet(vocab, concepts, d=d, window=window, seed=seed,
-                  lam_concept=lam_concept, lam_act=lam_act, lam_decorr=lam_decorr, attention=attention, mtp=mtp, numeric=numeric,
+                  lam_concept=lam_concept, lam_act=lam_act, lam_decorr=lam_decorr, lam_answer_content=lam_answer_content,
+                  structural_answer=structural_answer, structural_rank=structural_rank, lam_corr_norm=lam_corr_norm, structural_scale=structural_scale, concept_target=concept_target, attention=attention, mtp=mtp, numeric=numeric,
                   pointer=pointer, pointer_qk=pointer_qk, pointer_gate=pointer_gate, pointer_only=pointer_only, conf_gate=conf_gate, amp_gate=amp_gate, route=route, idptr=idptr,
                   direct=direct, direct_rank=direct_rank, direct_mode=direct_mode,
                   copy_symbol_ids=copy_symbol_ids)
@@ -203,6 +204,7 @@ def audit(net, X, concepts=None, auroc_bar=0.55, fire_floor=0.02, const_guard=0.
         n0 = int((~tgt).sum())
         if n1 == 0 or n0 == 0:
             rows.append({"name": c.name, "auroc": None, "fires": None, "pass": False,
+                         "precision": None, "recall": None, "f1": None,
                          "why": "no positives or no negatives in this sample"})
             continue
         score = h[:, i]
@@ -211,11 +213,25 @@ def audit(net, X, concepts=None, auroc_bar=0.55, fire_floor=0.02, const_guard=0.
         ranks[order] = np.arange(1, len(score) + 1)
         au = float((ranks[tgt].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
         fires = float((score > 0.5).mean())
+        # PRECISION / RECALL (2026-11-18). AUROC only measures RANKING: a neuron can rank positives above
+        # negatives perfectly while firing on most windows. These two are computed from the very same score
+        # and target vectors used for AUROC, so they are the correct calibration measure - unlike comparing
+        # firing rate against token-level support, which is a mismatched denominator (two attempts at that,
+        # in tools/concept_label_audit.py, produced contradictory answers and were discarded).
+        #   precision = P(claim is true | neuron fires)      - how often a fire is right
+        #   recall    = P(neuron fires | claim is true)      - how many positives are caught
+        fired = score > 0.5
+        nfire = int(fired.sum())
+        tp = int((fired & tgt).sum())
+        precision = float(tp / nfire) if nfire > 0 else 0.0
+        recall = float(tp / n1)                      # n1 > 0 is guaranteed above
+        f1 = float(2 * precision * recall / (precision + recall)) if (precision + recall) > 0 else 0.0
         ok = bool(au >= auroc_bar and fires >= fire_floor)
         near_const = bool(fires > const_guard)
         bar_strict = const_bar if near_const else auroc_bar
         ok_strict = bool(au >= bar_strict)
         rows.append({"name": c.name, "auroc": au, "fires": fires, "pass": ok,
+                     "precision": precision, "recall": recall, "f1": f1,
                      "why": "" if ok else
                      ("auroc below bar" if au < auroc_bar else "fires below floor"),
                      "pass_strict": ok_strict, "near_constant": near_const,
@@ -240,6 +256,12 @@ def save(net, path):
     d = {p.name: backend.to_cpu(p.data) for p in net.parameters()}
     meta = {"V": net.V, "D": net.D, "W": net.W, "seed": net.seed,
             "lam_concept": net.lam_concept, "lam_act": net.lam_act,
+            # STRUCTURAL ANSWER ROWS (2026-11-16): the rows are built from the concept's own word embeddings plus a low-rank
+            # correction, so a checkpoint in this mode has NO answer.W. Without these two flags in the meta, load() rebuilt a
+            # NON-structural model and demanded answer.W - a KeyError on the first structural checkpoint, and worse, any post-hoc
+            # consumer that did load would have been evaluating a different model than the one trained.
+            "structural_answer": bool(getattr(net, "structural_answer", False)),
+            "structural_rank": int(getattr(net, "structural_rank", 32)),
             "attention": bool(getattr(net, "attention", False)),
             "numeric": bool(getattr(net, "numeric", False)),
             "direct": bool(getattr(net, "direct", False)),
@@ -277,6 +299,8 @@ def load(path, device="cpu"):
     concepts = [Concept(c["name"], c["ids"], support=c["support"]) for c in meta["concepts"]]
     net = Net(meta["V"], concepts, d=meta["D"], window=meta["W"], seed=meta["seed"],
               lam_concept=meta["lam_concept"], lam_act=meta["lam_act"], device=device,
+              structural_answer=bool(meta.get("structural_answer", False)),
+              structural_rank=int(meta.get("structural_rank", 32)),
               attention=bool(meta.get("attention", False)),
               numeric=bool(meta.get("numeric", False)),
               direct=bool(meta.get("direct", False)),

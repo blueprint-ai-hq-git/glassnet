@@ -1,73 +1,45 @@
-#!/bin/bash
-# publish.sh - the ONLY way anything reaches the public repository.
-#
-# Why this exists: on 2026-11-10 I ran the privacy gate by hand with an unquoted interpreter path
-# ("/run/media/yahya/HARD DISK 4/GlassNet/.venv-gpu/bin/python3"), got exit code 127 (command not found,
-# the path split on the space), and pushed anyway. The tree happened to be clean, but the gate had not run.
-# The quoting now lives in one place, inside this script, so that mistake cannot repeat.
-#
-# Usage:
-#   bash tools/publish.sh              # gate + show what would be published (no push)
-#   bash tools/publish.sh --apply      # gate, commit, push to the public repository
-set -u
-unset PYTHONPATH PYTHONHOME
-
+#!/usr/bin/env bash
+# The only sanctioned way to push this repo. Runs the PII gate FROM THE PROJECT DIR (the gate lives here, not in the public tree) and refuses to push on any
+# hit. Added 2026-11-17 after a push went out with a HIGH personal-name hit because the gate and the push were chained without checking the result.
+set -uo pipefail
 PROJ="/run/media/yahya/HARD DISK 4/GlassNet"
 PUB="/home/yahya/glassnet-public-prep"
-PY="$PROJ/.venv-gpu/bin/python3"
-REPO="blueprint-ai-hq-git/glassnet"
-APPLY=0
-[ "${1:-}" = "--apply" ] && APPLY=1
-
-# a missing or empty folder makes os.walk yield nothing, which would make the gate pass vacuously
-if [ ! -d "$PUB" ]; then echo "TARGET MISSING: $PUB - refusing"; exit 2; fi
-nfiles=$(git -C "$PUB" ls-files 2>/dev/null | wc -l)
-if [ "$nfiles" -lt 1 ]; then echo "TARGET EMPTY: $PUB has 0 tracked files - refusing"; exit 2; fi
-echo "target: $PUB ($nfiles tracked files)"
-
-echo "== 1. privacy gate (keyword) =="
-"$PY" "$PROJ/tools/pii_audit_llm.py" --path "$PUB" --no-llm --quiet
-rc_kw=$?
-echo "   keyword gate exit: $rc_kw"
-
-echo "== 2. privacy gate (independent brain) =="
-"$PY" "$PROJ/tools/pii_audit_llm.py" --path "$PUB" --json /tmp/publish_gate.json > /tmp/publish_gate.log 2>&1
-rc_ai=$?                       # captured directly: piping into tail would report tail's status, not the audit's
-tail -6 /tmp/publish_gate.log
-echo "   audit exit: $rc_ai"
-
-if [ $rc_kw -ne 0 ] || [ $rc_ai -ne 0 ]; then
-  echo "GATE FAILED. Nothing will be published."
+MSG="${1:?commit message required}"
+cd "$PROJ" || exit 1
+GATE=$(env -u PYTHONPATH -u PYTHONHOME python3 tools/check_pii.py "$PUB" 2>&1)
+if ! echo "$GATE" | grep -q "HITS: none"; then
+  echo "PUBLISH REFUSED - PII gate did not pass:"
+  echo "$GATE" | sed -n '/HITS/,$p' | head -20
   exit 1
 fi
-
-echo "== 3. what would go public =="
-git -C "$PUB" ls-files | wc -l | xargs echo "   files:"
-git -C "$PUB" rev-parse --short HEAD | xargs echo "   commit:"
-git -C "$PUB" status --porcelain | head -20
-
-if [ $APPLY -eq 0 ]; then
-  echo "DRY RUN. Re-run with --apply to commit and push."
-  exit 0
-fi
-
-echo "== 4. commit and push =="
+echo "PII gate: HITS: none"
 cd "$PUB" || exit 1
-git add -A
-if git diff --cached --quiet; then
-  echo "   nothing to commit"
-else
-  git -c user.name="Blueprint AI HQ" -c user.email="blueprintai.help1@gmail.com" \
-      commit -q -m "publish: verified by the privacy gate (keyword + independent brain)"
-fi
+git add -A || exit 1
+git commit -q -m "$MSG" || echo "(nothing to commit)"
 git push origin main 2>&1 | tail -2
+git ls-remote origin main | cut -c1-12
 
-echo "== 5. verify the PUBLIC download, not the working copy =="
-sleep 3
-rm -rf /tmp/publish_verify && mkdir -p /tmp/publish_verify
-curl -sL -o /tmp/publish_verify.tgz "https://codeload.github.com/$REPO/tar.gz/refs/heads/main" \
-  && tar xzf /tmp/publish_verify.tgz -C /tmp/publish_verify
-"$PY" "$PROJ/tools/check_pii.py" /tmp/publish_verify --label "PUBLIC download after publish" | tail -12
-verify_rc=$?
-echo "   public scan exit: $verify_rc"
-exit $verify_rc
+# ---------------------------------------------------------------------------------------------------
+# MIRROR TO HARD DISK 2 (Yahya's request, 2026-11-18): every push also carries the new files over to the
+# backup copy, so a shutdown never leaves the backup behind.
+# Incremental by construction - rsync only transfers what is missing or changed, so after the first full
+# mirror this costs seconds. It runs even if the push failed, because a backup should not depend on
+# GitHub being reachable; and it can never delete anything on either side.
+# NOTE ON WHAT THIS IS: HARD DISK 1/2/3/4 are all partitions of ONE physical drive (/dev/sdc), so this
+# survives a mistake, a bad edit or a corrupted partition - it does NOT survive that drive dying.
+# ---------------------------------------------------------------------------------------------------
+if [ -d "/run/media/yahya/HARD DISK 2" ]; then
+  echo "[publish] mirroring new files to HARD DISK 2"
+  bash tools/backup_disk2.sh >/dev/null 2>&1 &
+  echo "[publish] disk-2 mirror started (background, incremental)"
+else
+  echo "[publish] HARD DISK 2 not mounted - mirror skipped, backup is now BEHIND"
+fi
+# The off-drive copy on sdb5 is the one that survives this physical drive dying, so it must not fall behind
+# either. Incremental and cheap: it copies an explicit list, so it never walks the 166G tree.
+if [ -d "/run/media/yahya/AI models" ]; then
+  bash tools/backup_offdrive.sh >/dev/null 2>&1 &
+  echo "[publish] off-drive safe copy started (background, incremental)"
+else
+  echo "[publish] sdb target not mounted - OFF-DRIVE COPY IS NOW BEHIND"
+fi

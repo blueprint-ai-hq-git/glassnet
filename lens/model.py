@@ -117,7 +117,7 @@ class LensNet:
     this architecture."""
 
     def __init__(self, vocab_size, concepts, d=64, window=8, seed=0,
-                 lam_concept=0.1, lam_act=0.2, lam_w=1.0, lam_decorr=0.0, attention=False, mtp=1, numeric=False,
+                 lam_concept=0.1, lam_act=0.2, lam_w=1.0, lam_decorr=0.0, lam_answer_content=0.0, structural_answer=False, structural_rank=32, lam_corr_norm=0.0, structural_scale=1.0, concept_target="window", attention=False, mtp=1, numeric=False,
                  direct=False, direct_rank=16, direct_mode="lowrank", copy_symbol_ids=None, pointer=False,
                  pointer_qk=False, pointer_gate=False, pointer_only=False, conf_gate=False, amp_gate=False, sep_emb=False, route=False, idptr=False):
         concepts = list(concepts)
@@ -204,6 +204,13 @@ class LensNet:
         # which supervision strength left at 9.7-11.0 of 53 across a 3x breadth range (docs/history/BREADTH-IS-SUPERVISION.md).
         # Default 0.0 so every existing checkpoint and arm is byte-identical in behaviour.
         self.lam_decorr = float(lam_decorr)
+        # OUTPUT-SIDE CONCEPT SUPERVISION (2026-11-16). LOOK INSIDE FIRST: a concept neuron is a near-perfect detector on the way IN
+        # (trained-label AUROC 0.9997-0.9999) and a diffuse knob on the way OUT - the share of its answer row landing on its own
+        # trained words is 0.0008 at the median, and ZERO of 53 concepts reach 0.05; the rank correlation between the two sides is
+        # -0.307 (docs/history/LOOK-INSIDE-INOUT.md). lam_concept supervises only the activations, so the answer matrix learned its
+        # rows from next-token prediction alone, and explain() attributes answers to rows whose label was never attached to what the
+        # row does. This term trains the missing half. Default 0.0 so every existing checkpoint stays byte-identical in behaviour.
+        self.lam_answer_content = float(lam_answer_content)
         self.seed = int(seed)
         # COPY-PATH SYMBOL MASK (2026-11-10). Measured cause of the punctuation loop: on
         # `the capital of france is` the concept path's symbol probability stays at 0.007-0.008 for all 14
@@ -243,6 +250,50 @@ class LensNet:
         self.attn = CausalSelfAttention(self.D, self.W, rng, name="attn") if attention else None
         self.concept = Dense(self.D * self.W, self.K, rng, name="concept")
         self.answer = Dense(self.K, self.V, rng, name="answer")
+        # STRUCTURAL ANSWER ROWS (2026-11-16). docs/history/MEANING-BRACKET.md measured three ways to give concept rows meaning AFTER
+        # training and all three failed: a penalty costs ~700 accuracy points per unit of own-word mass, pure structural rows reach
+        # 0.9200 mass and collapse accuracy to 0.0073, and a post-hoc blend has no useful middle. The direction built from a concept's
+        # own words is nearly orthogonal to the direction that predicts the next token IN THE GEOMETRY THIS MODEL LEARNED - so the
+        # geometry has to be trained under the constraint instead. Here the row is
+        #       row_c = (mean of E over concept c's own word ids) @ E^T / sqrt(D)  +  A_c B
+        # The structural part makes the row's meaning a property of the trained embeddings rather than of a free matrix; A (K,r), zero
+        # initialised, times B (r,V) is a learned low-rank correction that must earn its place, since at step 0 it is exactly zero.
+        # No learnable per-row scale: a scale could shrink the structural term back to nothing, which would defeat the purpose.
+        # CORRECTION-NORM PENALTY (2026-11-16). The first structural arm showed the correction is an ESCAPE HATCH: at epoch 1 the
+        # learned A@B carried 1.0000 of every row's energy, median norm 46.89 against the structural term's 0.27, and own-word mass was
+        # still 0.0008 (lens/runs/AUTOPILOT-LOG.md, 08:45). Blocking a learnable SCALE on the structural term was not enough, because
+        # nothing stopped the correction GROWING. This term prices that growth: lam * mean_k(||A_c B||^2).
+        self.lam_corr_norm = float(lam_corr_norm)
+        self.concept_target = str(concept_target)
+        self.structural_answer = bool(structural_answer)
+        self.structural_rank = int(structural_rank)
+        if self.structural_answer:
+            _M = np.zeros((self.K, self.V), dtype=np.float32)
+            for _k, _cpt in enumerate(self.concepts):
+                _ids = np.asarray(getattr(_cpt, "ids", []), dtype=np.int64)
+                if _ids.size == 0:
+                    raise RuntimeError("structural_answer=True but concept %r carries no token ids: refusing to run" % getattr(_cpt, "name", _k))
+                _M[_k, _ids] = 1.0 / float(_ids.size)
+            _M /= np.sqrt(float(self.D))     # folded here because T.mul does not broadcast a scalar
+            # FIXED SCALE (2026-11-16). Measured: the structural rows come out with median norm 0.28 while a useful correction reaches
+            # 19-47, so the SHARE of the row carried by meaning is ~0.0002 no matter how tightly the correction is priced - the ratio is
+            # lost before the price acts. This is a CONSTANT, not a learnable parameter: it changes the row's magnitude so the structural
+            # term can compete, and cannot be used to shrink it back to nothing.
+            _M = _M * float(structural_scale)
+            self._Mmat = T.Tensor(backend.to_dev(_M))
+            if self.structural_rank > 0:
+                self.ans_A = T.Tensor(backend.to_dev(np.zeros((self.K, self.structural_rank), dtype=np.float32)),
+                                      requires_grad=True, name="ans_A")
+                self.ans_B = T.Tensor(backend.to_dev((rng.standard_normal((self.structural_rank, self.V)) *
+                                                      (1.0 / np.sqrt(max(1, self.structural_rank)))).astype(np.float32)),
+                                      requires_grad=True, name="ans_B")
+            else:
+                # RANK 0 = PURE STRUCTURAL: no learned correction at all. Added 2026-11-16 as the fallback the corr-norm falsifier
+                # names, because the unconstrained correction kept growing (norm 46.89 at ep1 -> 87.42 at ep6) and carried 0.9999 of
+                # every row's energy. With no correction the row is EXACTLY its own vocabulary's geometry, so meaning is not something
+                # the model can trade away - the only question left is what prediction costs.
+                self.ans_A = None
+                self.ans_B = None
         # the extra head exists ONLY when mtp >= 2, so every existing checkpoint keeps loading
         self.answer2 = Dense(self.K, self.V, rng, name="answer2") if self.mtp >= 2 else None
         # THE NUMERIC / MAGNITUDE PATH (2026-10-20, PLAN item (d)). Off by default so every existing
@@ -310,11 +361,33 @@ class LensNet:
             self.dout = None
 
     # ---------------------------------------------------------------- parameters
+    def effective_answer_rows(self):
+        """The (K, V) answer matrix that explain() and the diagnostics must use.
+
+        In structural mode there is no free answer.W, so the rows are computed exactly as the forward builds them:
+        row_c = (mean E over concept c's own word ids) @ E^T / sqrt(D) + A_c B. In the ordinary mode this is just answer.W.
+        """
+        if not getattr(self, "structural_answer", False):
+            return backend.to_cpu(self.answer.W.data)
+        E = np.asarray(backend.to_cpu(self.emb.data), dtype=np.float64)
+        M = np.asarray(backend.to_cpu(self._Mmat.data), dtype=np.float64)
+        rows = (M @ E) @ E.T              # the 1/sqrt(D) scale is already inside _Mmat
+        if getattr(self, "ans_A", None) is not None:
+            A = np.asarray(backend.to_cpu(self.ans_A.data), dtype=np.float64)
+            B = np.asarray(backend.to_cpu(self.ans_B.data), dtype=np.float64)
+            rows = rows + (A @ B)
+        return rows
+
     def parameters(self):
         ps = [self.emb]
         if self.attn is not None:
             ps += self.attn.parameters()
-        ps = ps + self.concept.parameters() + self.answer.parameters()
+        if getattr(self, "structural_answer", False):
+            # the answer matrix is NOT a free parameter in this mode: rows are built from the concept's own word embeddings
+            _extra = [self.answer.b] + ([self.ans_A, self.ans_B] if self.ans_A is not None else [])
+            ps = ps + self.concept.parameters() + _extra
+        else:
+            ps = ps + self.concept.parameters() + self.answer.parameters()
         if self.answer2 is not None:
             ps += self.answer2.parameters()
         if self.mag is not None:
@@ -373,7 +446,15 @@ class LensNet:
         if self.attn is not None:
             x = self.attn(x)
         h = T.sigmoid(self.concept(x))
-        logits = self.answer(h)
+        if getattr(self, "structural_answer", False):
+            # row_c = (mean E over own words) @ E^T / sqrt(D) + A_c B   (A zero-init, so step 0 is pure structural)
+            _proto = T.matmul(self._Mmat, self.emb)   # the 1/sqrt(D) scale is folded into _Mmat
+            _rows = T.matmul(_proto, T.transpose(self.emb))
+            if self.ans_A is not None:
+                _rows = T.add(_rows, T.matmul(self.ans_A, self.ans_B))
+            logits = T.add(T.matmul(h, _rows), self.answer.b)
+        else:
+            logits = self.answer(h)
         if self.pointer:
             # READABLE POINTER: score every position against the last position, softmax, copy the pick.
             n = len(E_ids)
@@ -569,12 +650,60 @@ class LensNet:
             w2 = T.Tensor(np.asarray(self.lam_mtp, dtype=T.current_dtype()))
             total = T.add(total, T.mul(ce2, w2))
 
+        # CORRECTION-NORM PENALTY (2026-11-16): keep the learned correction from swamping the structural term.
+        if float(getattr(self, "lam_corr_norm", 0.0)) > 0.0 and getattr(self, "structural_answer", False) \
+                and getattr(self, "ans_A", None) is not None:
+            _corr = T.matmul(self.ans_A, self.ans_B)                     # (K, V)
+            _energy = T.sum_all(T.mul(_corr, _corr))                     # scalar sum of squares
+            _w = np.asarray(self.lam_corr_norm / float(max(1, self.K)), dtype=T.current_dtype())
+            total = T.add(total, T.mul(_energy, T.Tensor(_w)))
+            parts["corr_norm"] = float(backend.to_cpu(_energy.data)) * float(_w)
+
+        # OUTPUT-SIDE CONCEPT SUPERVISION (2026-11-16) - see the constructor comment and docs/history/LOOK-INSIDE-INOUT.md.
+        #   L = mean_k [ logsumexp(W[k,:]) - logsumexp(W[k, own_k]) ]
+        #   dL/dW[k,j] = ( softmax(W[k,:])[j] - restricted_softmax(W[k, own_k])[j] ) / K_used
+        # Derivation and finite-difference verification: tools/output_concept_penalty.py (max abs error 3.7e-10; one gradient step
+        # raises own-word mass 0.1207 -> 0.1237). Verified BEFORE this op was wired into any arm.
+        if float(getattr(self, "lam_answer_content", 0.0)) > 0.0:
+            _own = [np.asarray(getattr(c, "ids", []), dtype=np.int64) for c in self.concepts]
+            if not any(len(o) for o in _own):
+                # A penalty that silently does nothing is a lie, not a setting.
+                raise RuntimeError("lam_answer_content > 0 but no concept carries token ids: refusing to run")
+            _W = np.asarray(backend.to_cpu(self.answer.W.data), dtype=np.float64)
+            _g = np.zeros_like(_W)
+            _vals, _used = [], 0
+            for _k in range(_W.shape[0]):
+                _ids = _own[_k] if _k < len(_own) else np.array([], dtype=np.int64)
+                if _ids.size == 0:
+                    continue
+                _used += 1
+                _row = _W[_k]
+                _m = _row.max(); _q = np.exp(_row - _m); _q /= _q.sum()
+                _z = _row[_ids]; _mz = _z.max(); _r = np.exp(_z - _mz); _r /= _r.sum()
+                _vals.append(float((_m + np.log(np.exp(_row - _m).sum())) - (_mz + np.log(np.exp(_z - _mz).sum()))))
+                _g[_k] = _q
+                _g[_k, _ids] -= _r
+            _val = float(np.mean(_vals)) if _vals else 0.0
+            if _used:
+                _g /= _used
+            _aux = T.Tensor(backend.to_dev(np.asarray(_val, dtype=T.current_dtype())),
+                            requires_grad=self.answer.W.requires_grad, _parents=(self.answer.W,), _op="answer_content",
+                            _saved={"g": backend.to_dev(_g.astype(T.current_dtype()))})
+            total = T.add(total, T.mul(_aux, T.Tensor(np.asarray(self.lam_answer_content, dtype=T.current_dtype()))))
+            parts["answer_content"] = _val
+
         if self.lam_concept > 0 and use_concept_loss:
             # `concept_ids` (2026-10-25 self-wake): the window whose CONCEPT LABELS are the target. Defaults to
             # `ids`, so every existing caller is unchanged. The self-context (exposure-bias) trainer passes the
             # ORIGINAL window here while its CE term sees the rolled-in one, so that lever changes the CE input
             # only and does NOT silently re-aim the concept objective at the model's own generated text.
             ids_c = np.asarray(ids if concept_ids is None else concept_ids)
+            # NEXT-TOKEN CONCEPT SUPERVISION (2026-11-16). With concept_target="next" a concept is labelled 1 only when one of its OWN
+            # words is the token being PREDICTED, so the concept's input detector and its answer row finally share one job. The evidence for
+            # trying this rather than another row-level fix (docs/history/LOOK-INSIDE-INOUT.md): the input side detects its name at AUROC
+            # 0.9997-0.9999 while the row holds 0.08% of its own words, and the two sides are decoupled at rank correlation -0.307.
+            _ctm = str(getattr(self, "concept_target", "window"))
+            _src = (np.asarray(y).reshape(-1)[:, None] if _ctm == "next" else ids_c)
             h = out["concepts"]
             hd = backend.to_cpu(h.data)
             if float(getattr(self, "lam_decorr", 0.0)) > 0.0:
@@ -606,7 +735,7 @@ class LensNet:
                 # concepts. MSE quietly turned all nine into constants. It did help the language
                 # model (ppl 99.313, acc 30.03%, both the best of any arm) because a constant
                 # concept layer is barely a bottleneck at all -- which is the trap, not a win.
-                ids_arr = ids_c
+                ids_arr = _src
                 tgt = np.stack(
                     [(np.isin(ids_arr, c.ids).sum(axis=1) / ids_arr.shape[1]) for c in self.concepts],
                     axis=1).astype(T.current_dtype())
@@ -626,12 +755,12 @@ class LensNet:
                 # wrong, so a rare concept keeps being pushed toward firing.
                 # `soft_concepts == "bce"` uses the graded fraction; anything else uses the hard 0/1.
                 if soft_concepts == "bce":
-                    ids_arr = ids_c
+                    ids_arr = _src
                     tgt = np.stack(
                         [(np.isin(ids_arr, c.ids).sum(axis=1) / ids_arr.shape[1])
                          for c in self.concepts], axis=1).astype(T.current_dtype())
                 else:
-                    tgt = np.stack([c.labels(ids_c) for c in self.concepts],
+                    tgt = np.stack([c.labels(_src) for c in self.concepts],
                                    axis=1).astype(T.current_dtype())
                 # balanced BCE: the positive weight is APPLIED, and it is in the formula here
                 w = self.pos_weight[None, :]
@@ -713,6 +842,23 @@ def _bw_concept_decorr(out, parents, saved, grad):
 
 
 T.OPS["concept_decorr"] = _bw_concept_decorr
+
+
+def _bw_answer_content(out, parents, saved, grad):
+    """Gradient of the output-side concept penalty w.r.t. the answer matrix.
+
+    The numerator is (softmax of the whole row - restricted softmax of the concept's own ids), divided by the number of concepts that
+    actually carry ids. Derivation and numerical verification: tools/output_concept_penalty.py - max abs error 3.7e-10 against finite
+    differences, and one gradient step raises own-word mass from 0.1207 to 0.1237 on the test matrix. Verified BEFORE this op was wired
+    into any training arm, which is the rule for every new loss term in this project.
+    """
+    Wm = parents[0]
+    if not Wm.requires_grad:
+        return
+    T._accumulate(Wm, saved["g"] * T._scalar(grad))
+
+
+T.OPS["answer_content"] = _bw_answer_content
 T.OPS["l1_act"] = _bw_l1_act
 
 

@@ -88,7 +88,7 @@ def explain(net, window, vocab=None, top_k=None, verify=True):
     a = forward_arrays(net, np.asarray(window)[None, :])
     h = a["concepts"][0]
     logits = a["logits"][0]
-    W = backend.to_cpu(net.answer.W.data)
+    W = net.effective_answer_rows() if hasattr(net, "effective_answer_rows") else backend.to_cpu(net.answer.W.data)
     b = backend.to_cpu(net.answer.b.data)
 
     pred = int(logits.argmax())
@@ -209,7 +209,7 @@ def coverage(net, X):
     a = forward_arrays(net, X)
     h = a["concepts"]
     logits = a["logits"]
-    W = backend.to_cpu(net.answer.W.data)
+    W = net.effective_answer_rows() if hasattr(net, "effective_answer_rows") else backend.to_cpu(net.answer.W.data)
     pred = logits.argmax(axis=1)
     mass = np.abs(h * W[:, pred].T)
     return float(mass.sum() / max(mass.sum(), 1e-12))

@@ -40,8 +40,12 @@ echo "" | tee -a "$OUT"
 echo "=== summary over 3 seeds ===" | tee -a "$OUT"
 .venv-gpu/bin/python3 - <<'PY' 2>&1 | tee -a lens/runs/MATCHED-GAP-3SEED.txt
 import glob, json, re, statistics as st
+# FIXED 2026-11-18: the glob was "lens/runs/image/**/match3_s*.json" but train_image.py writes "<out>_log.json" AND prefixes the run
+# directory, so the real file is lens/runs/image/lens/runs/image/match3_s0_log.json. The glob matched nothing and the else-branch
+# printed "NO RESULTS - every arm failed" while all three arms had passed - a false failure report. Glob now matches the actual name
+# and the else-branch says what really happened (no inputs found), never "arms failed".
 vals = []
-for p in sorted(glob.glob("lens/runs/image/**/match3_s*.json", recursive=True)):
+for p in sorted(glob.glob("lens/runs/image/**/match3_s*_log.json", recursive=True)):
     d = json.load(open(p))
     r = 100.0*d["results"]["readable"]["history"][-1]["test_acc"]
     pl = 100.0*d["results"]["plain"]["history"][-1]["test_acc"]
@@ -60,6 +64,6 @@ if vals:
     if m <= -3.0:
         print("FALSIFIER TRIGGERED: the matched comparison reproduces ~4.96, so the correction must be retracted.")
 else:
-    print("NO RESULTS - every arm failed. See the per-arm *.full.log files.")
+    print("SUMMARY COULD NOT FIND ITS INPUTS (glob matched no match3_s*_log.json). This is NOT evidence that the arms failed - check the per-arm *.full.log files and the doubled path lens/runs/image/lens/runs/image/.")
 PY
 echo "MATCHED-GAP-3SEED COMPLETE"

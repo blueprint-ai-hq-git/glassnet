@@ -72,3 +72,26 @@ print("failing in both          : %s" % (sorted(na & nb) or "none"))
 print("failing in copy-path only: %s" % (sorted(nb - na) or "none"))
 for n, why in fa:
     print("  readable %-24s %s" % (n, why))
+
+# ---------------------------------------------------------------------------------------------
+# CALIBRATION: NOT IMPLEMENTED, deliberately, with the reason recorded (2026-11-18).
+#
+# The first two attempts at a calibration check were both WRONG, and both in the same way - a mismatched
+# denominator. Do not re-add either:
+#   1. Comparing "fires" (fraction of WINDOWS where the neuron output > 0.5) against the token-level
+#      support in the checkpoint metadata. That produced a fake "43.7x over-firing" for mentions_sport.
+#   2. Comparing "fires" against 1-(1-p)^32, the chance the concept appears ANYWHERE in a 32-token
+#      window. That produced a fake "29 of 36 under-firing, 0 over-firing".
+#
+# The correct denominator is the audit's OWN per-window target at the scored position - the same vector
+# AUROC is computed against - and that vector is not exposed by this script. Anything derived from the
+# token support instead is an approximation, and both approximations pointed in opposite directions.
+#
+# So: no calibration claim is made, and no calibrated count is printed. The next attempt must compute
+# precision = P(target | fires) and recall = P(fires | target) from the audit's target vector itself,
+# which means passing it out of lens.api.audit rather than reconstructing it here.
+# ---------------------------------------------------------------------------------------------
+
+print()
+print("CALIBRATION: not measured - see the note in this file. The two obvious denominators are both wrong;")
+print("             precision/recall must come from lens.api.audit's own per-window target vector.")

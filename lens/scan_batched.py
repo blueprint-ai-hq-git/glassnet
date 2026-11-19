@@ -51,6 +51,57 @@ def train_step(p, chunks, tgt_pos, UNK, lr, clip=1.0):
     return loss, acc, norm
 
 
+def ortho_recurrent(p, scale=1.0):
+    """Project Wh onto an ORTHOGONAL matrix: every singular value at 1, not just the largest eigenvalue.
+
+    Why this exists, measured rather than assumed (tools/saturation_probe.py on scan10_r10_ep1500.npz, the radius-1.0 checkpoint):
+        Wh spectral radius 1.0000 | largest singular value 1.9601 | MEAN singular value 0.8424
+        the memory operator diag(1 - tanh^2) @ Wh has mean singular value 0.7618
+        tanh saturation: 0.00% of units beyond |preactivation| 2.0  (activations are tiny, mean 0.269)
+    So the recurrence does not lose memory to tanh saturation - it loses it because the AVERAGE direction contracts 24% every step, which 0.7618^16 turns into 1.3%
+    predicted retention (4.73% measured). `renorm_recurrent` constrains the spectral RADIUS, which is the wrong quantity for carrying a perturbation through time: a
+    non-normal matrix can have radius 1.0 and still shrink almost everything.
+
+    An orthogonal matrix has every singular value at 1, so nothing decays except what tanh itself contributes - and that was measured at essentially zero.
+
+    QR with a deterministic sign convention gives the exact orthogonal factor; `scale` allows a slightly contractive version (<1) which often trains better because
+    perfect gain everywhere makes the loss surface rougher.
+    """
+    W = p["Wh"].astype(np.float64)
+    Q, R = np.linalg.qr(W)
+    d = np.sign(np.diag(R))
+    d[d == 0] = 1.0
+    Q = Q * d
+    p["Wh"] = (Q * float(scale)).astype(p["Wh"].dtype)
+    return float(np.linalg.svd(Q, compute_uv=False).mean())
+
+
+def renorm_mean_sv(p, target=1.0, key="Wh", cap=2.0):
+    """Scale the recurrent matrix so the MEAN of its singular values equals target.
+
+    This exists because a measurement said the spectral radius is the wrong knob. On a trained checkpoint
+    (lens/runs/chat/td4x_r090_ep8000.npz) the memory operator diag(1-tanh^2) @ Wh had a mean singular value of 0.5613 while
+    Wh's spectral radius was clamped to 0.9000 and its largest singular value was 2.1763. So the radius was satisfied, a few
+    directions were exploding, and the AVERAGE direction - the one a stored fact actually travels along - was losing 44% of
+    its perturbation per step and predicting 0.01% retention over 16 steps.
+
+    Radius constrains the largest eigenvalue; retention is governed by the average singular value. This normalises the matrix
+    the average actually depends on. It is my own implementation: an SVD, a rescale of the singular values, and a rebuild.
+    """
+    import numpy as _np
+    W = p[key].astype(_np.float64)
+    U, S, Vt = _np.linalg.svd(W, full_matrices=False)
+    m = float(S.mean()) + 1e-12
+    S2 = S * (target / m)
+    # A CAP IS NOT OPTIONAL. Scaling every singular value up to lift the mean also inflates the largest one: measured on
+    # td4x_r090_ep8000, lifting the mean 0.6153 -> 1.0000 took the largest singular value from 2.1763 to 3.5369, i.e. it traded
+    # a contracting average for a MORE explosive maximum. So the top values are clipped afterwards, which pulls the mean
+    # slightly under target - reported, not hidden.
+    S2 = _np.minimum(S2, cap)
+    p[key] = (U * S2) @ Vt
+    return float(S.mean()), float(S2.mean()), float(S2.max())
+
+
 def renorm_recurrent(p, target=1.0):
     """Keep the recurrent loop stable: rescale Wh to a target spectral radius.
 

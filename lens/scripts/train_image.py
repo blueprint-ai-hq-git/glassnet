@@ -64,6 +64,30 @@ class PlainMLP:
         return T.softmax_ce(lg, y), {"ce": 0.0}
 
 
+def shift_augment(X, max_shift, rng):
+    """Random-translate each image by up to max_shift pixels, zero-filling the wrapped edge.
+
+    WHY (measured 2026-11-18, tools/vision_robustness.py): the clean accuracy of 84.60% falls to 76.83% under a ONE pixel shift and to 56.77% under TWO. The model is aligned to a
+    fixed patch grid, so a shift moves pixels across patch boundaries and destroys what each patch sees. Concepts like top_half_heavier and left_right_symmetric are alignment-
+    sensitive by construction, so the architecture has a specific, nameable weakness rather than a vague one - and translation augmentation during training is the cheap test of
+    whether that weakness is fixable.
+    """
+    if max_shift <= 0:
+        return X
+    I = np.asarray(X, dtype=np.float32).reshape(-1, 28, 28).copy()
+    out = np.empty_like(I)
+    for i in range(len(I)):
+        dx = int(rng.integers(-max_shift, max_shift + 1))
+        dy = int(rng.integers(-max_shift, max_shift + 1))
+        J = np.roll(np.roll(I[i], dy, axis=0), dx, axis=1)
+        if dy > 0: J[:dy, :] = 0.0
+        elif dy < 0: J[dy:, :] = 0.0
+        if dx > 0: J[:, :dx] = 0.0
+        elif dx < 0: J[:, dx:] = 0.0
+        out[i] = J
+    return out.reshape(X.shape)
+
+
 def audit(net, X, y, concepts):
     """Does each neuron mean what its label says? AUROC vs its own formula + firing rate."""
     out = net.forward_arrays(X)
@@ -95,8 +119,8 @@ def audit(net, X, y, concepts):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--d", type=int, default=64)
-    ap.add_argument("--patch", type=int, default=7)
+    ap.add_argument("--d", type=int, default=None, help="default comes from --preset")
+    ap.add_argument("--patch", type=int, default=None, help="default comes from --preset")
     ap.add_argument("--epochs", type=int, default=12)
     ap.add_argument("--batch", type=int, default=256)
     ap.add_argument("--lr", type=float, default=0.3)
@@ -112,8 +136,25 @@ def main():
                          "SAME support-floor filter the seetalk sweep used. Nothing else about "
                          "this proven loop changes.")
     ap.add_argument("--extra-k", type=int, default=10)
+    ap.add_argument("--min-support", type=float, default=None,
+                    help="concept support floor. Lower keeps MORE named concepts and WIDENS the readable layer - the test of whether the "
+                         "matched gap is width (13 concept units vs the control's 21 hidden units) or the readability constraint itself.")
+    ap.add_argument("--augment-shift", type=int, default=0,
+                    help="random translation augmentation, max pixels. Measured basis: clean 84.60%% -> 76.83%% at 1px -> 56.77%% at 2px without it.")
     ap.add_argument("--no-plain", action="store_true")
+    ap.add_argument("--preset", default="parity", choices=["parity", "legacy"],
+                    help="parity (default, 2026-11-18) is the configuration that MEASURED -0.08 points against a matched plain control: patch 14, d 56, "
+                         "concept support floor 0.002 giving 21 named concepts. legacy is the old patch 7 / d 64 / floor 0.02 shape that measured -1.47 to -1.53. "
+                         "Explicit --d / --patch / --min-support always win over the preset.")
     a = ap.parse_args()
+    if a.preset == "parity":
+        a.d = 56 if a.d is None else a.d
+        a.patch = 14 if a.patch is None else a.patch
+        a.min_support = 0.002 if a.min_support is None else a.min_support
+    else:
+        a.d = 64 if a.d is None else a.d
+        a.patch = 7 if a.patch is None else a.patch
+        a.min_support = 0.02 if a.min_support is None else a.min_support
 
     log("=" * 100)
     log("THE IMAGE MODEL — patches in, NAMED concepts in the middle, classes out")
@@ -129,7 +170,7 @@ def main():
 
     log("")
     log("  --- the NAMED concepts, each with its formula ---")
-    concepts, cspec = image_concepts.build(Xtr, min_support=0.02, verbose=True)
+    concepts, cspec = image_concepts.build(Xtr, min_support=a.min_support, verbose=True)
     log(f"  {cspec['kept']} kept, {cspec['dropped']} dropped of {cspec['n_defined']} defined")
     if a.extra != "none":
         # K-TRANSFER TEST (2026-10-08): does the seetalk finding "K=12 is starved, +10 dims buys
@@ -189,7 +230,8 @@ def main():
                 idx = order[s:s + a.batch]
                 for p in model.parameters():
                     p.grad = None
-                loss, parts = model.loss(Xtr[idx], ytr[idx])
+                Xb = shift_augment(Xtr[idx], a.augment_shift, rng) if a.augment_shift > 0 else Xtr[idx]
+                loss, parts = model.loss(Xb, ytr[idx])
                 loss.backward()
                 for p in model.parameters():
                     if p.grad is not None:
