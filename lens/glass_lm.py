@@ -143,6 +143,20 @@ class GlassLM:
             logits = hn @ self.p["E"].T                              # tied output: same table, no extra matrix
         return logits.reshape(B, T, self.V), (toks, recs, hn, h, u)
 
+    def eval_loss(self, toks, tgts, unk=-1):
+        """Forward only: the loss right now. Used by the gain rule to measure how the loss RESPONDS to a step."""
+        logits, _ = self.forward(toks)
+        V = self.V
+        lg = logits.reshape(-1, V)
+        tg = tgts.reshape(-1)
+        mask = tg != unk
+        if int(mask.sum()) == 0:
+            return None
+        z = lg - lg.max(axis=1, keepdims=True)
+        ez = np.exp(z)
+        pr = ez / ez.sum(axis=1, keepdims=True)
+        return float(-np.log(pr[np.arange(len(tg)), tg] + 1e-12)[mask].mean())
+
     def loss_and_grads(self, toks, tgts, unk=-1):
         """Cross entropy with <unk> targets excluded, plus gradients for every named tensor."""
         B, T = toks.shape
@@ -259,6 +273,71 @@ def gradcheck_factored(eps=1e-6, n_sample=12, seed=5):
     return 0 if ok else 1
 
 
+def train_gain(lm, a, Xtr, Xva, UNK, V, const_acc):
+    """A GAIN RULE: the step size is not hand-set, it is chosen by measuring what the step did to the loss.
+
+    THE DIAGNOSIS THIS ANSWERS (2026-11-20 18:00): both normalisation variants failed because dividing a gradient by its own
+    magnitude discards HOW MUCH the loss cares about each coordinate - at per-element grain every coordinate gets the same size step
+    and the model sinks (loss ~27.6 at every lr tested). This rule keeps one global direction and one scalar step, and picks that
+    scalar by trial: take the step, measure the loss, keep it if the loss fell, otherwise halve and retry. The knob therefore stops
+    being a physical step size and becomes only an initial guess.
+    """
+    rng = np.random.default_rng(a.seed + 1)
+    step = float(a.lr)
+    t0 = time.time()
+    for it in range(1, a.steps + 1):
+        idx = rng.integers(0, len(Xtr), size=a.batch)
+        chunk = Xtr[idx]
+        toks, tgts = chunk[:, :a.T], chunk[:, 1:]
+        loss, acc, grads = lm.loss_and_grads(toks, tgts, unk=UNK)
+        if grads is None or not np.isfinite(loss):
+            print("ARM DIVERGED at step %d" % it); print("OUTCOME: DIVERGED"); return 3
+        gnorm = float(np.sqrt(sum(float(np.sum(np.square(g))) for g in grads.values())))
+        if not np.isfinite(gnorm) or gnorm <= 0:
+            print("ARM DIVERGED at step %d (zero/non-finite gradient norm)" % it); print("OUTCOME: DIVERGED"); return 3
+        accepted_at = -1
+        trial_step = step
+        for trial in range(4):
+            for k, p_ in lm.p.items():
+                g = grads.get(k)
+                if g is not None:
+                    p_ -= trial_step * g / gnorm          # global direction, scalar step
+            new_loss = lm.eval_loss(toks, tgts, unk=UNK)
+            if new_loss is not None and np.isfinite(new_loss) and new_loss < loss:
+                accepted_at = trial
+                break
+            for k, p_ in lm.p.items():                    # revert and try a smaller step
+                g = grads.get(k)
+                if g is not None:
+                    p_ += trial_step * g / gnorm
+            trial_step *= 0.5
+        if accepted_at < 0:
+            for k, p_ in lm.p.items():
+                g = grads.get(k)
+                if g is not None:
+                    p_ += step * g / gnorm
+            step *= 0.5
+        elif accepted_at == 0:
+            step *= 1.3
+        else:
+            step *= 0.7
+        if it % a.log_every == 0 or it == 1:
+            print("step %4d/%d  loss %.4f  train acc %.2f%%  step_size %.5f  accept@%d  %.1fs"
+                  % (it, a.steps, loss, 100 * acc, step, accepted_at, time.time() - t0), flush=True)
+    losses, accs = [], []
+    for i in range(0, len(Xva), 32):
+        c = Xva[i:i + 32]
+        l, ac, _ = lm.loss_and_grads(c[:, :a.T], c[:, 1:], unk=UNK)
+        if l is not None and np.isfinite(l):
+            losses.append(l); accs.append(ac)
+    hl, ha = float(np.mean(losses)), float(np.mean(accs))
+    print("\nHELD-OUT  loss %.4f  acc %.2f%%   |  matched constant %.2f%%   delta %+.2f  -> %s"
+          % (hl, 100 * ha, 100 * const_acc, 100 * (ha - const_acc),
+             "BEATS constant" if ha > const_acc else "AT OR BELOW constant - GATE FAILED"))
+    print("OUTCOME: %s" % ("BEATS_CONSTANT" if ha > const_acc else "BELOW_CONSTANT"))
+    return 0 if ha > const_acc else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--d", type=int, default=64)
@@ -274,7 +353,7 @@ def main():
     ap.add_argument("--log-every", type=int, default=50)
     ap.add_argument("--emb-rank", type=int, default=0,
                     help="0 = full token table; >0 = FACTORED embedding E = A @ B of that rank")
-    ap.add_argument("--opt", choices=("momentum", "adaptive", "adaptive_elem"), default="momentum",
+    ap.add_argument("--opt", choices=("momentum", "adaptive", "adaptive_elem", "gain"), default="momentum",
                     help="momentum = one hand-set lr for every tensor; adaptive = each tensor divides its own gradient by its own "
                          "measured RMS scale, so the lr becomes a dimensionless knob instead of a physical step size")
     ap.add_argument("--gradcheck", action="store_true",
@@ -311,8 +390,16 @@ def main():
     print("matched constant baseline (always predict token %d): held-out %.2f%%" % (const_tok, 100 * const_acc))
 
     lm = GlassLM(V, d=a.d, layers=a.layers, n_heads=a.heads, d_mlp=a.d_mlp, T=a.T, seed=a.seed, emb_rank=a.emb_rank)
+    if a.opt == "gain":
+        print("optimiser: gain rule  (direction normalised once; step size chosen from the MEASURED change in loss)")
+        print("  initial step %.4f, halving up to 4 times per step, growing 1.3x after a first-try accept" % a.lr)
+        return train_gain(lm, a, Xtr, Xva, UNK, V, const_acc)
+
     opt = Momentum(lm.p, lr=a.lr, momentum=0.9, adaptive=(None if a.opt == "momentum" else ("elem" if a.opt == "adaptive_elem" else True)))
-    print("optimiser: %s%s" % (a.opt, "  (per-tensor scale, measured from the data)" if a.opt == "adaptive" else "  (one lr for every tensor)"))
+    _labels = {"momentum": "  (one lr for every tensor)",
+               "adaptive": "  (per-tensor scale, measured from the data)",
+               "adaptive_elem": "  (per-ELEMENT scale, measured from the data)"}
+    print("optimiser: %s%s" % (a.opt, _labels.get(a.opt, "")))
     emb_desc = ("factored A %s + B %s = %s" % (format(lm.p["A"].size, ","), format(lm.p["B"].size, ","),
                                                 format(lm.p["A"].size + lm.p["B"].size, ","))
                 if a.emb_rank > 0 else ("full table E %s" % format(lm.p["E"].size, ",")))
