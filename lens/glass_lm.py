@@ -34,18 +34,38 @@ from lens.glass_grad import forward_record, backward_record, ln_backward
 
 
 class Momentum:
-    """Our own optimizer: plain momentum SGD. Nothing borrowed."""
+    """Our own optimizer: momentum SGD, or the SAME rule with a per-tensor adaptive scale.
 
-    def __init__(self, params, lr=0.01, momentum=0.9):
+    WHY THE ADAPTIVE FORM EXISTS (2026-11-20 17:25, his "when we feed the data it automatically aligns itself"): in the plain form
+    ONE hand-set learning rate multiplies every tensor, so a value that suits the blocks wrecks the embedding and vice versa. In the
+    adaptive form each tensor divides its own gradient by its own measured RMS scale:
+
+        s_k <- b*s_k + (1-b)*sqrt(mean(g_k^2))        (the tensor's own gradient scale, measured from the data)
+        v_k <- m*v_k - lr * g_k / (s_k + eps)
+        p_k <- p_k + v_k
+
+    The global `lr` then acts as a dimensionless scale rather than a physical step size, which is the property being tested: a knob
+    that stops mattering. Nothing is borrowed - this is our own rule, written out.
+    """
+
+    def __init__(self, params, lr=0.01, momentum=0.9, adaptive=False, beta=0.9, eps=1e-8):
         self.params, self.lr, self.momentum = params, lr, momentum
+        self.adaptive, self.beta, self.eps = adaptive, beta, eps
         self.vel = {k: np.zeros_like(v) for k, v in params.items()}
+        self.scale = {k: 0.0 for k in params}
 
     def step(self, grads):
         for k, v in self.params.items():
             g = grads.get(k)
             if g is None:
                 continue
-            self.vel[k] = self.momentum * self.vel[k] - self.lr * g
+            if self.adaptive:
+                rms = float(np.sqrt(np.mean(np.square(g))))
+                self.scale[k] = self.beta * self.scale[k] + (1.0 - self.beta) * rms
+                denom = self.scale[k] + self.eps
+                self.vel[k] = self.momentum * self.vel[k] - self.lr * g / denom
+            else:
+                self.vel[k] = self.momentum * self.vel[k] - self.lr * g
             v += self.vel[k]
 
 
@@ -247,6 +267,9 @@ def main():
     ap.add_argument("--log-every", type=int, default=50)
     ap.add_argument("--emb-rank", type=int, default=0,
                     help="0 = full token table; >0 = FACTORED embedding E = A @ B of that rank")
+    ap.add_argument("--opt", choices=("momentum", "adaptive"), default="momentum",
+                    help="momentum = one hand-set lr for every tensor; adaptive = each tensor divides its own gradient by its own "
+                         "measured RMS scale, so the lr becomes a dimensionless knob instead of a physical step size")
     ap.add_argument("--gradcheck", action="store_true",
                     help="numerically check the FACTORED embedding gradients on a tiny model, then exit")
     a = ap.parse_args()
@@ -281,7 +304,8 @@ def main():
     print("matched constant baseline (always predict token %d): held-out %.2f%%" % (const_tok, 100 * const_acc))
 
     lm = GlassLM(V, d=a.d, layers=a.layers, n_heads=a.heads, d_mlp=a.d_mlp, T=a.T, seed=a.seed, emb_rank=a.emb_rank)
-    opt = Momentum(lm.p, lr=a.lr, momentum=0.9)
+    opt = Momentum(lm.p, lr=a.lr, momentum=0.9, adaptive=(a.opt == "adaptive"))
+    print("optimiser: %s%s" % (a.opt, "  (per-tensor scale, measured from the data)" if a.opt == "adaptive" else "  (one lr for every tensor)"))
     emb_desc = ("factored A %s + B %s = %s" % (format(lm.p["A"].size, ","), format(lm.p["B"].size, ","),
                                                 format(lm.p["A"].size + lm.p["B"].size, ","))
                 if a.emb_rank > 0 else ("full table E %s" % format(lm.p["E"].size, ",")))
