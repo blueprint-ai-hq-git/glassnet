@@ -132,6 +132,18 @@ def explain(net, window, vocab=None, top_k=None, verify=True):
         direct_abs = abs(direct)
         out["concept_share"] = concept_abs / (concept_abs + direct_abs) if (concept_abs + direct_abs) > 0 else None
         out["direct_share"] = direct_abs / (concept_abs + direct_abs) if (concept_abs + direct_abs) > 0 else None
+        # BASIS FIX (2026-11-20 09:48). The two shares above are computed on DIFFERENT bases: concept_abs sums |contribution| over concepts, while
+        # direct_abs is the absolute value of ONE signed residual. Any cancellation between concept contributions therefore inflates concept_share -
+        # the numerator counts disagreement, the denominator cannot. Reported alone, that ratio overstates how much of the decision the named layer carries.
+        # The fix reports the SIGNED terms, which reconstruct the predicted logit exactly:
+        #     bias_term + concept_signed + direct_term == predicted_logit
+        # so anyone can see the true split and the sign structure instead of a ratio that hides both.
+        concept_signed = float(contrib.sum())
+        out["concept_signed"] = concept_signed
+        out["reconstruct"] = float(b[pred]) + concept_signed + direct
+        out["reconstruct_exact"] = bool(abs(out["reconstruct"] - float(logits[pred])) < 1e-6)
+        # how much the concepts cancel each other: 1.0 means no cancellation at all
+        out["cancellation"] = (abs(concept_signed) / concept_abs) if concept_abs > 0 else None
     return out
 
 

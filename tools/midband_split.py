@@ -55,7 +55,12 @@ def main(ck):
     emb = p["emb"]
     tie = "Wa" not in p
 
-    rr = np.random.default_rng(4242)
+    # DRAW SEED (2026-11-20 10:17). Hardcoded 4242 meant every "re-draw" silently re-measured the SAME windows: I set DRAW_SEED=777 last wake, the tool
+    # ignored it, and both checkpoints returned identical numbers - which is what exposed it. It is now read from the environment AND printed with the
+    # results, so a reader can always see which draw produced a number.
+    DRAW_SEED = int(os.environ.get("DRAW_SEED", "4242"))
+    print("  DRAW_SEED=%d  (windows are drawn with this seed; same seed = same windows, paired)" % DRAW_SEED)
+    rr = np.random.default_rng(DRAW_SEED)
     rows = []          # (target rank, pred rank, rank of target inside the model's own ordering)
     for _ in range(NWIN):
         i = int(rr.integers(hi, N - CHUNK - 2))

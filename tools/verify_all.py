@@ -7,6 +7,13 @@ fresh runs, and writes the PASS/FAIL table to runs/VERIFY-ALL.md.
 Run:  python3 verify_all.py      (any python with numpy + matplotlib)
 """
 import glob
+
+# PROJECT ROOT ANCHOR (2026-11-20 10:52). Every path in this file is relative to the PROJECT root, but the file lives in tools/, so running it
+# as `python tools/verify_all.py` from the repo root made it look for tools/runs/phase1/... and report ALL THIRTEEN gates as FAIL (rc=2) while the
+# artifacts existed one directory up. The same wrong-cwd defect already bit the PII gate once. It now anchors on its own location, so the result
+# does not depend on where it is invoked from.
+import os as _os
+_os.chdir(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 import json
 import os
 import subprocess
@@ -16,24 +23,27 @@ import time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERIFY = os.path.join(HERE, "runs", "verify")
+# ROOT is the PROJECT root (parent of tools/). Steps run with cwd=ROOT and the gate scripts live in gates/ - the step table below still named them as if
+# they sat at the repo root, so every step died with "can't open file tools/phase1_xor.py". This is the third wrong-path bug in this verifier.
+ROOT = os.path.dirname(HERE)
+VERIFY = os.path.join(ROOT, "runs", "verify")
 os.makedirs(VERIFY, exist_ok=True)
 PY = sys.executable      # subprocesses inherit THIS interpreter (matches caller)
 
 STEPS = [
-    ("gate1 gradcheck", [PY, "tests/test_gradcheck.py"], HERE),
-    ("library tests  ", [PY, "tests/test_library.py"], HERE),
-    ("P1 xor gate     ", [PY, "phase1_xor.py"], HERE),
-    ("P1 baseline     ", [PY, "phase1_fmnist.py", "--seeds", "0", "1", "2"], HERE),
-    ("P2 train (full) ", [PY, "phase2_train.py", "--seeds", "0", "1", "2"], HERE),
-    ("P2 audit        ", [PY, "phase2_audit.py"], HERE),
-    ("P2 explain      ", [PY, "phase2_explain.py"], HERE),
-    ("P2 ablations    ", [PY, "phase2_ablations.py", "--seeds", "0", "1", "2"], HERE),
-    ("P3 auto-pilot   ", [PY, "phase3_autopilot.py"], HERE),
-    ("P3 controls     ", [PY, "phase3_controls.py"], HERE),
-    ("P4 judge        ", [PY, "phase4_judge.py"], HERE),
-    ("P5 20-line gate ", [PY, os.path.join(HERE, "examples", "example_20_lines.py")], VERIFY),
-    ("P6 fair fight   ", [PY, "phase6_comparison.py"], HERE),
+    ("gate1 gradcheck", [PY, "tests/test_gradcheck.py"], ROOT),
+    ("library tests  ", [PY, "tests/test_library.py"], ROOT),
+    ("P1 xor gate     ", [PY, "gates/phase1_xor.py"], ROOT),
+    ("P1 baseline     ", [PY, "gates/phase1_fmnist.py", "--seeds", "0", "1", "2"], ROOT),
+    ("P2 train (full) ", [PY, "gates/phase2_train.py", "--seeds", "0", "1", "2"], ROOT),
+    ("P2 audit        ", [PY, "gates/phase2_audit.py"], ROOT),
+    ("P2 explain      ", [PY, "gates/phase2_explain.py"], ROOT),
+    ("P2 ablations    ", [PY, "gates/phase2_ablations.py", "--seeds", "0", "1", "2"], ROOT),
+    ("P3 auto-pilot   ", [PY, "gates/phase3_autopilot.py"], ROOT),
+    ("P3 controls     ", [PY, "gates/phase3_controls.py"], ROOT),
+    ("P4 judge        ", [PY, "gates/phase4_judge.py"], ROOT),
+    ("P5 20-line gate ", [PY, os.path.join(ROOT, "examples", "example_20_lines.py")], ROOT),
+    ("P6 fair fight   ", [PY, "gates/phase6_comparison.py"], ROOT),
 ]
 
 ARTIFACTS = [
