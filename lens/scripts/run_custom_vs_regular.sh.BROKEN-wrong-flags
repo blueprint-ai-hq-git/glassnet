@@ -1,0 +1,59 @@
+#!/bin/bash
+# CUSTOM ARCHITECTURE vs REGULAR, at MATCHED PARAMETERS - the "is our own shape better" comparison.
+#
+# WHAT IS ALREADY MEASURED, so this does not re-derive it:
+#   * the readable IMAGE model is at PARITY with a matched plain control: -0.08 points (lens/scripts/train_image.py, the
+#     "parity" configuration, 2026-11-18). So "readable costs accuracy" is now FALSE at matched parameters.
+#   * what it does NOT have is readability that is STRUCTURAL: on the chat model the direct pathway (logits += relu(x@dmix)@E.T)
+#     carries 82-91% of the decision and explain() cannot see it. The concept layer is a passenger, not a bottleneck.
+#
+# THE ONE CHANGE THIS ARM MAKES: `direct=False`. The answer must then flow through named concepts -> sparse rules -> answer.
+# That is the difference between "readable because we also train concepts" and "readable because it cannot answer any other way".
+# Everything else is held fixed: same data, same seed, same steps, same width, same concept supervision.
+#
+# THE THREE ARMS, so the comparison is honest and matched:
+#   A custom          readable concepts + rules, direct path ON   (today's shape)
+#   B custom-bottle   identical, but direct path OFF              (the one change)
+#   C plain control   no named concepts at all, parameters matched to A inside the same run
+#
+# PREDICTIONS, WRITTEN BEFORE THE RUN:
+#   P1 concept share: arm B's named layer carries a median share ABOVE arm A's. This is the whole point - it must be measurable
+#      with the FIXED metric (concept_signed / reconstruct, not the old ratio that could overstate by 60x).
+#   P2 accuracy cost: arm B lands within 2.0 points of arm A. A bottleneck that buys structure for more than that is a bad trade.
+#   P3 honesty: arm B's concept audit stays at or above the project's bar (AUROC >= 0.55, fire floor >= 0.02), i.e. the concepts
+#      still mean what their names say once they are load-bearing.
+# FALSIFIER: if arm B's concept share is not measurably above arm A's, then forcing the answer through the named layer does NOT
+#   make the model more readable - the concepts would be decorative even as a bottleneck - and this architecture line closes
+#   rather than being refined again.
+#
+# DO NOT LAUNCH WHILE HE IS GAMING: this arm reads the 1.1 GB chat corpus from /dev/sdc5, the damaged 89%-full NTFS volume that
+# is also implicated in his freezes. Loading it during a game is exactly the IO pattern to avoid. Launch when the machine is idle.
+set -uo pipefail
+cd "/run/media/yahya/HARD DISK 4/GlassNet" || exit 1
+unset PYTHONPATH PYTHONHOME
+OUT=lens/runs/CUSTOM-VS-REGULAR.txt
+: > "$OUT"
+echo "=== custom architecture vs regular, matched parameters, $(date '+%F %T') ===" | tee -a "$OUT"
+
+run_arm() {   # $1 label, $2 direct flag, $3 extra args
+  echo "--- $1 ---" | tee -a "$OUT"
+  nice -n 19 ionice -c3 taskset -c 6,7 .venv-gpu/bin/python3 -u lens/scripts/train_chat.py \
+      --d 128 --window 8 --epochs 3 --batch 256 --lr 0.4 --lam-concept 0.3 \
+      --concept-target window --direct "$2" $3 \
+      >> "lens/runs/chain_custom_$1.out" 2>&1
+  local rc=$?
+  echo "  rc=$rc" | tee -a "$OUT"
+  [ "$rc" -ne 0 ] && { echo "  ARM $1 FAILED (rc=$rc)" | tee -a "$OUT"; return 1; }
+  grep -iE 'held-out|accuracy|concept_share|direct_share|audit|auroc' "lens/runs/chain_custom_$1.out" | tail -6 | tee -a "$OUT"
+  return 0
+}
+
+run_arm custom_on   1 ""                        || exit 1
+run_arm custom_bottle 0 ""                      || exit 1
+echo "--- PLAIN MATCHED CONTROL (no named concepts) ---" | tee -a "$OUT"
+nice -n 19 ionice -c3 taskset -c 6,7 .venv-gpu/bin/python3 -u lens/scripts/train_chat.py \
+    --d 128 --window 8 --epochs 3 --batch 256 --lr 0.4 --plain >> "lens/runs/chain_custom_plain.out" 2>&1
+echo "  rc=$?" | tee -a "$OUT"
+grep -iE 'held-out|accuracy' lens/runs/chain_custom_plain.out | tail -3 | tee -a "$OUT"
+
+echo "CUSTOM-VS-REGULAR COMPLETE - read P1/P2/P3 against the three blocks above" | tee -a "$OUT"

@@ -68,7 +68,7 @@ def _softmax(x, axis=-1):
     return e / e.sum(axis=axis, keepdims=True)
 
 
-def forward_backward(p, bank, chunks, pos, UNK, K, clip=1e9, want_grads=True, tie=False, pos_w=None):
+def forward_backward(p, bank, chunks, pos, UNK, K, clip=1e9, want_grads=True, tie=False, pos_w=None, target_offset=1):
     """tie=True is FLAW 1's repair: logits come from the token embeddings themselves (h @ emb^T) instead of a separate
     H x V answer table. On the shipped shape that deletes 3,072,512 of 4,932,586 parameters - 62.3% of the model - and the
     freed budget is worth 46 recurrent layers. The maths is one line; the gradient is the only thing that needs care.
@@ -114,7 +114,11 @@ def forward_backward(p, bank, chunks, pos, UNK, K, clip=1e9, want_grads=True, ti
         lg = z @ emb.T
     else:
         lg = hin @ p["Wa"] + p["ba"] + dsel @ emb.T
-    tg = chunks[:, 1:][:, pos].reshape(-1)
+    # TARGET OFFSET (2026-11-20 12:25). The target was always the NEXT token, which never needs the window: the model's
+    # effective context is 2 tokens. With target_offset=N the target is N steps ahead, which cannot be read off the
+    # immediately preceding token. The loss and its gradient are UNCHANGED (same cross-entropy, same dlogits) - only which
+    # token is supervised changes, which is exactly the queue's "change WHAT is supervised per position" item.
+    tg = chunks[:, target_offset:][:, pos].reshape(-1)
     n = len(tg)
     wts = (tg != UNK).astype(np.float64)
     # RANK WEIGHT (2026-11-19 20:45): the band analysis showed the model is a top-50 predictor - ranks 21-50 sit at 24.05% accuracy while ranks 50-100

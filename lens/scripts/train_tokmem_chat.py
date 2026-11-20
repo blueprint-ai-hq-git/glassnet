@@ -56,6 +56,11 @@ AGE_KEY = int(os.environ.get("AGE_KEY", "0"))
 # RANK_BOOST up-weights positions whose TARGET ranks at or below RANK_MIN, and only those, so it targets the cliff without re-weighting the whole
 # vocabulary (the rarity arms that did the latter were refuted with a dose-response). The weighted loss gradient is verified: worst abs 3.366e-10 over
 # 84 params, and uniform weights reproduce the unweighted loss to 0.000e+00.
+# TARGET OFFSET: how many steps ahead the supervised token sits. 1 = the shipped next-token objective; 2+ makes the target
+# unreadable from the immediately preceding token, which is the only condition under which a memory window has anything to sell.
+TOFF = int(os.environ.get("TARGET_OFFSET", "1"))
+if TOFF < 1:
+    raise SystemExit("TARGET_OFFSET must be >= 1")
 RANK_BOOST = float(os.environ.get("RANK_BOOST", "1.0"))
 RANK_MIN = int(os.environ.get("RANK_MIN", "50"))
 _rank_of = None
@@ -121,7 +126,7 @@ pos = np.arange(CHUNK - SCORE, CHUNK)
 rng = np.random.default_rng(SEED)
 
 nbank = sum(v.size for v in bank.values())
-log("RANK_BOOST=%.2f RANK_MIN=%d" % (RANK_BOOST, RANK_MIN))
+log("RANK_BOOST=%.2f RANK_MIN=%d TARGET_OFFSET=%d" % (RANK_BOOST, RANK_MIN, TOFF))
 log("AGE_KEY=%d AGE_INIT=%.4f" % (int(os.environ.get("AGE_KEY", "0")), float(os.environ.get("AGE_INIT", "0"))))
 log("RUN start: prefix=%s K=%d D=%d H=%d params_model=%s params_bank=%s batch=%d steps=%d lr0=%s%s"
     % (CK_PREFIX, K, D, H, format(sum(v.size for v in p.values()), ","), format(nbank, ","), BATCH, STEPS, LR0,
@@ -131,7 +136,7 @@ ema = None
 t0 = time.time()
 for st in range(START_STEP + 1, STEPS + 1):
     i = int(rng.integers(0, max(1, train_hi - CHUNK * BATCH - 2)))
-    ch = np.stack([np.asarray(ids[i + b * CHUNK: i + (b + 1) * CHUNK + 1], dtype=np.int64) for b in range(BATCH)])
+    ch = np.stack([np.asarray(ids[i + b * CHUNK: i + (b + 1) * CHUNK + TOFF], dtype=np.int64) for b in range(BATCH)])
     # ABSOLUTE schedule: identical to what the uninterrupted run would have used at this step, so a resume never re-warms the learning rate
     lr = LR0 * (1.0 - 0.9 * (st - 1) / max(1, STEPS - 1))
     if _rank_of is not None:
@@ -139,7 +144,7 @@ for st in range(START_STEP + 1, STEPS + 1):
         _pos_w = 1.0 + (RANK_BOOST - 1.0) * (_rank_of[_tg] >= RANK_MIN).astype(np.float64)
     else:
         _pos_w = None
-    loss, acc, (g, gbank), _, raw = TT.forward_backward(p, bank, ch, pos, UNK, K, clip=CLIP, tie=TIE, pos_w=_pos_w)
+    loss, acc, (g, gbank), _, raw = TT.forward_backward(p, bank, ch, pos, UNK, K, clip=CLIP, tie=TIE, pos_w=_pos_w, target_offset=TOFF)
     TT.apply_update(p, bank, g, gbank, lr, CLIP)
     ema = loss if ema is None else 0.9 * ema + 0.1 * loss
     if st % 25 == 0:
@@ -168,8 +173,9 @@ def held_out(n=EVAL_CHUNKS):
     con_cor, con_cnt = 0, 0
     for _ in range(n):
         i = int(rr.integers(train_hi, N - CHUNK - 2))
-        ch = np.asarray(ids[i:i + CHUNK + 1], dtype=np.int64)[None, :]
-        l, a, _, _, _ = TT.forward_backward(p, bank, ch, pos, UNK, K, want_grads=False, tie=TIE)
+        ch = np.asarray(ids[i:i + CHUNK + TOFF], dtype=np.int64)[None, :]
+        # the held-out score MUST use the same target offset as training, or it grades a different task than the one being trained
+        l, a, _, _, _ = TT.forward_backward(p, bank, ch, pos, UNK, K, want_grads=False, tie=TIE, target_offset=TOFF)
         tot += l
         cor += int(round(a * len(pos)))
         cnt += len(pos)
