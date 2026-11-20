@@ -52,14 +52,21 @@ class Momentum:
         self.params, self.lr, self.momentum = params, lr, momentum
         self.adaptive, self.beta, self.eps = adaptive, beta, eps
         self.vel = {k: np.zeros_like(v) for k, v in params.items()}
-        self.scale = {k: 0.0 for k in params}
+        self.scale = {k: (None if adaptive == "elem" else 0.0) for k in params}
 
     def step(self, grads):
         for k, v in self.params.items():
             g = grads.get(k)
             if g is None:
                 continue
-            if self.adaptive:
+            if self.adaptive == "elem":
+                # PER-ELEMENT scale (the pre-registered one retry after the per-tensor scalar failed at lr 0.50).
+                if self.scale[k] is None or getattr(self.scale[k], "shape", None) != g.shape:
+                    self.scale[k] = np.zeros_like(g)
+                self.scale[k] = self.beta * self.scale[k] + (1.0 - self.beta) * np.abs(g)
+                denom = self.scale[k] + self.eps
+                self.vel[k] = self.momentum * self.vel[k] - self.lr * g / denom
+            elif self.adaptive:
                 rms = float(np.sqrt(np.mean(np.square(g))))
                 self.scale[k] = self.beta * self.scale[k] + (1.0 - self.beta) * rms
                 denom = self.scale[k] + self.eps
@@ -267,7 +274,7 @@ def main():
     ap.add_argument("--log-every", type=int, default=50)
     ap.add_argument("--emb-rank", type=int, default=0,
                     help="0 = full token table; >0 = FACTORED embedding E = A @ B of that rank")
-    ap.add_argument("--opt", choices=("momentum", "adaptive"), default="momentum",
+    ap.add_argument("--opt", choices=("momentum", "adaptive", "adaptive_elem"), default="momentum",
                     help="momentum = one hand-set lr for every tensor; adaptive = each tensor divides its own gradient by its own "
                          "measured RMS scale, so the lr becomes a dimensionless knob instead of a physical step size")
     ap.add_argument("--gradcheck", action="store_true",
@@ -304,7 +311,7 @@ def main():
     print("matched constant baseline (always predict token %d): held-out %.2f%%" % (const_tok, 100 * const_acc))
 
     lm = GlassLM(V, d=a.d, layers=a.layers, n_heads=a.heads, d_mlp=a.d_mlp, T=a.T, seed=a.seed, emb_rank=a.emb_rank)
-    opt = Momentum(lm.p, lr=a.lr, momentum=0.9, adaptive=(a.opt == "adaptive"))
+    opt = Momentum(lm.p, lr=a.lr, momentum=0.9, adaptive=(None if a.opt == "momentum" else ("elem" if a.opt == "adaptive_elem" else True)))
     print("optimiser: %s%s" % (a.opt, "  (per-tensor scale, measured from the data)" if a.opt == "adaptive" else "  (one lr for every tensor)"))
     emb_desc = ("factored A %s + B %s = %s" % (format(lm.p["A"].size, ","), format(lm.p["B"].size, ","),
                                                 format(lm.p["A"].size + lm.p["B"].size, ","))
@@ -329,6 +336,7 @@ def main():
             # arm is the evidence a too-high learning rate produces, so it now stops early and reports itself distinctly.
             print("\nARM DIVERGED at step %d: loss became non-finite (this is a RESULT, not a crash)" % step, flush=True)
             print("HELD-OUT  not scored - the arm diverged before evaluation")
+            print("OUTCOME: DIVERGED")
             return 3
         if step % a.log_every == 0 or step == 1:
             print("step %4d/%d  loss %.4f  train acc %.2f%%  %.1fs"
@@ -345,10 +353,13 @@ def main():
     hl, ha = float(np.mean(losses)), float(np.mean(accs))
     if not (np.isfinite(hl) and np.isfinite(ha)):
         print("\nARM DIVERGED before evaluation: held-out loss/acc non-finite (a RESULT, not a crash)")
+        print("OUTCOME: DIVERGED")
         return 3
     print("\nHELD-OUT  loss %.4f  acc %.2f%%   |  matched constant %.2f%%   delta %+.2f  -> %s"
           % (hl, 100 * ha, 100 * const_acc, 100 * (ha - const_acc),
              "BEATS constant" if ha > const_acc else "AT OR BELOW constant - GATE FAILED"))
+    # OUTCOME is printed so a runner can distinguish "this arm produced a bad result" (data) from "this arm crashed" (no line).
+    print("OUTCOME: %s" % ("BEATS_CONSTANT" if ha > const_acc else "BELOW_CONSTANT"))
     return 0 if ha > const_acc else 1
 
 
