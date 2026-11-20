@@ -1,0 +1,147 @@
+{
+  "architecture": "glassnet-readable-vision",
+  "params": 15977,
+  "classes": 10,
+  "concepts": 21,
+  "patch": 14,
+  "d": 56,
+  "middle_layer": [
+    {
+      "index": 0,
+      "name": "is_bright",
+      "formula": "mean(pixel) > 0.50",
+      "support": 0.052833
+    },
+    {
+      "index": 1,
+      "name": "is_dark",
+      "formula": "mean(pixel) < 0.20",
+      "support": 0.29175
+    },
+    {
+      "index": 2,
+      "name": "has_high_contrast",
+      "formula": "std(pixel) > 0.30",
+      "support": 0.624933
+    },
+    {
+      "index": 3,
+      "name": "has_low_contrast",
+      "formula": "std(pixel) < 0.12",
+      "support": 0.00455
+    },
+    {
+      "index": 4,
+      "name": "top_half_heavier",
+      "formula": "mean(top 14 rows) - mean(bottom 14 rows) > 0.05",
+      "support": 0.173717
+    },
+    {
+      "index": 5,
+      "name": "bottom_half_heavier",
+      "formula": "mean(bottom 14) - mean(top 14) > 0.05",
+      "support": 0.487433
+    },
+    {
+      "index": 6,
+      "name": "left_half_heavier",
+      "formula": "mean(left 14 cols) - mean(right 14 cols) > 0.05",
+      "support": 0.02005
+    },
+    {
+      "index": 7,
+      "name": "centre_heavier",
+      "formula": "mean(centre 14x14) - mean(border) > 0.05",
+      "support": 0.968667
+    },
+    {
+      "index": 8,
+      "name": "left_right_symmetric",
+      "formula": "mean|I - mirror(I)| < 0.05",
+      "support": 0.196867
+    },
+    {
+      "index": 9,
+      "name": "top_bottom_symmetric",
+      "formula": "mean|I - flipud(I)| < 0.05",
+      "support": 0.006317
+    },
+    {
+      "index": 10,
+      "name": "has_vertical_edges",
+      "formula": "mean|dI/dx| > 0.18",
+      "support": 0.005783
+    },
+    {
+      "index": 11,
+      "name": "has_horizontal_edges",
+      "formula": "mean|dI/dy| > 0.18",
+      "support": 0.003417
+    },
+    {
+      "index": 12,
+      "name": "vertical_edges_dominate",
+      "formula": "mean|dI/dx| > 1.15 * mean|dI/dy|",
+      "support": 0.60785
+    },
+    {
+      "index": 13,
+      "name": "has_fine_texture",
+      "formula": "mean|laplacian| > 0.30",
+      "support": 0.1418
+    },
+    {
+      "index": 14,
+      "name": "has_flat_region",
+      "formula": "mean|laplacian| < 0.12",
+      "support": 0.010267
+    },
+    {
+      "index": 15,
+      "name": "mostly_ink",
+      "formula": "fraction(pixel>0.5) > 0.55",
+      "support": 0.10105
+    },
+    {
+      "index": 16,
+      "name": "mostly_empty",
+      "formula": "fraction(pixel>0.5) < 0.10",
+      "support": 0.135333
+    },
+    {
+      "index": 17,
+      "name": "is_thin_structure",
+      "formula": "0.10 < fraction(pixel>0.5) < 0.35",
+      "support": 0.441333
+    },
+    {
+      "index": 18,
+      "name": "has_top_edge_ink",
+      "formula": "mean(top 5 rows) > 0.35",
+      "support": 0.093417
+    },
+    {
+      "index": 19,
+      "name": "has_bottom_edge_ink",
+      "formula": "mean(bottom 5 rows) > 0.35",
+      "support": 0.214917
+    },
+    {
+      "index": 20,
+      "name": "has_diagonal_structure",
+      "formula": "mean|dI/dx - dI/dy| > 0.12",
+      "support": 0.161333
+    }
+  ],
+  "dtype": "float32",
+  "weights_sha256_canonical": "9ea18a1b41897ce9b1cb570117ae3387a4e1e50e361029bc5817dfa4b35a6d9d",
+  "weights_sha256_file": "d69550497ce8ccad8d3181187ac9b0c62cd3e39ebec976c18b6f6d2d79434a26",
+  "measured": {
+    "held_out_acc": 84.62,
+    "plain_control_acc": 84.86,
+    "concepts_zeroed_acc": 9.98,
+    "concepts_shuffled_acc": 9.55,
+    "concepts_honest": 20,
+    "n_concepts": 21
+  }
+}

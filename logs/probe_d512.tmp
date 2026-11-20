@@ -1,0 +1,12 @@
+  cached: 294,225,090 tokens, vocab 12,002, 740,666 conversations
+{
+  "checkpoint": "lens/runs/chat/exposure_d512_e9_s0_best.npz",
+  "probe_train_positions": 20000,
+  "probe_test_positions": 2000,
+  "probe_train_acc_pct": 18.32,
+  "probe_acc_pct": 4.45,
+  "test_on_200_common_tokens_pct": 6.537890044576524,
+  "constant_most_common_baseline_pct": 5.25,
+  "unk_base_rate_pct": 5.25,
+  "distinct_tokens_predicted": 224
+}

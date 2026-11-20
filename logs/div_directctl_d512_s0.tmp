@@ -1,0 +1,17 @@
+  cached: 294,225,090 tokens, vocab 12,002, 740,666 conversations
+{
+  "checkpoint": "lens/runs/chat/directctl_d512_s0_best.npz",
+  "positions": 2000,
+  "acc_full_pct": 21.2,
+  "acc_bias_only_pct": 1.4,
+  "acc_concept_only_pct": 3.25,
+  "distinct_full": 121,
+  "distinct_bias_only": 1,
+  "distinct_concept_only": 12,
+  "bias_agreement_with_full_pct": 7.2,
+  "concept_agreement_with_full_pct": 6.6,
+  "mean_entropy_nats": 5.1881,
+  "median_concepts_firing": 7.0,
+  "max_bias": 0.3458,
+  "second_bias": 0.3372
+}

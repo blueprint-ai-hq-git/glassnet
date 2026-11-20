@@ -1,0 +1,42 @@
+{
+  "weights_sha256_canonical": "6dce6567eefa0c6b386fa97101834fb86aa5ebef26631dfd98f34ceeab9aacc4",
+  "weights_sha256_file": "c7e80b9473711e1394185ff2fbbf0e43d526429312d3fd0f7635989c9c8b4ec4",
+  "architecture": "glassnet-scan-recurrent",
+  "params": 4735970,
+  "context_window": 128,
+  "tensors": {
+    "Wa": [
+      256,
+      12002
+    ],
+    "Wd": [
+      128,
+      128
+    ],
+    "Wh": [
+      256,
+      256
+    ],
+    "Wx": [
+      128,
+      256
+    ],
+    "b": [
+      256
+    ],
+    "ba": [
+      12002
+    ],
+    "emb": [
+      12002,
+      128
+    ],
+    "gain_ro": [
+      256
+    ]
+  },
+  "trained_steps": 1500,
+  "dtype": "float32",
+  "effective_context_tokens": 2,
+  "trainer_context_length": 128
+}

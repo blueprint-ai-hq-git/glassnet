@@ -1,0 +1,20 @@
+{
+  "files": {
+    "LICENSE": {
+      "bytes": 1078,
+      "sha256": "8cdd14163a3c293256a68d70d9842e471aa49f408ca318a6eba77b197f0de607"
+    },
+    "README.md": {
+      "bytes": 1148,
+      "sha256": "f55fb229e0ff1fc9c0ca76faeddf236689780eecddac13e707501570f08857e5"
+    },
+    "config.json": {
+      "bytes": 715,
+      "sha256": "64549667138f92ba8cbcbe65ea275c6bcbc648f2117b6650471c68be79e65357"
+    },
+    "model.safetensors": {
+      "bytes": 18944576,
+      "sha256": "c7e80b9473711e1394185ff2fbbf0e43d526429312d3fd0f7635989c9c8b4ec4"
+    }
+  }
+}
