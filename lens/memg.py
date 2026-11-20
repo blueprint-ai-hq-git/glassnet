@@ -157,11 +157,15 @@ def main():
     ap.add_argument("--heads", type=int, default=4)
     ap.add_argument("--lr", type=float, default=0.05)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--n-rule-train", type=int, default=600,
+                    help="how many rule pairs the model sees. 2026-11-20 21:10: the generalisation run failed at 600 pairs with a "
+                         "17-point train/held-out gap, so the single pre-registered change is to raise this and change NOTHING else.")
+    ap.add_argument("--n-fact", type=int, default=200)
     a = ap.parse_args()
     rng = np.random.default_rng(a.seed)
     t0 = time.time()
 
-    rule_tr, rule_te, facts = build(rng)
+    rule_tr, rule_te, facts = build(rng, n_rule_train=a.n_rule_train, n_fact=a.n_fact)
     mixed = rule_tr + facts
     print("data: %d rule-train, %d rule-test (HELD-OUT pairs), %d single-occurrence facts, vocab %d"
           % (len(rule_tr), len(rule_te), len(facts), V))
