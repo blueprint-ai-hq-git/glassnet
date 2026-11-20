@@ -17,7 +17,7 @@ PREDICTIONS, WRITTEN BEFORE THE RUN:
 Inference only. No training, no checkpoints written. Reuses the exact ablation semantics of tools/chat_explain_causal.py:
 logits = h @ W + b + direct_vec, where direct_vec is recovered as the residual and held constant while concepts are zeroed.
 """
-import sys, os, argparse, json
+import sys, os, argparse, json, math
 import numpy as np
 
 ROOT = "/run/media/yahya/HARD DISK 4/GlassNet"
@@ -173,6 +173,21 @@ def main():
                 print("     %2d. %-22s %+7.1f%%" % (rank, cnames[c], 100 * mean_share[c]))
         k = a.top
         top_pos = float(np.clip(mean_share[ordr[:k]], 0, None).sum())
+        # COUNT-INVARIANT CONCENTRATION (2026-11-20 13:15). A fixed top-8 bar is meaningless on a 9-unit layer: top-8 of 5 positive
+        # suppliers IS the whole layer, and it printed "MET" for a layer that explains nothing. Concentration must be a fraction of
+        # the layer. These two are:
+        #   top_half_share  share of positive supply held by the strongest HALF of the positive suppliers
+        #   supply_entropy Shannon entropy of the positive supply / log(n_pos)   (1.00 = perfectly spread)
+        _pos = np.clip(mean_share, 0, None)
+        _npos = int((_pos > 0).sum())
+        _ordp = np.argsort(_pos)[::-1]
+        _half = max(1, int(np.ceil(_npos / 2)))
+        _th = float(_pos[_ordp[:_half]].sum() / _pos.sum()) if _pos.sum() > 1e-12 else float("nan")
+        _q = _pos[_ordp[:_npos] / _pos.sum()] if _pos.sum() > 1e-12 else None
+        _H = float(-(_q * np.log(_q + 1e-12)).sum() / math.log(_npos)) if _npos > 1 else float("nan")
+        print("    COUNT-INVARIANT concentration: top half (%d of %d positive units) carry %.1f%% of positive supply"
+              % (_half, _npos, 100 * _th))
+        print("    supply entropy/log(n_pos): %.3f   (1.00 = perfectly spread, lower = concentrated)" % _H)
         print("\n    top-%d concepts among the POSITIVE suppliers carry %.1f%% of all positive supply (P1 bar: >= 80%%)"
               % (k, 100 * top_pos / pos_total if pos_total > 1e-12 else float("nan")))
         # NAMING FIX (2026-11-20 13:02): this used to print "P1 verdict", and a run script that also had its own P1 had its working
