@@ -50,12 +50,25 @@ class Momentum:
 
 
 class GlassLM:
-    def __init__(self, vocab, d=64, layers=2, n_heads=4, d_mlp=128, T=32, seed=0):
+    def __init__(self, vocab, d=64, layers=2, n_heads=4, d_mlp=128, T=32, seed=0, emb_rank=0):
+        """emb_rank > 0 replaces the token table with a FACTORED embedding E = A @ B (rank r).
+
+        WHY (2026-11-20 16:10): the first real run showed E is 768,128 of 836,352 parameters = 92%, the same lookup-table
+        dominance the anatomy scan found in the old architecture. A 92%-table model can only memorise. With V=12,002, d=64:
+        full table 768,128 params; rank 16 gives A 192,032 + B 1,024 = 193,056, i.e. 3.98x fewer embedding parameters for a
+        representation that must generalise across words instead of storing each row free.
+        """
+        self.emb_rank = int(emb_rank)
         self.V, self.d, self.L, self.H, self.d_mlp, self.T = vocab, d, layers, n_heads, d_mlp, T
         rng = np.random.default_rng(seed)
         s = 1.0 / math.sqrt(d)
-        self.p = {"E": (rng.standard_normal((vocab, d)) * 0.02).astype(np.float64),
-                  "P": (rng.standard_normal((T, d)) * 0.01).astype(np.float64)}
+        self.p = {"P": (rng.standard_normal((T, d)) * 0.01).astype(np.float64)}
+        if self.emb_rank > 0:
+            r = self.emb_rank
+            self.p["A"] = (rng.standard_normal((vocab, r)) * 0.02).astype(np.float64)
+            self.p["B"] = (rng.standard_normal((r, d)) * (1.0 / math.sqrt(r))).astype(np.float64)
+        else:
+            self.p["E"] = (rng.standard_normal((vocab, d)) * 0.02).astype(np.float64)
         for l in range(layers):
             for name in ("Wq", "Wk", "Wv", "Wo", "W1", "W2", "ln1_scale", "ln1_shift", "ln2_scale", "ln2_shift"):
                 if name in ("W1",):
@@ -85,20 +98,28 @@ class GlassLM:
     def forward(self, toks, target_mask=None):
         """toks: (B, T) int. Returns logits (B, T, V) and a record for backward."""
         B, T = toks.shape
-        x = self.p["E"][toks] + self.p["P"][:T][None, :, :]          # (B,T,d)
+        if self.emb_rank > 0:
+            x = (self.p["A"][toks] @ self.p["B"]) + self.p["P"][:T][None, :, :]   # factored lookup
+        else:
+            x = self.p["E"][toks] + self.p["P"][:T][None, :, :]                  # (B,T,d)
         recs = []
         h = x.reshape(B * T, self.d)
         for l in range(self.L):
             h, rec = forward_record(h, self.block_params(l), self.H, norm=True)
             recs.append(rec)
         hn = layernorm(h, self.p["lnf_scale"], self.p["lnf_shift"])
-        logits = hn @ self.p["E"].T                                  # tied output: same table, no extra matrix
-        return logits.reshape(B, T, self.V), (toks, recs, hn, h)
+        if self.emb_rank > 0:
+            u = hn @ self.p["B"].T                                   # (BT, r) intermediate, kept for backward
+            logits = u @ self.p["A"].T                               # tied through the factored form
+        else:
+            u = None
+            logits = hn @ self.p["E"].T                              # tied output: same table, no extra matrix
+        return logits.reshape(B, T, self.V), (toks, recs, hn, h, u)
 
     def loss_and_grads(self, toks, tgts, unk=-1):
         """Cross entropy with <unk> targets excluded, plus gradients for every named tensor."""
         B, T = toks.shape
-        logits, (toks_r, recs, hn, h_flat) = self.forward(toks)
+        logits, (toks_r, recs, hn, h_flat, u) = self.forward(toks)
         V = self.V
         lg = logits.reshape(-1, V)
         tg = tgts.reshape(-1)
@@ -118,9 +139,16 @@ class GlassLM:
         dlg /= max(n, 1)
 
         grads = {}
-        # tied output: logits = hn @ E.T
-        grads["E"] = dlg.T @ hn                                       # (V,d)
-        dhn = dlg @ self.p["E"]                                       # (BT,d)
+        if self.emb_rank > 0:
+            # logits = (hn @ B.T) @ A.T   ->   dA = dlg.T @ u ;  du = dlg @ A ;  dB = du.T @ hn ;  dhn = du @ B
+            grads["A"] = dlg.T @ u
+            du = dlg @ self.p["A"]
+            grads["B"] = du.T @ hn
+            dhn = du @ self.p["B"]
+        else:
+            # tied output: logits = hn @ E.T
+            grads["E"] = dlg.T @ hn                                   # (V,d)
+            dhn = dlg @ self.p["E"]                                   # (BT,d)
         # final layernorm
         dh, g_ln_f_scale, g_ln_f_shift = ln_backward(dhn, h_flat, self.p["lnf_scale"])
         grads["lnf_scale"] = g_ln_f_scale
@@ -132,10 +160,17 @@ class GlassLM:
             for k, v in g.items():
                 grads["%s_%d" % (k, l)] = v
 
-        # embeddings: token table gets both the tied-output gradient and the lookup gradient
-        dE_lookup = np.zeros_like(self.p["E"])
-        np.add.at(dE_lookup, toks.reshape(-1), dh.reshape(-1, self.d))
-        grads["E"] = grads["E"] + dE_lookup
+        # embeddings: the lookup path adds to the same tensors the output path used
+        d_emb = dh.reshape(-1, self.d)
+        if self.emb_rank > 0:
+            gA = np.zeros_like(self.p["A"])
+            np.add.at(gA, toks.reshape(-1), d_emb @ self.p["B"].T)    # (BT,r) scattered per token row
+            grads["A"] = grads["A"] + gA
+            grads["B"] = grads["B"] + self.p["A"][toks.reshape(-1)].T @ d_emb   # (r,d), B is shared by every token
+        else:
+            dE_lookup = np.zeros_like(self.p["E"])
+            np.add.at(dE_lookup, toks.reshape(-1), d_emb)
+            grads["E"] = grads["E"] + dE_lookup
         dP = np.zeros_like(self.p["P"])
         dP[:T] = dh.reshape(B, T, self.d).sum(axis=0)
         grads["P"] = dP
@@ -147,6 +182,54 @@ class GlassLM:
         if missing:
             raise SystemExit("gradients with no matching parameter: %s" % missing)
         opt.step(grads)
+
+
+def gradcheck_factored(eps=1e-6, n_sample=12, seed=5):
+    """Numerical gradient check for the FACTORED embedding path (A, B) plus P, the final LayerNorm and one block matrix.
+
+    A factored table has a different backward path from a plain table (two matrices, one scatter and one shared-matrix sum), so it
+    gets its own finite-difference check rather than inheriting trust from the full-table version.
+    """
+    rng = np.random.default_rng(seed)
+    V, d, T, r = 40, 8, 3, 3
+    lm = GlassLM(V, d=d, layers=1, n_heads=2, d_mlp=12, T=T, seed=seed, emb_rank=r)
+    toks = rng.integers(0, V, size=(2, T))
+    tgts = rng.integers(0, V, size=(2, T))
+    loss, acc, g = lm.loss_and_grads(toks, tgts, unk=-1)
+    print("=" * 96)
+    print("FACTORED-EMBEDDING GRADIENT CHECK (V=%d, d=%d, rank=%d, T=%d, float64)" % (V, d, r, T))
+    print("  loss %.12f" % loss)
+    worst = 0.0
+    for name in ("A", "B", "P", "lnf_scale", "Wq_0", "W1_0"):
+        arr = lm.p[name]
+        flat_idx = rng.choice(arr.size, size=min(n_sample, arr.size), replace=False)
+        num, ana = [], []
+        for fi in flat_idx:
+            idx = np.unravel_index(int(fi), arr.shape)
+            orig = arr[idx]
+            arr[idx] = orig + eps
+            lp, _, _ = lm.loss_and_grads(toks, tgts, unk=-1)
+            arr[idx] = orig - eps
+            lm2, _, _ = lm.loss_and_grads(toks, tgts, unk=-1)
+            arr[idx] = orig
+            num.append((lp - lm2) / (2 * eps))
+            ana.append(g[name][idx])
+        num, ana = np.array(num), np.array(ana)
+        abs_err = np.abs(ana - num)
+        # A RELATIVE-ONLY TEST IS MISLEADING HERE (2026-11-20 16:20): near-zero gradient entries divide by ~0 and report large
+        # "relative" error on an absolute error of 1e-9, which is finite-difference truncation, not a wrong derivative. Both are
+        # printed, and the verdict uses the ABSOLUTE error with a floor - the same standard the block's own check in
+        # lens/glass_grad.py used (absolute errors were ~1e-9 there).
+        den = np.maximum(np.abs(ana) + np.abs(num), 1e-8)
+        rel = float(np.max(abs_err / den))
+        ab = float(np.max(abs_err))
+        worst = max(worst, ab)
+        flag = "" if ab < 1e-7 else "   <<< OVER TOLERANCE"
+        print("  %-10s %2d entries   max abs %.3e   max rel (floored denom) %.3e   |grad| typ %.2e%s"
+              % (name, len(flat_idx), ab, rel, float(np.median(np.abs(ana))), flag))
+    ok = worst < 1e-7
+    print("  WORST ABSOLUTE %.3e  (tolerance 1e-7) -> %s" % (worst, "PASS" if ok else "FAIL"))
+    return 0 if ok else 1
 
 
 def main():
@@ -162,7 +245,14 @@ def main():
     ap.add_argument("--windows", type=int, default=20000)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--log-every", type=int, default=50)
+    ap.add_argument("--emb-rank", type=int, default=0,
+                    help="0 = full token table; >0 = FACTORED embedding E = A @ B of that rank")
+    ap.add_argument("--gradcheck", action="store_true",
+                    help="numerically check the FACTORED embedding gradients on a tiny model, then exit")
     a = ap.parse_args()
+
+    if a.gradcheck:
+        return gradcheck_factored()
 
     import chat_data
     t0 = time.time()
@@ -190,10 +280,16 @@ def main():
           % (format(len(tr_tg), ","), const_tok, format(int(va_mask.sum()), ",")))
     print("matched constant baseline (always predict token %d): held-out %.2f%%" % (const_tok, 100 * const_acc))
 
-    lm = GlassLM(V, d=a.d, layers=a.layers, n_heads=a.heads, d_mlp=a.d_mlp, T=a.T, seed=a.seed)
+    lm = GlassLM(V, d=a.d, layers=a.layers, n_heads=a.heads, d_mlp=a.d_mlp, T=a.T, seed=a.seed, emb_rank=a.emb_rank)
     opt = Momentum(lm.p, lr=a.lr, momentum=0.9)
-    print("model: %s parameters in %d named tensors (E %s + P %s + %d blocks)"
-          % (format(lm.n_params(), ","), len(lm.p), format(lm.p["E"].size, ","), format(lm.p["P"].size, ","), a.layers))
+    emb_desc = ("factored A %s + B %s = %s" % (format(lm.p["A"].size, ","), format(lm.p["B"].size, ","),
+                                                format(lm.p["A"].size + lm.p["B"].size, ","))
+                if a.emb_rank > 0 else ("full table E %s" % format(lm.p["E"].size, ",")))
+    emb_params = (lm.p["A"].size + lm.p["B"].size) if a.emb_rank > 0 else lm.p["E"].size
+    print("model: %s parameters in %d named tensors (%s + pos %s + %d blocks)"
+          % (format(lm.n_params(), ","), len(lm.p), emb_desc, format(lm.p["P"].size, ","), a.layers))
+    print("OUTPUT-TABLE SHARE: %s of %s = %.1f%% of the whole model"
+          % (format(int(emb_params), ","), format(lm.n_params(), ","), 100.0 * emb_params / lm.n_params()))
 
     rng = np.random.default_rng(a.seed + 1)
     for step in range(1, a.steps + 1):
