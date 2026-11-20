@@ -25,9 +25,27 @@ def main():
 
     d = chat_data.build()
     vocab, ids, bounds, split = d["vocab"], d["ids"], d["bounds"], d["split"]
-    Xva = chat_data.make_windows(ids, bounds, split, 32, which=1, max_windows=a.windows, seed=0)[0]
-
+    # WINDOW WIDTH MUST COME FROM THE CHECKPOINT (2026-11-20 13:02). This line hardcoded 32, so running it on an arm trained at
+    # --window 8 died with "windows must be 8 tokens wide, got 32". A measurement tool that assumes a shape instead of reading it
+    # from the checkpoint is one silent mismatch away from grading the wrong thing; it now reads net.W and says so.
     net = lens.load(os.path.join(ROOT, a.ckpt), device="cpu")
+    W_WIN = int(getattr(net, "W", 32))
+    print("checkpoint window width from the model itself: W=%d" % W_WIN)
+    Xva = chat_data.make_windows(ids, bounds, split, W_WIN, which=1, max_windows=a.windows, seed=0)[0]
+
+    # VOCAB GUARD (2026-11-20 13:05). The corpus vocab is 12,002 and reaches id 12,001, but this checkpoint's embedding has only
+    # 12,000 rows, so two ids are invisible to the model and indexing dies with "index 12000 out of bounds". The honest handling is
+    # to DROP any window containing an out-of-range token and SAY HOW MANY were dropped - not to clip silently, which would grade
+    # a different distribution than the one the model was trained on.
+    # net.emb is itself a Tensor (no .E wrapper) - the first version of this line assumed .E and raised AttributeError.
+    V_MODEL = int(backend.to_cpu(net.emb.data).shape[0])
+    oob = Xva >= V_MODEL
+    keep = ~oob.any(axis=1)
+    print("vocab guard: model V=%d, corpus max id=%d, tokens out of range=%d, windows kept %d/%d"
+          % (V_MODEL, int(ids.max()), int(oob.sum()), int(keep.sum()), len(Xva)))
+    Xva = Xva[keep]
+    if Xva.shape[0] == 0:
+        raise SystemExit("no usable windows for this checkpoint - refusing to print a number from zero windows")
     W = backend.to_cpu(net.answer.W.data).astype(np.float64)
     # INSTRUMENT FIX 2026-11-14, first run of this tool was invalid. logits are NOT h @ W + b on a checkpoint with the
     # direct/tied path: lens/model.py:427 adds a term, logits += relu(x @ dmix) @ E.T. The first run ignored it, which
@@ -60,6 +78,7 @@ def main():
         direct_vec = logits - (h @ W + b)   # exactly the direct-pathway contribution, constant under concept ablation
         concept_part = float((h * W[:, pred]).sum())
         direct_part = float(direct_vec[pred])
+        true_margin = float(logits[pred])   # the real predicted-class logit; reconstruct must equal this
 
         def margin_after(zero_idx):
             h2 = h.copy(); h2[list(zero_idx)] = 0.0
@@ -87,7 +106,23 @@ def main():
             removed += abs(float(contrib[order[k - 1]]))
             if total > 0 and removed / total >= 0.90:
                 k90 = k; break
+        # SIGNED TERMS (2026-11-20 12:58). The old `concept_share` divides |concept| by |concept|+|direct|, which UNDERSTATES
+        # the direct pathway whenever the two have opposite signs and can overstate the named layer by up to 60x under
+        # cancellation (proved on the image model: a net +0.10 of a 7.4-logit margin reported as 46%). A prediction of the form
+        # "the concept share rises" is not answerable with that ratio. These terms make it answerable:
+        #   concept_signed = C / (C + D)     signed, so a cancelling direct term correctly shows the concept layer carrying
+        #                                    MORE than 100% of the net margin instead of less
+        #   reconstruct    = C + D           must equal the real margin, or the decomposition is wrong
+        #   cancellation   = 1 - |C+D| / (|C|+|D|)   0 means nothing cancels; near 1 means the two pathways fight
+        _C = float(concept_part)
+        _D = float(direct_part)
+        _net = _C + _D
         rows.append(dict(concept_share=concept_part / (abs(concept_part) + abs(direct_part) + 1e-12),
+                         concept_signed=_C / (_net + 1e-12) if abs(_net) > 1e-12 else float("nan"),
+                         reconstruct=_net,
+                         true_margin=true_margin,
+                         reconstruct_err=abs(_net - true_margin),
+                         cancellation=1.0 - abs(_net) / (abs(_C) + abs(_D) + 1e-12),
                          residual_check=float(np.max(np.abs(direct_vec))),
                          drop_named=drop_named, drop_rand=float(np.mean(drops_rand)),
                          flip_named=flip_named, flip_rand=float(np.mean(flips_rand)),
@@ -118,10 +153,18 @@ def main():
     k90 = [r["k90"] for r in rows if r["k90"] is not None]
     log("concepts needed to remove 90%% of the margin: median %.0f of %d   mean %.1f" % (med(k90), n_c, float(np.mean(k90)) if k90 else -1))
     cs = [r["concept_share"] for r in rows]
+    sg = [r["concept_signed"] for r in rows if r["concept_signed"] == r["concept_signed"]]
+    cx = [r["cancellation"] for r in rows]
+    log("SIGNED concept share (concept_signed), median: %.4f  [n=%d]" % (float(np.median(sg)), len(sg)) if sg else
+        "SIGNED concept share: no finite values")
+    log("cancellation, median: %.4f  mean: %.4f  (0 = pathways agree, near 1 = they fight)" % (float(np.median(cx)), float(np.mean(cx))))
     log("")
     log("HOW MUCH OF THE PREDICTED LOGIT COMES FROM THE NAMED CONCEPT PATH:  median %6.2f%%" % (100 * med(cs)))
     log("the rest is the direct pathway (relu(x @ dmix) @ E^T), which no concept explains and explain() does not decompose.")
     log("magnitude of the direct term, max over windows: %.4f" % max(r["residual_check"] for r in rows))
+    # A CHECK THAT CANNOT FAIL IS NOT A CHECK: the first version of this line compared reconstruct to itself and would have
+    # printed 0.000e+00 forever. It now compares C+D against the actual predicted-class logit, which can disagree.
+    log("reconstruct check (C+D vs the REAL predicted logit), max |error|: %.3e" % max(r["reconstruct_err"] for r in rows))
     log("")
     p1 = med(ratios) >= 3.0
     p2 = (100 * float(np.mean([r["flip_named"] for r in rows])) >= 20.0 and
