@@ -32,7 +32,12 @@
 set -uo pipefail
 cd "/run/media/yahya/HARD DISK 4/GlassNet" || exit 1
 unset PYTHONPATH PYTHONHOME
-OUT=lens/runs/CUSTOM-ARCH-DIRECT.txt
+# BUDGET: the trainer's own note says the FULL corpus under --method ours costs 10.8-13.8 h per arm, which is far past any
+# wake. MAXW caps the corpus so one arm is a known, bounded run; EPOCHS likewise. Both are env-overridable so this can be
+# smoke-tested cheaply before anyone commits hours to it.
+MAXW=${MAXW:-20000}
+EPOCHS=${EPOCHS:-1}
+OUT=${OUT:-lens/runs/CUSTOM-ARCH-DIRECT.txt}
 : > "$OUT"
 echo "=== custom architecture: concepts load-bearing vs bypassed, $(date '+%F %T') ===" | tee -a "$OUT"
 
@@ -40,8 +45,8 @@ run_arm() {  # $1 = label, $2 = "" or "--direct"
   echo "--- $1 ---" | tee -a "$OUT"
   env -u PYTHONPATH -u PYTHONHOME nice -n 19 ionice -c3 taskset -c 6,7 \
     .venv-gpu/bin/python3 -u lens/scripts/train_chat.py \
-    --d 128 --window 8 --epochs 3 --batch 256 --lr 0.4 --lam-concept 0.3 \
-    --concept-target window --method ours --seed 0 $2 \
+    --d 128 --window 8 --epochs "$EPOCHS" --batch 256 --lr 0.4 --lam-concept 0.3 \
+    --concept-target window --method ours --seed 0 --max-windows "$MAXW" $2 \
     >> "lens/runs/chain_arch_$1.out" 2>&1
   local rc=$?
   echo "  rc=$rc" | tee -a "$OUT"
