@@ -323,6 +323,13 @@ def main():
         if grads is None:
             continue
         lm.apply(grads, opt)
+        if not np.isfinite(loss):
+            # DIVERGENCE IS A RESULT, NOT A CRASH (2026-11-20 17:40). The lr=0.50 arm of the alignment test went to nan at step 300
+            # and my runner treated exit 1 as infrastructure failure, aborting the two arms that were the actual test. A diverged
+            # arm is the evidence a too-high learning rate produces, so it now stops early and reports itself distinctly.
+            print("\nARM DIVERGED at step %d: loss became non-finite (this is a RESULT, not a crash)" % step, flush=True)
+            print("HELD-OUT  not scored - the arm diverged before evaluation")
+            return 3
         if step % a.log_every == 0 or step == 1:
             print("step %4d/%d  loss %.4f  train acc %.2f%%  %.1fs"
                   % (step, a.steps, loss, 100 * acc, time.time() - t0), flush=True)
@@ -336,6 +343,9 @@ def main():
             losses.append(l)
             accs.append(ac)
     hl, ha = float(np.mean(losses)), float(np.mean(accs))
+    if not (np.isfinite(hl) and np.isfinite(ha)):
+        print("\nARM DIVERGED before evaluation: held-out loss/acc non-finite (a RESULT, not a crash)")
+        return 3
     print("\nHELD-OUT  loss %.4f  acc %.2f%%   |  matched constant %.2f%%   delta %+.2f  -> %s"
           % (hl, 100 * ha, 100 * const_acc, 100 * (ha - const_acc),
              "BEATS constant" if ha > const_acc else "AT OR BELOW constant - GATE FAILED"))

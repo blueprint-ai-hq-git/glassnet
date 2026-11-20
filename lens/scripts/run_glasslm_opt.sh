@@ -23,8 +23,12 @@
 set -uo pipefail
 cd "/run/media/yahya/HARD DISK 4/GlassNet" || exit 1
 unset PYTHONPATH PYTHONHOME
-OUT=lens/runs/GLASSLM-OPT.txt
-: > "$OUT"
+# RUN-TAGGED OUTPUT (2026-11-20 17:42). The fixed name plus `: >` truncated the previous run's summary, which had just recorded
+# P1 (a diverged arm). Same family as the checkpoint-tag clobber: a fixed output name means every run destroys the last one's record.
+# The summary now carries a timestamp tag and is APPENDED to, and each arm's log carries the same tag, so no run can overwrite another.
+RUN_TAG=${RUN_TAG:-$(date +%Y%m%d-%H%M)}
+OUT=lens/runs/GLASSLM-OPT-${RUN_TAG}.txt
+: >> "$OUT"
 echo "=== does the optimiser set its own step sizes? $(date '+%F %T') ===" | tee -a "$OUT"
 run_arm() {   # label opt lr
   echo "--- $1 (opt=$2 lr=$3) ---" | tee -a "$OUT"
@@ -32,11 +36,17 @@ run_arm() {   # label opt lr
     .venv-gpu/bin/python3 -u lens/glass_lm.py \
     --steps 600 --batch 16 --T 32 --d 64 --layers 2 --heads 4 --d-mlp 128 --windows 20000 \
     --emb-rank 32 --seed 0 --opt "$2" --lr "$3" --log-every 300 \
-    >> "lens/runs/chain_glopt_$1.out" 2>&1
+    >> "lens/runs/chain_glopt_${1}_${RUN_TAG}.out" 2>&1
   RC=$?
   echo "  rc=$RC" | tee -a "$OUT"
-  [ "$RC" -ne 0 ] && { echo "  ARM $1 FAILED" | tee -a "$OUT"; return 1; }
-  grep -E 'optimiser:|HELD-OUT' "lens/runs/chain_glopt_$1.out" | tail -2 | tee -a "$OUT"
+  # RUNNER FIX (2026-11-20 17:40): exit 3 means the arm DIVERGED, which is the evidence this test exists to collect. The first
+  # version aborted the whole run on it and threw away arms 3 and 4 - the automation being tested.
+  if [ "$RC" -eq 3 ]; then
+    echo "  $1 DIVERGED (recorded as a result; continuing)" | tee -a "$OUT"
+    return 0
+  fi
+  [ "$RC" -ne 0 ] && { echo "  ARM $1 FAILED rc=$RC" | tee -a "$OUT"; return 1; }
+  grep -E 'optimiser:|HELD-OUT|DIVERGED' "lens/runs/chain_glopt_${1}_${RUN_TAG}.out" | tail -2 | tee -a "$OUT"
   return 0
 }
 run_arm mom_lr005   momentum 0.05 || exit 1
