@@ -14,7 +14,7 @@
 #
 # CLOBBER BUG I COMMITTED ON THE FIRST RUN (2026-11-20 12:55): this script passed no --out, so both arms wrote the default
 # `run1` and the second arm OVERWROTE the first arm's checkpoint. The accuracy comparison survived because the numbers are in the
-# log, but the offline concept-share measurement can no longer be done on the first arm's weights. Fixed: --out "arch_$1" per arm.
+# log, but the offline concept-share measurement can no longer be done on the first arm's weights. Fixed: --out "arch_$1_m${MAXW}w" per arm.
 #
 # THE ONE CHANGE: `--direct` (position-aware path from the token window to the answer) present in arm A, absent in arm B.
 # Arm B's answer has to flow through named concepts -> sparse rules. That is the difference between "readable because we also
@@ -50,7 +50,7 @@ run_arm() {  # $1 = label, $2 = "" or "--direct"
   env -u PYTHONPATH -u PYTHONHOME nice -n 19 ionice -c3 taskset -c 6,7 \
     .venv-gpu/bin/python3 -u lens/scripts/train_chat.py \
     --d 128 --window 8 --epochs "$EPOCHS" --batch 256 --lr 0.4 --lam-concept 0.3 \
-    --concept-target window --method ours --seed 0 --max-windows "$MAXW" --out "arch_$1" $2 \
+    --concept-target window --method ours --seed 0 --max-windows "$MAXW" --out "arch_$1_m${MAXW}w" $2 \
     >> "lens/runs/chain_arch_$1.out" 2>&1
   local rc=$?
   echo "  rc=$rc" | tee -a "$OUT"

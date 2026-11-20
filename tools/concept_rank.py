@@ -131,11 +131,12 @@ def main():
           % (a.top, 100 * top_med, n_c, 100 * base, 100 * share_of_all))
     print("  top-%d names: %s" % (a.top, ", ".join(cnames[c] for c in topset)))
     if share_of_all >= 0.80:
-        print("  P1: MET (>= 80%%)")
+        print("  CONCENTRATION (tool-side test): MET (>= 80%)")
     elif share_of_all >= 0.60:
-        print("  P1: PARTIAL (60-80%%) - concentration exists but is not strong")
+        print("  CONCENTRATION (tool-side test): PARTIAL (60-80%)")
     else:
-        print("  P1: NOT MET and FALSIFIER FIRED (< 60%%) - margin is diffuse; fewer/wider concepts is the structural answer")
+        print("  CONCENTRATION (tool-side test): NOT MET (<60%) - attribution is diffuse. NOTE: on the re-computed-runner path this")
+        print("    path is NON-ADDITIVE and its numbers are invalid; use --fixed-runner for any claim.")
 
     if a.fixed_runner:
         # EXACT ATTRIBUTION (2026-11-20 13:35). The margin is NOT linear in the concepts, because ablating a unit can change WHICH
@@ -174,7 +175,10 @@ def main():
         top_pos = float(np.clip(mean_share[ordr[:k]], 0, None).sum())
         print("\n    top-%d concepts among the POSITIVE suppliers carry %.1f%% of all positive supply (P1 bar: >= 80%%)"
               % (k, 100 * top_pos / pos_total if pos_total > 1e-12 else float("nan")))
-        print("    P1 verdict: %s" % ("MET" if pos_total > 1e-12 and top_pos / pos_total >= 0.80 else "NOT MET"))
+        # NAMING FIX (2026-11-20 13:02): this used to print "P1 verdict", and a run script that also had its own P1 had its working
+        # result read as a failure because the log printed only this one. This is the CONCENTRATION test. It is not any arm's prediction.
+        print("    CONCENTRATION (tool-side test, not an arm prediction): %s"
+              % ("MET" if pos_total > 1e-12 and top_pos / pos_total >= 0.80 else "NOT MET"))
         if a.out:
             json.dump({"ckpt": a.ckpt, "windows": len(C), "recon_err_max": max(recon_err),
                        "positive_supply": pos_total,
