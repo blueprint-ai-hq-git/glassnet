@@ -265,7 +265,11 @@ def main():
     labels = np.array(labels)
     a_pred = auroc(ps_pred, labels)
     a_norm = auroc(ps_norm, labels)
-    rho = spearman(pred_imp.reshape(-1), true_imp[:len(ev_seqs)].reshape(-1)) if a.n_eval <= a.n_truth else float("nan")
+    # BUG FIXED (2026-11-21 12:50): this correlated the predictions for the EVAL sequences against the ground truth of the FIRST
+    # n_eval TRUTH sequences - two different sets of sequences. It could only produce noise, and it did: Spearman 0.0079 while AUROC was
+    # 0.9357 and the measured separation was 0.3773 (important) vs 0.0107 (noise). The mismatch was invisible because both arrays happened
+    # to have the right SHAPE. Now the correlation uses ev_true - the ablations of the very sequences being predicted.
+    rho = spearman(pred_imp.reshape(-1), ev_true.reshape(-1))
     print("\nheld-out positions: %d, of which important: %d" % (len(labels), int(labels.sum())))
     print("%-42s %8.4f" % ("AUROC  salience layer", a_pred))
     print("%-42s %8.4f" % ("AUROC  free baseline (hidden norm)", a_norm))
