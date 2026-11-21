@@ -65,6 +65,26 @@ def digit_list(x, D):
     return [(x // (10 ** k)) % 10 for k in reversed(range(D))]
 
 
+OP = "add"
+
+
+def expected_sub(a, b, D):
+    """Mirror of addition: [diff_0][borrow_0][diff_1][borrow_1]... Requires a >= b."""
+    da, db = digit_list(a, D), digit_list(b, D)
+    out, carries = [], []
+    borrow = 0
+    for k in reversed(range(D)):
+        d = da[k] - db[k] - borrow
+        if d < 0:
+            d += 10
+            borrow = 1
+        else:
+            borrow = 0
+        out.append(d)
+        carries.append(borrow)
+    return out, carries
+
+
 def expected(a, b, D):
     """Returns the written sequence: sum_0, carry_0, sum_1, carry_1, ... (2*D tokens) and the set of positions whose carry is 1."""
     da, db = digit_list(a, D), digit_list(b, D)
@@ -88,7 +108,15 @@ def make_seq(rng, a=None, b=None):
     da, db = digit_list(a, D), digit_list(b, D)
     toks[0:D] = da
     toks[D + 1:2 * D + 1] = db                 # b sits across a real gap, so the operands are never adjacent
-    sums, carries = expected(a, b, D)
+    if OP == "sub":
+        if a < b:                       # subtraction is only defined here for a >= b; swap so every example is valid
+            a, b = b, a
+            da, db = digit_list(a, D), digit_list(b, D)
+            toks[0:D] = da
+            toks[D + 1:2 * D + 1] = db
+        sums, carries = expected_sub(a, b, D)
+    else:
+        sums, carries = expected(a, b, D)
     written = []
     for k in range(D):
         written.append(sums[k])
@@ -132,9 +160,11 @@ def main():
     ap.add_argument("--holdout", type=float, default=0.20)
     ap.add_argument("--n-eval", type=int, default=200)
     ap.add_argument("--digits", type=int, default=3, help="operand width; 2 = one carry, 3 = a carry chain")
+    ap.add_argument("--op", default="add", choices=["add", "sub"], help="sub tests whether the mechanism transfers to a BORROW")
     a = ap.parse_args()
-    global DIGITS, T, OUT_START, N_IN
+    global DIGITS, T, OUT_START, N_IN, OP
     DIGITS = a.digits
+    OP = a.op
     N_IN = 2 * a.digits + 2                    # A digits, one gap, B digits, one gap
     OUT_START = N_IN + 1                       # BUG FIXED (2026-11-21 14:52): this was left at the value for 2 digits (9) while N_IN grew,
                                                # so BOTH the supervision mask and the greedy decode pointed two positions early. The 4- and
@@ -155,7 +185,8 @@ def main():
         held_set.add((int(prng.integers(0, hi)), int(prng.integers(0, hi))))
     held = sorted(held_set)
     train = None      # sampled on the fly, rejecting anything in held_set
-    print("%d-digit addition, written out as [sum][carry] x %d - a CARRY CHAIN of length %d" % (a.digits, a.digits, a.digits))
+    print("%d-digit %s, written out as [result][borrow/carry] x %d - a CHAIN of length %d"
+          % (a.digits, "SUBTRACTION" if a.op == "sub" else "addition", a.digits, a.digits))
     print("pairs: %d possible | %d HELD OUT (never trained on) | training pairs sampled on the fly, rejecting held-out ones"
           % (hi * hi, len(held)))
 
