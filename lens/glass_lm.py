@@ -29,6 +29,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "lens", "scripts"))
 os.environ.setdefault("CHAT_DATA_DIR", "/run/media/yahya/HARD DISK 4/GlassNet/data/chat/prepared_mix_ctrl_honest")
 
+from lens.glass_batch import forward_batch, backward_batch   # per-sequence attention; the leak fix of 2026-11-21 14:20
 from lens.glass_block import layernorm
 from lens.glass_grad import forward_record, backward_record, ln_backward
 
@@ -130,10 +131,15 @@ class GlassLM:
         else:
             x = self.p["E"][toks] + self.p["P"][:T][None, :, :]                  # (B,T,d)
         recs = []
-        h = x.reshape(B * T, self.d)
+        # LEAK FIX (2026-11-21 14:20): this used to be h = x.reshape(B*T, d) then forward_record, which reads its input as ONE
+        # sequence of length B*T - so attention ran across the whole flattened batch and sequence k could read sequences 0..k-1
+        # (measured: changing sequence 0's tokens moved the LAST sequence's logits by 4.599481e-02). Now the block is applied per
+        # sequence through the certified batched version, whose isolation test prints exactly 0.000e+00.
+        h3 = x.reshape(B, T, self.d)
         for l in range(self.L):
-            h, rec = forward_record(h, self.block_params(l), self.H, norm=True)
+            h3, rec = forward_batch(h3, self.block_params(l), self.H, norm=True)
             recs.append(rec)
+        h = h3.reshape(B * T, self.d)
         hn = layernorm(h, self.p["lnf_scale"], self.p["lnf_shift"])
         if self.emb_rank > 0:
             u = hn @ self.p["B"].T                                   # (BT, r) intermediate, kept for backward
@@ -207,7 +213,8 @@ class GlassLM:
 
         # blocks in reverse
         for l in reversed(range(self.L)):
-            dh, g = backward_record(dh, recs[l], self.block_params(l), self.H)
+            dh3, g = backward_batch(dh.reshape(B, T, self.d), recs[l], self.block_params(l), self.H)
+            dh = dh3.reshape(B * T, self.d)
             for k, v in g.items():
                 grads["%s_%d" % (k, l)] = v
 
