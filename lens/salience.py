@@ -157,7 +157,6 @@ def main():
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--n-pos", type=int, default=8)
     ap.add_argument("--task", default="sum2", choices=["copy1", "sum2fixed", "max2", "sum2"])
-    ap.add_argument("--task", choices=["copy", "sum2fix", "sum2"], default="sum2")
     ap.add_argument("--d", type=int, default=32)
     ap.add_argument("--layers", type=int, default=2)
     ap.add_argument("--heads", type=int, default=2)
