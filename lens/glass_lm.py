@@ -163,7 +163,7 @@ class GlassLM:
         pr = ez / ez.sum(axis=1, keepdims=True)
         return float(-np.log(pr[np.arange(len(tg)), tg] + 1e-12)[mask].mean())
 
-    def loss_and_grads(self, toks, tgts, unk=-1, extra_dhn=None):
+    def loss_and_grads(self, toks, tgts, unk=-1, extra_dhn=None, pos_weight=None):
         """Language loss and gradients.
 
         extra_dhn (2026-11-21 11:00): an optional gradient arriving at the final normalised hidden state from ANOTHER head - the
@@ -185,13 +185,28 @@ class GlassLM:
         z = lg - lg.max(axis=1, keepdims=True)
         ez = np.exp(z)
         pr = ez / ez.sum(axis=1, keepdims=True)
-        loss = float(-np.log(pr[np.arange(len(tg)), tg] + 1e-12)[mask].mean())
+        # pos_weight (2026-11-21 19:55): optional per-position weight on the loss, for the "learn faster" experiment that focuses
+        # learning on the model's own uncertain tokens. Default None keeps every existing result bit-for-bit unchanged.
+        ce = -np.log(pr[np.arange(len(tg)), tg] + 1e-12)
+        if pos_weight is None:
+            w_all = None
+            loss = float(ce[mask].mean())
+        else:
+            w_all = np.asarray(pos_weight, dtype=np.float64).reshape(-1)
+            wm = w_all[mask]
+            wsum = float(wm.sum())
+            if wsum <= 0:
+                wm = np.ones_like(wm); wsum = float(wm.sum())
+            loss = float((ce[mask] * wm).sum() / wsum)
         acc = float((pr.argmax(axis=1)[mask] == tg[mask]).mean())
 
         dlg = pr.copy()
         dlg[mask, tg[mask]] -= 1.0
         dlg[~mask] = 0.0
-        dlg /= max(n, 1)
+        if w_all is None:
+            dlg /= max(n, 1)
+        else:
+            dlg *= w_all[:, None] / wsum
 
         grads = {}
         if self.emb_rank > 0:
