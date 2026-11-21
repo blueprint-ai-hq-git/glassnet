@@ -97,7 +97,11 @@ def expected_nary(addends, D):
         s_ = sum(dg[k] for dg in digs) + carry
         out.append(s_ % 10)
         carry = s_ // 10
-        carries.append(1 if carry else 0)
+        carries.append(carry)      # BUG FIXED (2026-11-21 20:45): this wrote "1 if carry else 0", a FLAG, not the carry itself.
+                                   # With three addends a column sums to at most 27 plus a carry of 2, so the carry can be 2. The written
+                                   # trace therefore did not represent the arithmetic: 999+999+999=2997 was recorded as sums [7,9,9] carries
+                                   # [1,1,1], which decodes as 997. Both ternary results published before this fix were scored against that
+                                   # mis-specified target and are WITHDRAWN.
     return out, carries
 
 
