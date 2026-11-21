@@ -122,11 +122,12 @@ def hidden_states(lm, seqs, T):
 
 
 def main():
+    global L_IN                      # FIRST statement: any earlier reference (even a default=) makes this a CompileError
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", type=int, default=2500)
     ap.add_argument("--head-steps", type=int, default=400)
     ap.add_argument("--batch", type=int, default=32)
-    ap.add_argument("--n-pos", type=int, default=L_IN)
+    ap.add_argument("--n-pos", type=int, default=8)
     ap.add_argument("--d", type=int, default=32)
     ap.add_argument("--layers", type=int, default=2)
     ap.add_argument("--heads", type=int, default=2)
@@ -135,10 +136,9 @@ def main():
     ap.add_argument("--n-truth", type=int, default=400, help="sequences used to compute ablation ground truth")
     ap.add_argument("--n-eval", type=int, default=150)
     a = ap.parse_args()
+    L_IN = a.n_pos
     rng = np.random.default_rng(a.seed)
     t0 = time.time()
-    global L_IN
-    L_IN = a.n_pos
 
     lm = GlassLM(V, d=a.d, layers=a.layers, n_heads=a.heads, d_mlp=2 * a.d, T=T, seed=a.seed, emb_rank=4)
     print("probe: %d positions, exactly 2 digits matter, answer = (d1+d2) %% %d, vocabulary %d" % (L_IN, N_DIG, V))
@@ -237,8 +237,9 @@ def main():
     print("ANSWER ACCURACY on the probe task: %.1f%%  (the model must be able to answer before its ablation means anything)"
           % (100 * acc_last))
     if acc_last < 0.90:
-        print("\nTHE RUN IS INVALID: the model answers the probe at %.1f%% (chance is 10%%), so its ablations measure noise and the")
-        print("salience numbers above cannot be trusted. No verdict is claimed from an invalid instrument.")
+        print("\nTHE RUN IS INVALID: the model answers the probe at %.1f%% (chance is 10%%), so its ablations measure noise"
+              % (100 * acc_last))
+        print("and the salience numbers above cannot be trusted. No verdict is claimed from an invalid instrument.")
         print("OUTCOME: INVALID_INSTRUMENT")
         return 4
     print("OUTCOME: %s" % ("SALIENCE_WORKS" if (p1 and p2 and a_pred >= 0.70) else "SALIENCE_FAILED"))
