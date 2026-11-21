@@ -47,15 +47,35 @@ L_IN = 8              # input positions (2 digits + 6 decoys; 12 made the probe 
 T = 13                # + 1 answer position
 
 
+TASK = "sum2"        # set from --task; see make_seq
+
+
 def make_seq(rng):
-    """12 positions, exactly 2 digits, the rest noise; answer = (d1+d2) % 10 as the 13th token."""
+    """Build one probe sequence. The task ladder exists to separate "the model cannot learn this" from "the plumbing is broken".
+
+    copy      ONE important digit at a random position, answer = that digit. The positive control: if this cannot be learned,
+              nothing else in this file means anything.
+    sum2fix   two digits ALWAYS at positions 0 and 1, answer = (d1+d2)%10. Positional cue available.
+    sum2      two digits at RANDOM positions, answer = (d1+d2)%10. The hardest rung: relevance must be discovered from content.
+    """
     toks = rng.integers(N_DIG, N_DIG + N_NOISE, size=L_IN)          # all noise first
-    pos = rng.choice(L_IN, size=2, replace=False)
-    d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
-    toks[pos[0]] = d1
-    toks[pos[1]] = d2
-    ans = (d1 + d2) % N_DIG
-    return np.concatenate([toks, [ans]]).astype(np.int64), set(int(p) for p in pos), ans
+    if TASK == "copy":
+        pos = [int(rng.integers(0, L_IN))]
+        d1 = int(rng.integers(0, N_DIG))
+        toks[pos[0]] = d1
+        ans = d1
+    elif TASK == "sum2fix":
+        d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
+        toks[0], toks[1] = d1, d2
+        pos = [0, 1]
+        ans = (d1 + d2) % N_DIG
+    else:                                                            # sum2 - the default, hardest rung
+        pos = list(rng.choice(L_IN, size=2, replace=False))
+        d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
+        toks[pos[0]] = d1
+        toks[pos[1]] = d2
+        ans = (d1 + d2) % N_DIG
+    return np.concatenate([toks, [ans]]).astype(np.int64), set(int(x) for x in pos), ans
 
 
 def to_batch(seqs, T):
@@ -122,12 +142,13 @@ def hidden_states(lm, seqs, T):
 
 
 def main():
-    global L_IN                      # FIRST statement: any earlier reference (even a default=) makes this a CompileError
+    global L_IN, TASK                # FIRST statement: any earlier reference (even a default=) makes this a CompileError
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", type=int, default=2500)
     ap.add_argument("--head-steps", type=int, default=400)
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--n-pos", type=int, default=8)
+    ap.add_argument("--task", choices=["copy", "sum2fix", "sum2"], default="sum2")
     ap.add_argument("--d", type=int, default=32)
     ap.add_argument("--layers", type=int, default=2)
     ap.add_argument("--heads", type=int, default=2)
@@ -137,6 +158,7 @@ def main():
     ap.add_argument("--n-eval", type=int, default=150)
     a = ap.parse_args()
     L_IN = a.n_pos
+    TASK = a.task
     rng = np.random.default_rng(a.seed)
     t0 = time.time()
 
@@ -151,11 +173,18 @@ def main():
     for step in range(1, a.steps + 1):
         seqs = [make_seq(rr)[0] for _ in range(a.batch)]
         toks, tgts = to_batch(seqs, T)
-        # BUG FIXED (2026-11-21 11:20): training on all 13 positions let 12 unpredictable NOISE positions eat the whole model -
-        # 2000 steps gave 10-20% answer accuracy against 10% chance, loss stuck at 2.5. The probe is a question with one answer, so
-        # supervise ONLY the answer position and mark the rest <unk>. The ablation and the reading are unchanged.
+        # BUG FIXED TWICE, and the second one was mine and silent (2026-11-21 11:35):
+        #   attempt 1 - train on all positions: the 12 unpredictable NOISE positions ate the model (2000 steps, 10-20% vs 10% chance).
+        #   attempt 2 - I masked positions 0..L_IN-2 and thought that was "only the answer". IT WAS NOT: to_batch pads to T=13, so the
+        #     five PADDING positions stayed supervised and outvoted the single answer position 5 to 1. The model predictably learned to
+        #     emit PAD everywhere: loss fell to 0.387 (looks like success) while answer accuracy sat at 8%, BELOW the 10% chance line,
+        #     and the diagnostic showed it printing the constant token 5 for every input. A low loss was hiding a model that had
+        #     learned the padding instead of the question.
+        # Now: every position is <unk> EXCEPT the one that predicts the answer.
         tgts = tgts.copy()
-        tgts[:, :L_IN - 1] = -1
+        mask_other = np.ones(tgts.shape, dtype=bool)
+        mask_other[:, L_IN - 1] = False
+        tgts = np.where(mask_other, -1, tgts)
         loss, acc, grads = lm.loss_and_grads(toks, tgts, unk=-1)
         if grads is None or not np.isfinite(loss):
             print("DIVERGED at step %d" % step); print("OUTCOME: DIVERGED"); return 3
