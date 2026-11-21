@@ -157,7 +157,15 @@ class GlassLM:
         pr = ez / ez.sum(axis=1, keepdims=True)
         return float(-np.log(pr[np.arange(len(tg)), tg] + 1e-12)[mask].mean())
 
-    def loss_and_grads(self, toks, tgts, unk=-1):
+    def loss_and_grads(self, toks, tgts, unk=-1, extra_dhn=None):
+        """Language loss and gradients.
+
+        extra_dhn (2026-11-21 11:00): an optional gradient arriving at the final normalised hidden state from ANOTHER head - the
+        self-assessment head added for "the model thinking about its own answer". Defaults to None so every existing caller and every
+        existing certified number is bit-for-bit unchanged. When given, it is added to the language gradient BEFORE the final
+        LayerNorm backward, which is the only correct place: the head reads the same hn the answer is read from, so its gradient must
+        travel back through the same normalisation.
+        """
         """Cross entropy with <unk> targets excluded, plus gradients for every named tensor."""
         B, T = toks.shape
         logits, (toks_r, recs, hn, h_flat, u) = self.forward(toks)
@@ -191,6 +199,8 @@ class GlassLM:
             grads["E"] = dlg.T @ hn                                   # (V,d)
             dhn = dlg @ self.p["E"]                                   # (BT,d)
         # final layernorm
+        if extra_dhn is not None:
+            dhn = dhn + extra_dhn          # head gradient joins the language gradient here, before the LayerNorm backward
         dh, g_ln_f_scale, g_ln_f_shift = ln_backward(dhn, h_flat, self.p["lnf_scale"])
         grads["lnf_scale"] = g_ln_f_scale
         grads["lnf_shift"] = g_ln_f_shift
