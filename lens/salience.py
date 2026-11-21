@@ -71,6 +71,18 @@ def make_seq(rng):
         d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
         toks[0], toks[1] = d1, d2
         ans, pos = (d1 + d2) % N_DIG, {0, 1}
+    elif TASK == "copyfirst":
+        # ONE digit at position 0, six decoys after it. Reading a DISTANT position, with nothing else to do.
+        toks = rng.integers(N_DIG, N_DIG + N_NOISE, size=L_IN)
+        d1 = int(rng.integers(0, N_DIG))
+        toks[0] = d1
+        ans, pos = d1, {0}
+    elif TASK == "copylast":
+        # ONE digit at the LAST position, six decoys before it. Same job, no distance.
+        toks = rng.integers(N_DIG, N_DIG + N_NOISE, size=L_IN)
+        d1 = int(rng.integers(0, N_DIG))
+        toks[L_IN - 1] = d1
+        ans, pos = d1, {L_IN - 1}
     elif TASK == "max2":
         pos = set(int(p) for p in rng.choice(L_IN, size=2, replace=False))
         d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
@@ -156,7 +168,7 @@ def main():
     ap.add_argument("--head-steps", type=int, default=400)
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--n-pos", type=int, default=8)
-    ap.add_argument("--task", default="sum2", choices=["copy1", "sum2fixed", "max2", "sum2"])
+    ap.add_argument("--task", default="sum2", choices=["copy1", "copyfirst", "copylast", "sum2fixed", "max2", "sum2"])
     ap.add_argument("--d", type=int, default=32)
     ap.add_argument("--layers", type=int, default=2)
     ap.add_argument("--heads", type=int, default=2)
@@ -176,6 +188,8 @@ def main():
     # have made the audit trail lie about what was measured.
     DESC = {"copy1": "find the one digit and copy it",
             "sum2fixed": "digits at positions 0 and 1, answer = their sum mod 10",
+            "copyfirst": "one digit at position 0, answer = it (distant position)",
+            "copylast": "one digit at the last position, answer = it (no distance)",
             "max2": "two digits at random positions, answer = the larger",
             "sum2": "two digits at random positions, answer = their sum mod 10"}
     print("probe: %d positions, task %s (%s), vocabulary %d" % (L_IN, TASK, DESC.get(TASK, "?"), V))
