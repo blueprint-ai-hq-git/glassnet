@@ -56,10 +56,14 @@ T = L_IN + 1 + MAX_SUM + 1    # input + DELIM + up to 18 ONEs + STOP
 CUT = L_IN                    # the DELIM position; the model must write everything after it
 
 
+ALL_PAIRS = [(a, b) for a in range(N_DIG) for b in range(N_DIG)]
+TRAIN_PAIRS = list(ALL_PAIRS)          # narrowed by --holdout-pairs / --train-max-sum
+
+
 def make_seq(rng):
     """Returns (tokens, d1, d2). The supervised region is everything from DELIM+1 to STOP."""
     toks = rng.integers(NOISE0, NOISE0 + N_NOISE, size=L_IN)
-    d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
+    d1, d2 = TRAIN_PAIRS[int(rng.integers(0, len(TRAIN_PAIRS)))]
     toks[0], toks[1] = d1, d2
     s = d1 + d2
     out = np.concatenate([toks, [DELIM], np.full(s, ONE, dtype=np.int64), [STOP]]).astype(np.int64)
@@ -107,13 +111,30 @@ def main():
     ap.add_argument("--lr", type=float, default=0.02)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--n-eval", type=int, default=100)
+    ap.add_argument("--holdout-pairs", type=int, default=0,
+                    help="hold out this many (d1,d2) PAIRS from training and score ONLY on them: memorisation vs procedure")
+    ap.add_argument("--train-max-sum", type=int, default=18,
+                    help="train only on pairs whose sum is <= this, then score on larger sums (range generalisation)")
     a = ap.parse_args()
+    global TRAIN_PAIRS
     rng = np.random.default_rng(a.seed)
     t0 = time.time()
+
+    held = []
+    pool = [pr for pr in ALL_PAIRS if pr[0] + pr[1] <= a.train_max_sum]
+    if a.holdout_pairs > 0:
+        order = np.random.default_rng(a.seed + 99).permutation(len(pool))
+        held = [pool[i] for i in order[:a.holdout_pairs]]
+        TRAIN_PAIRS = [pool[i] for i in order[a.holdout_pairs:]]
+    else:
+        TRAIN_PAIRS = list(pool)
+    unseen_by_range = [pr for pr in ALL_PAIRS if pr[0] + pr[1] > a.train_max_sum]
 
     lm = GlassLM(V, d=a.d, layers=a.layers, n_heads=a.heads, d_mlp=2 * a.d, T=T, seed=a.seed, emb_rank=4)
     print("scratchpad task: 2 digits + 6 decoys, then DELIM, then the model must WRITE (d1+d2) ONE tokens and STOP")
     print("model: %s parameters, context %d tokens" % (format(lm.n_params(), ","), T))
+    print("train pairs: %d | held-out pairs: %d | pairs unseen by SUM RANGE: %d"
+          % (len(TRAIN_PAIRS), len(held), len(unseen_by_range)))
 
     opt = Momentum(lm.p, lr=a.lr, momentum=0.9)
     rr = np.random.default_rng(a.seed + 1)
@@ -128,25 +149,48 @@ def main():
         if step % 500 == 0 or step == 1:
             print("step %4d/%d  loss %.4f  token acc %.2f%%  %.0fs" % (step, a.steps, loss, 100 * acc, time.time() - t0), flush=True)
 
-    exact = near = 0
-    counts = []
-    for i in range(a.n_eval):
-        seq, d1, d2 = make_seq(np.random.default_rng(990000 + i))
-        got, emitted = decode(lm, seq, T)
-        want = d1 + d2
-        counts.append((want, got))
-        exact += int(got == want)
-        near += int(abs(got - want) <= 1)
-    acc_exact = exact / a.n_eval
-    acc_near = near / a.n_eval
-    print("\nexamples (wanted, emitted): %s" % counts[:10])
-    print("exact-count accuracy %.1f%% | within +-1 %.1f%%" % (100 * acc_exact, 100 * acc_near))
+    def score_on(pairs, n, tag, rngseed):
+        ex = nr = 0
+        exx = []
+        for i in range(n):
+            r2 = np.random.default_rng(rngseed + i)
+            d1, d2 = pairs[int(r2.integers(0, len(pairs)))]
+            toks = r2.integers(NOISE0, NOISE0 + N_NOISE, size=L_IN)
+            toks[0], toks[1] = d1, d2
+            s_ = d1 + d2
+            seq = np.concatenate([toks, [DELIM], np.full(s_, ONE, dtype=np.int64), [STOP]]).astype(np.int64)
+            got, _ = decode(lm, seq, T)
+            exx.append((d1, d2, s_, got))
+            ex += int(got == s_)
+            nr += int(abs(got - s_) <= 1)
+        print("  %-22s exact %5.1f%% | within +-1 %5.1f%% | examples %s"
+              % (tag, 100 * ex / n, 100 * nr / n, exx[:5]))
+        return ex / n, nr / n
+
+    print("\nscored on:")
+    acc_exact, acc_near = score_on(TRAIN_PAIRS, a.n_eval, "TRAIN pairs", 990000)
+    if held:
+        h_exact, h_near = score_on(held, max(40, a.n_eval // 2), "HELD-OUT pairs", 991000)
+    else:
+        h_exact = h_near = float("nan")
+    if unseen_by_range:
+        r_exact, r_near = score_on(unseen_by_range, max(40, a.n_eval // 2), "unseen SUM RANGE", 992000)
+    else:
+        r_exact = r_near = float("nan")
+    print("\nexact-count accuracy %.1f%% | within +-1 %.1f%%" % (100 * acc_exact, 100 * acc_near))
     p1 = acc_exact >= 0.50
     p2 = acc_near >= 0.80
     print("\nP1 the scratchpad supplies computation (>= 50%% exact): %s  (%.1f%%)" % ("MET" if p1 else "NOT MET", 100 * acc_exact))
     print("P2 it is close even when wrong (>= 80%% within +-1):    %s  (%.1f%%)" % ("MET" if p2 else "NOT MET", 100 * acc_near))
     print("FALSIFIER (<= 20%% exact):                              %s"
           % ("FIRED - writing the computation out does not help either" if acc_exact <= 0.20 else "not fired"))
+    if held:
+        print("\nMEMORISATION vs PROCEDURE: held-out pairs %.1f%% exact, unseen sum range %.1f%% exact"
+              % (100 * h_exact, 100 * r_exact if r_exact == r_exact else float("nan")))
+        print("  P4 a PROCEDURE generalises: held-out >= 80%%  -> %s"
+              % ("MET" if h_exact >= 0.80 else "NOT MET"))
+        print("  MEMORISATION FALSIFIER: held-out <= 30%% -> the 100%% on training pairs is a lookup table in the output format, not"
+              " computation, and the scratchpad claim is withdrawn")
     print("OUTCOME: %s" % ("SCRATCHPAD_WORKS" if p1 else "SCRATCHPAD_FAILED"))
     return 0
 
