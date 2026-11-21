@@ -50,32 +50,40 @@ T = 13                # + 1 answer position
 TASK = "sum2"        # set from --task; see make_seq
 
 
-def make_seq(rng):
-    """Build one probe sequence. The task ladder exists to separate "the model cannot learn this" from "the plumbing is broken".
+TASK = "sum2"
 
-    copy      ONE important digit at a random position, answer = that digit. The positive control: if this cannot be learned,
-              nothing else in this file means anything.
-    sum2fix   two digits ALWAYS at positions 0 and 1, answer = (d1+d2)%10. Positional cue available.
-    sum2      two digits at RANDOM positions, answer = (d1+d2)%10. The hardest rung: relevance must be discovered from content.
+
+def make_seq(rng):
+    """Four rungs of the same probe, easiest first, so the LADDER can tell a task problem from a model problem:
+         copy1      - ONE important position, answer = that digit. Positive control: if this cannot be learned, the plumbing is broken.
+         sum2fixed  - two digits always at positions 0 and 1. Learnable by position, so a failure here means capacity, not selection.
+         max2       - two digits at random positions, answer = the larger. Needs content-based selection.
+         sum2       - two digits at random positions, answer = their sum mod 10. The original, hardest probe.
     """
-    toks = rng.integers(N_DIG, N_DIG + N_NOISE, size=L_IN)          # all noise first
-    if TASK == "copy":
-        pos = [int(rng.integers(0, L_IN))]
+    global TASK
+    toks = rng.integers(N_DIG, N_DIG + N_NOISE, size=L_IN)
+    if TASK == "copy1":
+        i = int(rng.integers(0, L_IN))
         d1 = int(rng.integers(0, N_DIG))
-        toks[pos[0]] = d1
-        ans = d1
-    elif TASK == "sum2fix":
+        toks[i] = d1
+        ans, pos = d1, {i}
+    elif TASK == "sum2fixed":
         d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
         toks[0], toks[1] = d1, d2
-        pos = [0, 1]
-        ans = (d1 + d2) % N_DIG
-    else:                                                            # sum2 - the default, hardest rung
-        pos = list(rng.choice(L_IN, size=2, replace=False))
+        ans, pos = (d1 + d2) % N_DIG, {0, 1}
+    elif TASK == "max2":
+        pos = set(int(p) for p in rng.choice(L_IN, size=2, replace=False))
         d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
-        toks[pos[0]] = d1
-        toks[pos[1]] = d2
+        pl = sorted(pos)
+        toks[pl[0]], toks[pl[1]] = d1, d2
+        ans = max(d1, d2)
+    else:                                        # sum2
+        pos = set(int(p) for p in rng.choice(L_IN, size=2, replace=False))
+        d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
+        pl = sorted(pos)
+        toks[pl[0]], toks[pl[1]] = d1, d2
         ans = (d1 + d2) % N_DIG
-    return np.concatenate([toks, [ans]]).astype(np.int64), set(int(x) for x in pos), ans
+    return np.concatenate([toks, [ans]]).astype(np.int64), pos, ans
 
 
 def to_batch(seqs, T):
@@ -142,12 +150,13 @@ def hidden_states(lm, seqs, T):
 
 
 def main():
-    global L_IN, TASK                # FIRST statement: any earlier reference (even a default=) makes this a CompileError
+    global L_IN, TASK, TASK                # FIRST statement: any earlier reference (even a default=) makes this a CompileError
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", type=int, default=2500)
     ap.add_argument("--head-steps", type=int, default=400)
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--n-pos", type=int, default=8)
+    ap.add_argument("--task", default="sum2", choices=["copy1", "sum2fixed", "max2", "sum2"])
     ap.add_argument("--task", choices=["copy", "sum2fix", "sum2"], default="sum2")
     ap.add_argument("--d", type=int, default=32)
     ap.add_argument("--layers", type=int, default=2)
@@ -158,6 +167,7 @@ def main():
     ap.add_argument("--n-eval", type=int, default=150)
     a = ap.parse_args()
     L_IN = a.n_pos
+    TASK = a.task
     TASK = a.task
     rng = np.random.default_rng(a.seed)
     t0 = time.time()
