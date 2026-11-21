@@ -54,7 +54,7 @@ NOISE0, N_NOISE = 10, 10
 DELIM, STOP, PAD = 20, 21, 22
 V = 23
 DIGITS = 2                  # set from --digits
-N_IN = 8                    # slots for operand digits; unused ones are decoys
+N_IN = 8                    # operand slots; widened automatically from --digits
 MAXOUT = 8                  # up to 8 written tokens (D=4)
 T = N_IN + 1 + MAXOUT + 1
 OUT_START = N_IN + 1        # first written token
@@ -86,8 +86,8 @@ def make_seq(rng, a=None, b=None):
         a, b = int(rng.integers(0, hi)), int(rng.integers(0, hi))
     toks = rng.integers(NOISE0, NOISE0 + N_NOISE, size=N_IN)
     da, db = digit_list(a, D), digit_list(b, D)
-    toks[0], toks[1], toks[2] = (da + [NOISE0] * 3)[:3]
-    toks[4], toks[5], toks[6] = (db + [NOISE0] * 3)[:3]     # b sits across a real gap
+    toks[0:D] = da
+    toks[D + 1:2 * D + 1] = db                 # b sits across a real gap, so the operands are never adjacent
     sums, carries = expected(a, b, D)
     written = []
     for k in range(D):
@@ -133,8 +133,10 @@ def main():
     ap.add_argument("--n-eval", type=int, default=200)
     ap.add_argument("--digits", type=int, default=3, help="operand width; 2 = one carry, 3 = a carry chain")
     a = ap.parse_args()
-    global DIGITS, T, OUT_START
+    global DIGITS, T, OUT_START, N_IN
     DIGITS = a.digits
+    N_IN = 2 * a.digits + 2                    # A digits, one gap, B digits, one gap
+    T = N_IN + 1 + 2 * a.digits + 1
     rng = np.random.default_rng(a.seed)
     t0 = time.time()
 
