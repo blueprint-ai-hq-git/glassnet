@@ -85,6 +85,22 @@ def expected_sub(a, b, D):
     return out, carries
 
 
+N_ADDENDS = 2
+
+
+def expected_nary(addends, D):
+    """Sum of N_ADDENDS numbers, written out the same way: [sum][carry] repeated. A column now has N inputs plus the carry."""
+    digs = [digit_list(x, D) for x in addends]
+    out, carries = [], []
+    carry = 0
+    for k in reversed(range(D)):
+        s_ = sum(dg[k] for dg in digs) + carry
+        out.append(s_ % 10)
+        carry = s_ // 10
+        carries.append(1 if carry else 0)
+    return out, carries
+
+
 def expected(a, b, D):
     """Returns the written sequence: sum_0, carry_0, sum_1, carry_1, ... (2*D tokens) and the set of positions whose carry is 1."""
     da, db = digit_list(a, D), digit_list(b, D)
@@ -103,11 +119,15 @@ def make_seq(rng, a=None, b=None):
     D = DIGITS
     hi = 10 ** D
     if a is None:
-        a, b = int(rng.integers(0, hi)), int(rng.integers(0, hi))
+        a = int(rng.integers(0, hi))
+        if N_ADDENDS >= 2:
+            b = int(rng.integers(0, hi))
     toks = rng.integers(NOISE0, NOISE0 + N_NOISE, size=N_IN)
-    da, db = digit_list(a, D), digit_list(b, D)
-    toks[0:D] = da
-    toks[D + 1:2 * D + 1] = db                 # b sits across a real gap, so the operands are never adjacent
+    addends = [a, b] if N_ADDENDS == 2 else [a, b, int(rng.integers(0, hi))]
+    for i, x in enumerate(addends):
+        dg = digit_list(x, D)
+        start = i * (D + 1)
+        toks[start:start + D] = dg              # each addend separated by a gap, so operands are never adjacent
     if OP == "sub":
         if a < b:                       # subtraction is only defined here for a >= b; swap so every example is valid
             a, b = b, a
@@ -115,6 +135,8 @@ def make_seq(rng, a=None, b=None):
             toks[0:D] = da
             toks[D + 1:2 * D + 1] = db
         sums, carries = expected_sub(a, b, D)
+    elif N_ADDENDS > 2:
+        sums, carries = expected_nary(addends, D)
     else:
         sums, carries = expected(a, b, D)
     written = []
@@ -161,11 +183,13 @@ def main():
     ap.add_argument("--n-eval", type=int, default=200)
     ap.add_argument("--digits", type=int, default=3, help="operand width; 2 = one carry, 3 = a carry chain")
     ap.add_argument("--op", default="add", choices=["add", "sub"], help="sub tests whether the mechanism transfers to a BORROW")
+    ap.add_argument("--addends", type=int, default=2, help="3 tests N-ARY addition: a column has three inputs plus the carry")
     a = ap.parse_args()
-    global DIGITS, T, OUT_START, N_IN, OP
+    global DIGITS, T, OUT_START, N_IN, OP, N_ADDENDS
     DIGITS = a.digits
     OP = a.op
-    N_IN = 2 * a.digits + 2                    # A digits, one gap, B digits, one gap
+    N_ADDENDS = a.addends
+    N_IN = a.addends * a.digits + a.addends    # each addend's digits followed by a gap
     OUT_START = N_IN + 1                       # BUG FIXED (2026-11-21 14:52): this was left at the value for 2 digits (9) while N_IN grew,
                                                # so BOTH the supervision mask and the greedy decode pointed two positions early. The 4- and
                                                # 5-digit runs therefore reported 0.0% while their own printed examples showed
