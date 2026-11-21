@@ -136,6 +136,11 @@ def main():
     global DIGITS, T, OUT_START, N_IN
     DIGITS = a.digits
     N_IN = 2 * a.digits + 2                    # A digits, one gap, B digits, one gap
+    OUT_START = N_IN + 1                       # BUG FIXED (2026-11-21 14:52): this was left at the value for 2 digits (9) while N_IN grew,
+                                               # so BOTH the supervision mask and the greedy decode pointed two positions early. The 4- and
+                                               # 5-digit runs therefore reported 0.0% while their own printed examples showed
+                                               # got=(11, 20, 5, 1, 7, 0, 3, 0) - 11 and 20 are the NOISE and DELIM ids, followed by the
+                                               # CORRECT answer shifted by two. The model was right; the ruler was wrong.
     T = N_IN + 1 + 2 * a.digits + 1
     rng = np.random.default_rng(a.seed)
     t0 = time.time()
