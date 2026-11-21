@@ -149,7 +149,8 @@ def main():
     held = sorted(held_set)
     train = None      # sampled on the fly, rejecting anything in held_set
     print("%d-digit addition, written out as [sum][carry] x %d - a CARRY CHAIN of length %d" % (a.digits, a.digits, a.digits))
-    print("pairs: %d total | %d train | %d HELD OUT (never trained on)" % (len(pairs), len(train), len(held)))
+    print("pairs: %d possible | %d HELD OUT (never trained on) | training pairs sampled on the fly, rejecting held-out ones"
+          % (hi * hi, len(held)))
 
     NOUT = 2 * a.digits
     lm = GlassLM(V, d=a.d, layers=a.layers, n_heads=a.heads, d_mlp=2 * a.d, T=T - 1, seed=a.seed, emb_rank=4)
