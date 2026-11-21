@@ -172,7 +172,13 @@ def main():
     t0 = time.time()
 
     lm = GlassLM(V, d=a.d, layers=a.layers, n_heads=a.heads, d_mlp=2 * a.d, T=T, seed=a.seed, emb_rank=4)
-    print("probe: %d positions, exactly 2 digits matter, answer = (d1+d2) %% %d, vocabulary %d" % (L_IN, N_DIG, V))
+    # the descriptor must name the ACTUAL task: an earlier run of the max2 rung wrote "answer = (d1+d2) %% 10" into its log, which would
+    # have made the audit trail lie about what was measured.
+    DESC = {"copy1": "find the one digit and copy it",
+            "sum2fixed": "digits at positions 0 and 1, answer = their sum mod 10",
+            "max2": "two digits at random positions, answer = the larger",
+            "sum2": "two digits at random positions, answer = their sum mod 10"}
+    print("probe: %d positions, task %s (%s), vocabulary %d" % (L_IN, TASK, DESC.get(TASK, "?"), V))
     print("model: %s parameters" % format(lm.n_params(), ","))
 
     # ---------- 1. teach the model the probe task ----------
