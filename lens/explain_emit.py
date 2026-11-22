@@ -46,12 +46,22 @@ PAD = POS0 + 64                # plenty of room for wide inputs
 V = PAD + 1
 
 L_IN = 12                      # input positions
+TASK = "copy1"
 T = L_IN + 1                   # the model reads L_IN tokens and predicts 2 answer tokens
 
 
 def make_seq(rng, l_in):
-    """One digit hidden among decoys, plus the position token that names where it is."""
+    """copy1: one digit, report where it is.  max2: two digits, report where the LARGER one is and what it is."""
     toks = rng.integers(NOISE0, NOISE0 + N_NOISE, size=l_in)
+    if TASK == "max2":
+        p1, p2 = rng.choice(l_in, size=2, replace=False)
+        d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
+        while d2 == d1:                       # equal digits make "the larger" ambiguous, so exclude them
+            d2 = int(rng.integers(0, N_DIG))
+        toks[int(p1)], toks[int(p2)] = d1, d2
+        if d1 > d2:
+            return toks.astype(np.int64), int(p1), d1
+        return toks.astype(np.int64), int(p2), d2
     p = int(rng.integers(0, l_in))
     d = int(rng.integers(0, N_DIG))
     toks[p] = d
@@ -75,6 +85,24 @@ def to_batch(seqs, l_in, T_):
     return x, y
 
 
+def expected_answer(toks, l_in):
+    """The right answer, derived from the TOKENS THEMSELVES, for whichever task is running.
+
+    WHY THIS EXISTS (2026-11-22 14:12): the first version of the perturbation test ASSUMED the answer after changing the input -
+    "swap the digit and it should report the new value at the same position". That assumption is true for copy1 (one digit) and
+    FALSE for max2: swapping the larger digit can make the OTHER digit the larger one, so the correct position changes too. The
+    test therefore reported 72.5%/66.5% and blamed the model for my arithmetic. Expected answers are now computed from the
+    perturbed tokens by the task's own definition, so the test cannot be wrong about what the right answer is."""
+    digs = [(i, int(t)) for i, t in enumerate(toks[:l_in]) if 0 <= int(t) < N_DIG]
+    if not digs:
+        return None, None
+    if TASK == "max2":
+        i, v = max(digs, key=lambda t: t[1])
+        return i, v
+    i, v = digs[0]
+    return i, v
+
+
 def decode(lm, toks, l_in):
     """Free-running: read the input, then emit TWO tokens, feeding each back."""
     ctx = list(toks[:l_in])
@@ -90,7 +118,7 @@ def decode(lm, toks, l_in):
 def main():
     # global MUST be the first statement: an earlier reference (even inside a default=L_IN) makes this a SyntaxError, and I hit
     # this exact trap once before today. The compile gate caught it immediately this time, before any launch.
-    global L_IN, T
+    global L_IN, T, TASK
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", type=int, default=6000)
     ap.add_argument("--batch", type=int, default=32)
@@ -101,15 +129,21 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--n-pos", type=int, default=L_IN)
     ap.add_argument("--n-eval", type=int, default=200)
+    ap.add_argument("--task", default="copy1", choices=["copy1", "max2"],
+                    help="copy1 = one digit, report where it is. max2 = TWO digits, report the position of the LARGER and its value "
+                         "(needs selection AND comparison, so it is the honest next rung after one position)")
     a = ap.parse_args()
 
     L_IN = a.n_pos
+    TASK = a.task
     T = L_IN + 1
     rng = np.random.default_rng(a.seed)
     t0 = time.time()
 
     lm = GlassLM(V, d=a.d, layers=a.layers, n_heads=a.heads, d_mlp=2 * a.d, T=T, seed=a.seed, emb_rank=4)
-    print("explain-by-emitting: %d positions, one real digit among %d decoy kinds" % (L_IN, N_NOISE))
+    print("explain-by-emitting: task %s, %d positions, %d decoy kinds" % (TASK, L_IN, N_NOISE))
+    if TASK == "max2":
+        print("two real digits; the model must write [position of the LARGER][the larger value]")
     print("the model must WRITE the position AND the digit, two tokens, no probe head")
     print("model: %s parameters, context %d" % (format(lm.n_params(), ","), T))
 
@@ -150,25 +184,32 @@ def main():
     # If it cannot do both, its 100.0% was reading something other than where the digit is.
     rng2 = np.random.default_rng(777)
     moved_ok = swap_ok = swap_pos_ok = 0
+    skipped = 0
     for toks, p, d in ev:
         q = int((p + 1 + int(rng2.integers(0, L_IN - 1))) % L_IN)      # a different position, guaranteed
         mv = toks.copy()
         mv[p] = int(rng2.integers(NOISE0, NOISE0 + N_NOISE))           # the old spot becomes a decoy
         mv[q] = d
+        ep, ev_ = expected_answer(mv, L_IN)                            # computed, not assumed
         out = decode(lm, mv, L_IN)
-        moved_ok += (out[0] - POS0 == q) and (out[1] == d)
+        moved_ok += (out[0] - POS0 == ep) and (out[1] == ev_)
         sw = toks.copy()
         nd = (d + 1 + int(rng2.integers(0, N_DIG - 1))) % N_DIG        # a different digit value
         sw[p] = nd
+        ep2, ev2 = expected_answer(sw, L_IN)
+        if ep2 is None:
+            skipped += 1
+            continue
         out2 = decode(lm, sw, L_IN)
-        swap_ok += (out2[1] == nd)
-        swap_pos_ok += (out2[0] - POS0 == p)
+        swap_ok += (out2[1] == ev2)
+        swap_pos_ok += (out2[0] - POS0 == ep2)
+    n_sw = max(n - skipped, 1)
     print()
     print("SECOND MEASUREMENT (the input is changed, the right answer is known):")
     print("  digit MOVED to another position -> model follows it: %.1f%%" % (100 * moved_ok / n))
-    print("  digit value SWAPPED -> model reports the new value: %.1f%%" % (100 * swap_ok / n))
-    print("  digit value SWAPPED -> position left unchanged:     %.1f%%" % (100 * swap_pos_ok / n))
-    tracks = (moved_ok / n >= 0.95) and (swap_ok / n >= 0.95) and (swap_pos_ok / n >= 0.95)
+    print("  digit value SWAPPED -> model reports the correct value:   %.1f%%" % (100 * swap_ok / n_sw))
+    print("  digit value SWAPPED -> model reports the correct position: %.1f%%" % (100 * swap_pos_ok / n_sw))
+    tracks = (moved_ok / n >= 0.95) and (swap_ok / n_sw >= 0.95) and (swap_pos_ok / n_sw >= 0.95)
     print("  VERDICT: %s" % ("it really follows the input" if tracks else
                              "IT DOES NOT FOLLOW THE INPUT - the headline 100% cannot be believed"))
     print()
