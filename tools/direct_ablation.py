@@ -63,7 +63,11 @@ def run(ckpt, n_windows):
 
 
 def main():
-    n = 200
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--windows", type=int, default=200)
+    a = ap.parse_args()
+    n = a.windows
     ckpts = ["lens/runs/chat/d1024_s1_best.npz",
              "lens/runs/chat/d1024_e9_s1_best.npz",
              "lens/runs/chat/direct1024_d512_s0_best.npz"]

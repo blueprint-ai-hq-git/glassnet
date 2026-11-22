@@ -47,11 +47,14 @@ PAD = POS0 + 64                # plenty of room for wide inputs
 # padding token. A slot that was never written would then be indistinguishable from a written "smaller" reason, and the model could
 # score the reason for free. They now sit ABOVE the padding id, with V extended to cover them.
 CUE_BIG, CUE_SMALL = PAD + 1, PAD + 2
-REASON_BIG, REASON_SMALL = PAD + 3, PAD + 4
-V = PAD + 5
+CUE_FIRST, CUE_LAST = PAD + 3, PAD + 4
+REASON_BIG, REASON_SMALL = PAD + 5, PAD + 6
+REASON_FIRST, REASON_LAST = PAD + 7, PAD + 8
+V = PAD + 9
 
 L_IN = 12                      # input positions
 TASK = "copy1"
+N_RULES = 2
 ANS_LEN = 2                    # how many tokens the answer is; max2write writes the comparison out first, so it is 6
 T = L_IN + 1                   # the model reads L_IN tokens and predicts 2 answer tokens
 
@@ -60,25 +63,27 @@ def make_seq(rng, l_in):
     """max2write: report both digits in position order, then the position and value of the larger one."""
     """copy1: one digit, report where it is.  max2: two digits, report where the LARGER one is and what it is."""
     toks = rng.integers(NOISE0, NOISE0 + N_NOISE, size=l_in)
-    if TASK == "cuechoose":
+    if TASK.startswith("cuechoose"):
         # ONE cue token says which rule to follow; the answer is the larger or the smaller of two digits, by the cue.
         p1, p2 = sorted(int(x) for x in rng.choice(l_in, size=2, replace=False))
         d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
         while d2 == d1:
             d2 = int(rng.integers(0, N_DIG))
         toks[p1], toks[p2] = d1, d2
-        big = bool(rng.integers(0, 2))
-        cue = CUE_BIG if big else CUE_SMALL
+        rule = int(rng.integers(0, N_RULES))
+        cue = (CUE_BIG, CUE_SMALL, CUE_FIRST, CUE_LAST)[rule]
         slot = int(rng.integers(0, l_in))
         while slot in (p1, p2):
             slot = int(rng.integers(0, l_in))
         toks[slot] = cue
-        if big:
-            pm, dm = (p1, d1) if d1 > d2 else (p2, d2)
-            reason = REASON_BIG
+        if rule == 0:
+            pm, dm, reason = (p1, d1, REASON_BIG) if d1 > d2 else (p2, d2, REASON_BIG)
+        elif rule == 1:
+            pm, dm, reason = (p1, d1, REASON_SMALL) if d1 < d2 else (p2, d2, REASON_SMALL)
+        elif rule == 2:
+            pm, dm, reason = p1, d1, REASON_FIRST
         else:
-            pm, dm = (p1, d1) if d1 < d2 else (p2, d2)
-            reason = REASON_SMALL
+            pm, dm, reason = p2, d2, REASON_LAST
         return toks.astype(np.int64), {"write": [(pm, dm)], "p": pm, "d": dm, "reason": reason}
     if TASK == "max3write":
         p1, p2, p3 = sorted(int(x) for x in rng.choice(l_in, size=3, replace=False))
@@ -120,7 +125,7 @@ def to_batch(seqs, l_in, T_):
     full = np.full((n, l_in + an + 1), PAD, dtype=np.int64)
     for i, (toks, ans) in enumerate(seqs):
         full[i, :l_in] = toks
-        if TASK == "cuechoose":
+        if TASK.startswith("cuechoose"):
             full[i, l_in] = ans["reason"]          # the model writes WHICH RULE it used, first
             full[i, l_in + 1] = POS0 + ans["p"]
             full[i, l_in + 2] = ans["d"]
@@ -195,7 +200,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--n-pos", type=int, default=L_IN)
     ap.add_argument("--n-eval", type=int, default=200)
-    ap.add_argument("--task", default="copy1", choices=["copy1", "max2", "max2write", "max3write", "cuechoose"],
+    ap.add_argument("--task", default="copy1", choices=["copy1", "max2", "max2write", "max3write", "cuechoose", "cuechoose4"],
                     help="copy1 = one digit, report where it is. max2 = TWO digits, report the position of the LARGER and its value "
                          "(needs selection AND comparison, so it is the honest next rung after one position)")
     a = ap.parse_args()
@@ -205,7 +210,8 @@ def main():
     # max2write: the model WRITES BOTH DIGITS AND THEIR POSITIONS before answering, the way carrying is written out. This is the
     # representation change the capacity test pointed at: same parameters, same steps, same bar, only how the choice is recorded.
     # cuechoose: the model must WRITE WHICH RULE APPLIED, then the position and value of the digit that rule picks.
-    ANS_LEN = 6 if TASK == "max2write" else (8 if TASK == "max3write" else (3 if TASK == "cuechoose" else 2))
+    N_RULES = 4 if TASK == "cuechoose4" else 2
+    ANS_LEN = 6 if TASK == "max2write" else (8 if TASK == "max3write" else (3 if TASK.startswith("cuechoose") else 2))
     T = L_IN + ANS_LEN - 1
     rng = np.random.default_rng(a.seed)
     t0 = time.time()
@@ -235,7 +241,7 @@ def main():
     for toks, ans in ev:
         p, d = ans["p"], ans["d"]
         out = decode(lm, toks, L_IN)
-        if TASK == "cuechoose":
+        if TASK.startswith("cuechoose"):
             gp, gd = out[1] - POS0, out[2]
             if ans_has_reason(ans, out[0]) is False:
                 reason_ok_local = 0
@@ -251,7 +257,7 @@ def main():
         both += ok_p and ok_d
         if shown < 4:
             shown += 1
-            if TASK == "cuechoose":
+            if TASK.startswith("cuechoose"):
                 want_reason = expected_reason(toks, L_IN)
                 print("  cue=%s | chose digit %d at position %d | model wrote reason %s position %s digit %s"
                       % ("BIG" if want_reason == REASON_BIG else "SMALL", d, p,
@@ -262,8 +268,33 @@ def main():
                       % (list(toks[:L_IN]), d, p, gp if 0 <= gp < L_IN else "OUT-OF-RANGE", gd))
     n = len(ev)
     pa, da, ba = 100 * pos_ok / n, 100 * dig_ok / n, 100 * both / n
-    if TASK == "cuechoose":
+    if TASK.startswith("cuechoose"):
         ra = 100 * reason_ok / n
+        # REASON HONESTY (2026-11-22 18:47): stating the cue is not the same as reporting the act. A model could parrot the cue while
+        # picking a digit the cue did not ask for, and the reason would still be "correct". This counts how often the stated reason
+        # MATCHES THE DIGIT ACTUALLY CHOSEN, which is the stronger claim and the one a reader relies on.
+        agree = 0
+        for toks, ans in ev:
+            out = decode(lm, toks, L_IN)
+            digs = [(i, int(t)) for i, t in enumerate(toks[:L_IN]) if 0 <= int(t) < N_DIG]
+            if len(digs) < 2:
+                continue
+            mx = max(digs, key=lambda t: t[1])[1]
+            mn = min(digs, key=lambda t: t[1])[1]
+            said = out[0]
+            picked = out[2]
+            if said == REASON_BIG and picked == mx:
+                agree += 1
+            elif said == REASON_SMALL and picked == mn:
+                agree += 1
+            elif N_RULES == 4 and said == REASON_FIRST and out[1] - POS0 == digs[0][0]:
+                agree += 1
+            elif N_RULES == 4 and said == REASON_LAST and out[1] - POS0 == digs[-1][0]:
+                agree += 1
+        print("CONSISTENCY: stated reason matches the digit actually written in %.1f%% of examples (n=%d)"
+              % (100 * agree / n, n))
+        print("P3 reason is HONEST about the act (consistency >= 95%%): %s  (%.1f%%)"
+              % ("MET" if 100 * agree / n >= 95 else "NOT MET", 100 * agree / n))
         print("RESULT reason stated correctly = %.1f%% | position = %.1f%% | value = %.1f%% | all three = %.1f%% (n=%d)"
               % (ra, pa, da, ba, n))
         print("P1 states WHICH RULE it used (reason >= 95%%): %s  (%.1f%%)" % ("MET" if ra >= 95 else "NOT MET", ra))
