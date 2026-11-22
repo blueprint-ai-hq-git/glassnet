@@ -99,6 +99,10 @@ def make_seq(rng):
 
 
 def to_batch(seqs, T):
+    longest = max(len(s) for s in seqs)
+    if longest > T + 1:
+        raise SystemExit("REFUSING TO RUN: a sequence is %d tokens but the model input width is %d. T and the task length "
+                         "disagree - fix T, do not widen the buffer silently." % (longest, T + 1))
     X = np.full((len(seqs), T + 1), PAD, dtype=np.int64)
     for i, s in enumerate(seqs):
         X[i, :len(s)] = s
@@ -162,7 +166,7 @@ def hidden_states(lm, seqs, T):
 
 
 def main():
-    global L_IN, TASK, TASK                # FIRST statement: any earlier reference (even a default=) makes this a CompileError
+    global L_IN, TASK, T                   # FIRST statement: any earlier reference (even a default=) makes this a CompileError
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", type=int, default=2500)
     ap.add_argument("--head-steps", type=int, default=400)
@@ -178,6 +182,11 @@ def main():
     ap.add_argument("--n-eval", type=int, default=150)
     a = ap.parse_args()
     L_IN = a.n_pos
+    # BUG FIXED (2026-11-22 13:35): T was the module constant 13, sized for the default 8 positions (8 input + 5 extra answer
+    # slots), and --n-pos never resized it. So --n-pos 16/32/64 changed the task but NOT the model's input buffer, and every
+    # run beyond 8 positions died with "could not broadcast input array from shape (17,) into shape (14,)". A flag that does
+    # nothing must not run at all - the guard below turns this class of mismatch into a loud refusal instead of a crash.
+    T = L_IN + 5
     TASK = a.task
     TASK = a.task
     rng = np.random.default_rng(a.seed)
