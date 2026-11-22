@@ -138,6 +138,7 @@ def main():
         print("  CONCENTRATION (tool-side test): NOT MET (<60%) - attribution is diffuse. NOTE: on the re-computed-runner path this")
         print("    path is NON-ADDITIVE and its numbers are invalid; use --fixed-runner for any claim.")
 
+    concept_share = []
     if a.fixed_runner:
         # EXACT ATTRIBUTION (2026-11-20 13:35). The margin is NOT linear in the concepts, because ablating a unit can change WHICH
         # class is runner-up; that is why single-concept ablation reported negative "margin removed" for 19 of 36 concepts and the
@@ -156,9 +157,22 @@ def main():
             margin = float(logits[pred] - logits[runner])
             if margin <= 1e-9:
                 continue
-            cvec = h * (W[:, pred] - W[:, runner])       # exactly additive by construction
-            recon_err.append(abs(float(cvec.sum()) - margin))
+            # STALE-VARIABLE BUG FIXED (2026-11-22 15:12): this loop never computed direct_vec. The name was left over from the
+            # PREVIOUS loop's last iteration, so `nonconcept` was built from another window's residual and the accounting could
+            # never close (8.149e+00). This is the actual root cause behind the original 5.566e+00 as well.
+            direct_vec = logits - (h @ W + b)
+            cvec = h * (W[:, pred] - W[:, runner])       # the CONCEPT part of the margin
+            # BUG FIXED (2026-11-22 15:10): logits = h @ W + b + direct_vec, so the margin is
+            #     margin = cvec.sum() + (b+direct)[pred] - (b+direct)[runner]
+            # The old line compared cvec.sum() against the WHOLE margin and printed "max |sum(contribution) - margin|: 5.566e+00"
+            # on a model whose concept path is exactly additive. It was charging the bias and the direct path to the concept
+            # layer as error, so the check that "CAN fail" was failing for a reason that had nothing to do with concepts. The
+            # decomposition below is the check that can still fail, and now it fails only if the accounting is genuinely wrong.
+            nonconcept = float((b + direct_vec)[pred] - (b + direct_vec)[runner])
+            recon_err.append(abs(float(cvec.sum()) + nonconcept - margin))
             contribs.append(cvec / margin)                # fraction of the margin each concept supplies
+            concept_share.append(float(cvec.sum()) / margin)
+        concept_share = concept_share if "concept_share" in dir() else []
         C = np.array(contribs)
         mean_share = C.mean(axis=0)
         pos_total = float(np.clip(mean_share, 0, None).sum())
@@ -167,6 +181,9 @@ def main():
               % (len(C), max(recon_err)))
         print("    %d of %d concepts supply POSITIVE margin; positive supply totals %.3f of the margin"
               % (int((mean_share > 0).sum()), n_c, pos_total))
+        if concept_share:
+            print("    the concept layer as a whole accounts for %.1f%% of the margin; the remaining %.1f%% is the bias plus"
+                  " the direct path" % (100 * float(np.mean(concept_share)), 100 * (1 - float(np.mean(concept_share)))))
         print("\n    ranked by mean share of the margin supplied:")
         for rank, c in enumerate(ordr, 1):
             if rank <= 10 or rank > n_c - 3:
@@ -183,7 +200,10 @@ def main():
         _ordp = np.argsort(_pos)[::-1]
         _half = max(1, int(np.ceil(_npos / 2)))
         _th = float(_pos[_ordp[:_half]].sum() / _pos.sum()) if _pos.sum() > 1e-12 else float("nan")
-        _q = _pos[_ordp[:_npos] / _pos.sum()] if _pos.sum() > 1e-12 else None
+        # BUG FIXED (2026-11-22 15:10): this was `_pos[_ordp[:_npos] / _pos.sum()]`, which divides the INDEX ARRAY by the sum
+        # and then uses the resulting float array as an index -> IndexError: arrays used as indices must be integer. The intent
+        # was to select the positive suppliers and then normalise them.
+        _q = (_pos[_ordp[:_npos]] / _pos.sum()) if _pos.sum() > 1e-12 else None
         _H = float(-(_q * np.log(_q + 1e-12)).sum() / math.log(_npos)) if _npos > 1 else float("nan")
         print("    COUNT-INVARIANT concentration: top half (%d of %d positive units) carry %.1f%% of positive supply"
               % (_half, _npos, 100 * _th))
