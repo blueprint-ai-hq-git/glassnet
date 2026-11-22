@@ -63,6 +63,37 @@ def make_seq(rng, l_in):
     """max2write: report both digits in position order, then the position and value of the larger one."""
     """copy1: one digit, report where it is.  max2: two digits, report where the LARGER one is and what it is."""
     toks = rng.integers(NOISE0, NOISE0 + N_NOISE, size=l_in)
+    if TASK == "trigword":
+        # THE REASON IS A WORD, NOT A SPECIAL TOKEN (2026-11-22 19:38). In cuechoose the cue is a dedicated token id, which is a hint
+        # in itself. Here the trigger word is drawn from the SAME id pool as the decoys, so among the non-digit tokens one of them means
+        # something and the rest are noise that looks identical. The model must find it and NAME it as its reason.
+        p1, p2 = sorted(int(x) for x in rng.choice(l_in, size=2, replace=False))
+        d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
+        while d2 == d1:
+            d2 = int(rng.integers(0, N_DIG))
+        toks[p1], toks[p2] = d1, d2
+        trig = int(rng.integers(NOISE0, NOISE0 + 4))        # one of four ordinary words means something
+        slot = int(rng.integers(0, l_in))
+        while slot in (p1, p2):
+            slot = int(rng.integers(0, l_in))
+        toks[slot] = trig
+        # decoys elsewhere must NOT be one of the four trigger words, or the trigger would be ambiguous
+        for i in range(l_in):
+            if i in (p1, p2, slot):
+                continue
+            v = int(toks[i])
+            if NOISE0 <= v < NOISE0 + 4:
+                toks[i] = NOISE0 + 4 + (v - NOISE0) % max(1, N_NOISE - 4)
+        rule = trig - NOISE0
+        if rule == 0:
+            pm, dm, reason = (p1, d1, REASON_BIG) if d1 > d2 else (p2, d2, REASON_BIG)
+        elif rule == 1:
+            pm, dm, reason = (p1, d1, REASON_SMALL) if d1 < d2 else (p2, d2, REASON_SMALL)
+        elif rule == 2:
+            pm, dm, reason = p1, d1, REASON_FIRST
+        else:
+            pm, dm, reason = p2, d2, REASON_LAST
+        return toks.astype(np.int64), {"write": [(pm, dm)], "p": pm, "d": dm, "reason": reason}
     if TASK.startswith("cuechoose"):
         # ONE cue token says which rule to follow; the answer is the larger or the smaller of two digits, by the cue.
         p1, p2 = sorted(int(x) for x in rng.choice(l_in, size=2, replace=False))
@@ -125,7 +156,7 @@ def to_batch(seqs, l_in, T_):
     full = np.full((n, l_in + an + 1), PAD, dtype=np.int64)
     for i, (toks, ans) in enumerate(seqs):
         full[i, :l_in] = toks
-        if TASK.startswith("cuechoose"):
+        if TASK.startswith("cuechoose") or TASK == "trigword":
             full[i, l_in] = ans["reason"]          # the model writes WHICH RULE it used, first
             full[i, l_in + 1] = POS0 + ans["p"]
             full[i, l_in + 2] = ans["d"]
@@ -200,7 +231,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--n-pos", type=int, default=L_IN)
     ap.add_argument("--n-eval", type=int, default=200)
-    ap.add_argument("--task", default="copy1", choices=["copy1", "max2", "max2write", "max3write", "cuechoose", "cuechoose4"],
+    ap.add_argument("--task", default="copy1", choices=["copy1", "max2", "max2write", "max3write", "cuechoose", "cuechoose4", "trigword"],
                     help="copy1 = one digit, report where it is. max2 = TWO digits, report the position of the LARGER and its value "
                          "(needs selection AND comparison, so it is the honest next rung after one position)")
     a = ap.parse_args()
@@ -210,8 +241,8 @@ def main():
     # max2write: the model WRITES BOTH DIGITS AND THEIR POSITIONS before answering, the way carrying is written out. This is the
     # representation change the capacity test pointed at: same parameters, same steps, same bar, only how the choice is recorded.
     # cuechoose: the model must WRITE WHICH RULE APPLIED, then the position and value of the digit that rule picks.
-    N_RULES = 4 if TASK == "cuechoose4" else 2
-    ANS_LEN = 6 if TASK == "max2write" else (8 if TASK == "max3write" else (3 if TASK.startswith("cuechoose") else 2))
+    N_RULES = 4 if TASK in ("cuechoose4", "trigword") else 2
+    ANS_LEN = 6 if TASK == "max2write" else (8 if TASK == "max3write" else (3 if (TASK.startswith("cuechoose") or TASK == "trigword") else 2))
     T = L_IN + ANS_LEN - 1
     rng = np.random.default_rng(a.seed)
     t0 = time.time()
@@ -241,7 +272,7 @@ def main():
     for toks, ans in ev:
         p, d = ans["p"], ans["d"]
         out = decode(lm, toks, L_IN)
-        if TASK.startswith("cuechoose"):
+        if TASK.startswith("cuechoose") or TASK == "trigword":
             gp, gd = out[1] - POS0, out[2]
             if ans_has_reason(ans, out[0]) is False:
                 reason_ok_local = 0
@@ -257,7 +288,7 @@ def main():
         both += ok_p and ok_d
         if shown < 4:
             shown += 1
-            if TASK.startswith("cuechoose"):
+            if TASK.startswith("cuechoose") or TASK == "trigword":
                 want_reason = expected_reason(toks, L_IN)
                 print("  cue=%s | chose digit %d at position %d | model wrote reason %s position %s digit %s"
                       % ("BIG" if want_reason == REASON_BIG else "SMALL", d, p,
@@ -268,7 +299,7 @@ def main():
                       % (list(toks[:L_IN]), d, p, gp if 0 <= gp < L_IN else "OUT-OF-RANGE", gd))
     n = len(ev)
     pa, da, ba = 100 * pos_ok / n, 100 * dig_ok / n, 100 * both / n
-    if TASK.startswith("cuechoose"):
+    if TASK.startswith("cuechoose") or TASK == "trigword":
         ra = 100 * reason_ok / n
         # REASON HONESTY (2026-11-22 18:47): stating the cue is not the same as reporting the act. A model could parrot the cue while
         # picking a digit the cue did not ask for, and the reason would still be "correct". This counts how often the stated reason
