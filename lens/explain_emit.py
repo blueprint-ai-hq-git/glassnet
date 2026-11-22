@@ -55,6 +55,16 @@ def make_seq(rng, l_in):
     """max2write: report both digits in position order, then the position and value of the larger one."""
     """copy1: one digit, report where it is.  max2: two digits, report where the LARGER one is and what it is."""
     toks = rng.integers(NOISE0, NOISE0 + N_NOISE, size=l_in)
+    if TASK == "max3write":
+        p1, p2, p3 = sorted(int(x) for x in rng.choice(l_in, size=3, replace=False))
+        vals = []
+        while len(set(vals)) < 3:
+            vals = [int(v) for v in rng.integers(0, N_DIG, size=3)]
+        d1, d2, d3 = vals
+        toks[p1], toks[p2], toks[p3] = d1, d2, d3
+        trip = [(p1, d1), (p2, d2), (p3, d3)]
+        pm, dm = max(trip, key=lambda t: t[1])
+        return toks.astype(np.int64), {"write": trip + [(pm, dm)], "p": pm, "d": dm}
     if TASK == "max2write":
         p1, p2 = sorted(int(x) for x in rng.choice(l_in, size=2, replace=False))
         d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
@@ -141,7 +151,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--n-pos", type=int, default=L_IN)
     ap.add_argument("--n-eval", type=int, default=200)
-    ap.add_argument("--task", default="copy1", choices=["copy1", "max2", "max2write"],
+    ap.add_argument("--task", default="copy1", choices=["copy1", "max2", "max2write", "max3write"],
                     help="copy1 = one digit, report where it is. max2 = TWO digits, report the position of the LARGER and its value "
                          "(needs selection AND comparison, so it is the honest next rung after one position)")
     a = ap.parse_args()
@@ -150,7 +160,7 @@ def main():
     TASK = a.task
     # max2write: the model WRITES BOTH DIGITS AND THEIR POSITIONS before answering, the way carrying is written out. This is the
     # representation change the capacity test pointed at: same parameters, same steps, same bar, only how the choice is recorded.
-    ANS_LEN = 6 if TASK == "max2write" else 2
+    ANS_LEN = 6 if TASK == "max2write" else (8 if TASK == "max3write" else 2)
     T = L_IN + ANS_LEN - 1
     rng = np.random.default_rng(a.seed)
     t0 = time.time()
