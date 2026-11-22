@@ -98,10 +98,16 @@ def main():
     # hundreds of effective parameters), so THE PROBE CANNOT ANSWER THIS QUESTION and no verdict may be issued from it.
     concepts_ref = 24.0
     if best_a < concepts_ref - 1.0:
-        print("RESULT best state probe %.1f%% is BELOW the 36-concept probe %.1f%% - which cannot happen if the probe were adequate,"
-              % (best_a, concepts_ref))
-        print("       because the concepts are a linear function of this state. The fits are sample-starved (600 windows).")
-        print("OUTCOME: INVALID_INSTRUMENT - no verdict on layer width from this sample size. Needs thousands of windows.")
+        # MY FIRST DIAGNOSIS HERE WAS WRONG (2026-11-22 16:06). I blamed sample starvation and re-ran with 2,500 fitting windows
+        # instead of 600; the state probe stayed at 10.4% (it had been 11.7%). So it is not the sample size. The real reason is
+        # simpler and I had mis-stated my own model: the concepts are NOT a linear function of the state, they are
+        # h = sigmoid(x @ Wc + b). A linear probe on the raw state therefore cannot reproduce what a linear probe on the sigmoided
+        # concepts achieves - the non-linearity is the whole difference. So this comparison cannot measure layer WIDTH at all.
+        print("RESULT best state probe %.1f%% is BELOW the 36-concept probe %.1f%%." % (best_a, concepts_ref))
+        print("       NOT sample starvation (2,500 fitting windows gave 10.4%, 600 gave 11.7%). The concepts are")
+        print("       h = sigmoid(x @ Wc + b): a NON-LINEAR function of the state, so a linear probe on the raw state cannot match it.")
+        print("       Width cannot be measured by probing - it needs concept layers of different widths to be TRAINED and ablated.")
+        print("OUTCOME: COMPARISON_INVALID_NONLINEAR - probing cannot answer the width question")
         print("HIDDEN-HOLDS-ANSWER COMPLETE")
         return
     print("RESULT best agreement %.1f%% at k=%d | 90%% reached at k=%s" % (best_a, best_k, cross if cross else "NOT REACHED"))
