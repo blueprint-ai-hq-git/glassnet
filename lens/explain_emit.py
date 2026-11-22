@@ -141,12 +141,46 @@ def main():
                   % (list(toks[:L_IN]), d, p, gp if 0 <= gp < L_IN else "OUT-OF-RANGE", gd))
     n = len(ev)
     pa, da, ba = 100 * pos_ok / n, 100 * dig_ok / n, 100 * both / n
+
+    # ---------- SECOND MEASUREMENT: does it actually follow the input, or did it find a shortcut? ----------
+    # A clean 100.0% on the first try is exactly the shape that hid the ternary defect this morning, so before any of this
+    # is believed the model has to survive changing the input in a way whose correct answer is known:
+    #   MOVED : the same digit put at a DIFFERENT position -> the emitted position must move with it
+    #   SWAPPED: the same position holding a DIFFERENT digit -> the emitted digit must change, the position must not
+    # If it cannot do both, its 100.0% was reading something other than where the digit is.
+    rng2 = np.random.default_rng(777)
+    moved_ok = swap_ok = swap_pos_ok = 0
+    for toks, p, d in ev:
+        q = int((p + 1 + int(rng2.integers(0, L_IN - 1))) % L_IN)      # a different position, guaranteed
+        mv = toks.copy()
+        mv[p] = int(rng2.integers(NOISE0, NOISE0 + N_NOISE))           # the old spot becomes a decoy
+        mv[q] = d
+        out = decode(lm, mv, L_IN)
+        moved_ok += (out[0] - POS0 == q) and (out[1] == d)
+        sw = toks.copy()
+        nd = (d + 1 + int(rng2.integers(0, N_DIG - 1))) % N_DIG        # a different digit value
+        sw[p] = nd
+        out2 = decode(lm, sw, L_IN)
+        swap_ok += (out2[1] == nd)
+        swap_pos_ok += (out2[0] - POS0 == p)
+    print()
+    print("SECOND MEASUREMENT (the input is changed, the right answer is known):")
+    print("  digit MOVED to another position -> model follows it: %.1f%%" % (100 * moved_ok / n))
+    print("  digit value SWAPPED -> model reports the new value: %.1f%%" % (100 * swap_ok / n))
+    print("  digit value SWAPPED -> position left unchanged:     %.1f%%" % (100 * swap_pos_ok / n))
+    tracks = (moved_ok / n >= 0.95) and (swap_ok / n >= 0.95) and (swap_pos_ok / n >= 0.95)
+    print("  VERDICT: %s" % ("it really follows the input" if tracks else
+                             "IT DOES NOT FOLLOW THE INPUT - the headline 100% cannot be believed"))
     print()
     print("RESULT position stated correctly = %.1f%% | digit correct = %.1f%% | both = %.1f%% (n=%d)"
           % (pa, da, ba, n))
     print("P1 states the reason (position >= 90%%):    %s  (%.1f%%)" % ("MET" if pa >= 90 else "NOT MET", pa))
     print("P2 still answers (digit >= 95%%):           %s  (%.1f%%)" % ("MET" if da >= 95 else "NOT MET", da))
     print("P3 usable explanation (both >= 85%%):       %s  (%.1f%%)" % ("MET" if ba >= 85 else "NOT MET", ba))
+    if not tracks:
+        print("OUTCOME: EXPLANATION_NOT_TRACKING")
+        print("EXPLAIN-EMIT COMPLETE")
+        return
     if pa < 80:
         print("FALSIFIER (position < 80%):                 FIRED - explain-by-emitting does not work for selection")
         print("OUTCOME: CANNOT_STATE_REASON")
