@@ -139,6 +139,7 @@ def main():
         print("    path is NON-ADDITIVE and its numbers are invalid; use --fixed-runner for any claim.")
 
     concept_share = []
+    share_raw = []
     if a.fixed_runner:
         # EXACT ATTRIBUTION (2026-11-20 13:35). The margin is NOT linear in the concepts, because ablating a unit can change WHICH
         # class is runner-up; that is why single-concept ablation reported negative "margin removed" for 19 of 36 concepts and the
@@ -171,7 +172,13 @@ def main():
             nonconcept = float((b + direct_vec)[pred] - (b + direct_vec)[runner])
             recon_err.append(abs(float(cvec.sum()) + nonconcept - margin))
             contribs.append(cvec / margin)                # fraction of the margin each concept supplies
+            # THE STATISTIC ITSELF WAS THE BUG (2026-11-22 15:24). Dividing each window's concept contribution by THAT
+            # WINDOW'S margin and averaging the ratios lets any window with a tiny margin dominate: the ratio explodes and the
+            # mean is meaningless. Measured: 993.4% at 60 windows and 126.8% at 200 windows on the SAME model - the number was
+            # a sampling artefact, not a property. Both a MEDIAN ratio and an AGGREGATE ratio (total contribution over total
+            # margin) are now reported, and only those may be quoted.
             concept_share.append(float(cvec.sum()) / margin)
+            share_raw.append((float(cvec.sum()), float(margin)))
         concept_share = concept_share if "concept_share" in dir() else []
         C = np.array(contribs)
         mean_share = C.mean(axis=0)
@@ -182,8 +189,14 @@ def main():
         print("    %d of %d concepts supply POSITIVE margin; positive supply totals %.3f of the margin"
               % (int((mean_share > 0).sum()), n_c, pos_total))
         if concept_share:
-            print("    the concept layer as a whole accounts for %.1f%% of the margin; the remaining %.1f%% is the bias plus"
-                  " the direct path" % (100 * float(np.mean(concept_share)), 100 * (1 - float(np.mean(concept_share)))))
+            _mean_ratio = float(np.mean(concept_share))
+            _med_ratio = float(np.median(concept_share))
+            _agg = float(np.sum([r[0] for r in share_raw]) / np.sum([r[1] for r in share_raw]))
+            print("    the concept layer as a whole: MEAN of per-window ratios %.1f%%  (UNSTABLE, do not quote)" % (100 * _mean_ratio))
+            print("                                  MEDIAN per-window ratio %.1f%%" % (100 * _med_ratio))
+            print("                                  AGGREGATE (total contribution / total margin) %.1f%%   <- quote this"
+                  % (100 * _agg))
+            print("    so the bias plus the direct path supplies %.1f%% of the margin (aggregate accounting)" % (100 * (1 - _agg)))
         print("\n    ranked by mean share of the margin supplied:")
         for rank, c in enumerate(ordr, 1):
             if rank <= 10 or rank > n_c - 3:
