@@ -47,13 +47,23 @@ V = PAD + 1
 
 L_IN = 12                      # input positions
 TASK = "copy1"
+ANS_LEN = 2                    # how many tokens the answer is; max2write writes the comparison out first, so it is 6
 T = L_IN + 1                   # the model reads L_IN tokens and predicts 2 answer tokens
 
 
 def make_seq(rng, l_in):
+    """max2write: report both digits in position order, then the position and value of the larger one."""
     """copy1: one digit, report where it is.  max2: two digits, report where the LARGER one is and what it is."""
     toks = rng.integers(NOISE0, NOISE0 + N_NOISE, size=l_in)
-    if TASK == "max2":
+    if TASK == "max2write":
+        p1, p2 = sorted(int(x) for x in rng.choice(l_in, size=2, replace=False))
+        d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
+        while d2 == d1:
+            d2 = int(rng.integers(0, N_DIG))
+        toks[p1], toks[p2] = d1, d2
+        pm, dm = (p1, d1) if d1 > d2 else (p2, d2)
+        return toks.astype(np.int64), {"write": [(p1, d1), (p2, d2), (pm, dm)], "p": pm, "d": dm}
+    if TASK in ("max2", "max2write"):
         p1, p2 = rng.choice(l_in, size=2, replace=False)
         d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
         while d2 == d1:                       # equal digits make "the larger" ambiguous, so exclude them
@@ -65,22 +75,24 @@ def make_seq(rng, l_in):
     p = int(rng.integers(0, l_in))
     d = int(rng.integers(0, N_DIG))
     toks[p] = d
-    return toks.astype(np.int64), p, d
+    return toks.astype(np.int64), {"write": [(p, d)], "p": p, "d": d}
 
 
 def to_batch(seqs, l_in, T_):
-    """tokens/targets with only the two answer positions supervised."""
+    """tokens/targets; every written token is supervised, so a written-out comparison is graded too."""
     n = len(seqs)
-    full = np.full((n, l_in + 2), PAD, dtype=np.int64)
-    for i, (toks, p, d) in enumerate(seqs):
+    an = ANS_LEN
+    full = np.full((n, l_in + an + 1), PAD, dtype=np.int64)
+    for i, (toks, ans) in enumerate(seqs):
         full[i, :l_in] = toks
-        full[i, l_in] = POS0 + p
-        full[i, l_in + 1] = d
+        for t, (p, d) in enumerate(ans["write"]):
+            full[i, l_in + 2 * t] = POS0 + p
+            full[i, l_in + 2 * t + 1] = d
     x = full[:, :T_]
     y = full[:, 1:T_ + 1].copy()
     mask = np.zeros_like(y, dtype=bool)
-    mask[:, l_in - 1] = True        # predicts the position token
-    mask[:, l_in] = True            # predicts the digit
+    for t in range(an):
+        mask[:, l_in - 1 + t] = True
     y[~mask] = -1
     return x, y
 
@@ -104,10 +116,10 @@ def expected_answer(toks, l_in):
 
 
 def decode(lm, toks, l_in):
-    """Free-running: read the input, then emit TWO tokens, feeding each back."""
+    """Free-running: read the input, then emit the whole answer, feeding each token back."""
     ctx = list(toks[:l_in])
     out = []
-    for _ in range(2):
+    for _ in range(ANS_LEN):
         logits, _ = lm.forward(np.array(ctx, dtype=np.int64)[None, :])
         nxt = int(np.argmax(logits[0, len(ctx) - 1, :]))
         out.append(nxt)
@@ -118,7 +130,7 @@ def decode(lm, toks, l_in):
 def main():
     # global MUST be the first statement: an earlier reference (even inside a default=L_IN) makes this a SyntaxError, and I hit
     # this exact trap once before today. The compile gate caught it immediately this time, before any launch.
-    global L_IN, T, TASK
+    global L_IN, T, TASK, ANS_LEN
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", type=int, default=6000)
     ap.add_argument("--batch", type=int, default=32)
@@ -129,14 +141,17 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--n-pos", type=int, default=L_IN)
     ap.add_argument("--n-eval", type=int, default=200)
-    ap.add_argument("--task", default="copy1", choices=["copy1", "max2"],
+    ap.add_argument("--task", default="copy1", choices=["copy1", "max2", "max2write"],
                     help="copy1 = one digit, report where it is. max2 = TWO digits, report the position of the LARGER and its value "
                          "(needs selection AND comparison, so it is the honest next rung after one position)")
     a = ap.parse_args()
 
     L_IN = a.n_pos
     TASK = a.task
-    T = L_IN + 1
+    # max2write: the model WRITES BOTH DIGITS AND THEIR POSITIONS before answering, the way carrying is written out. This is the
+    # representation change the capacity test pointed at: same parameters, same steps, same bar, only how the choice is recorded.
+    ANS_LEN = 6 if TASK == "max2write" else 2
+    T = L_IN + ANS_LEN - 1
     rng = np.random.default_rng(a.seed)
     t0 = time.time()
 
@@ -162,9 +177,11 @@ def main():
     # ---------- verdict ----------
     pos_ok = dig_ok = both = 0
     shown = 0
-    for toks, p, d in ev:
+    for toks, ans in ev:
+        p, d = ans["p"], ans["d"]
         out = decode(lm, toks, L_IN)
-        gp, gd = out[0] - POS0, out[1]
+        # the ANSWER is the last pair written; earlier pairs are the working out
+        gp, gd = out[-2] - POS0, out[-1]
         ok_p, ok_d = (gp == p), (gd == d)
         pos_ok += ok_p
         dig_ok += ok_d
@@ -185,7 +202,8 @@ def main():
     rng2 = np.random.default_rng(777)
     moved_ok = swap_ok = swap_pos_ok = 0
     skipped = 0
-    for toks, p, d in ev:
+    for toks, ans_ in ev:
+        p, d = ans_["p"], ans_["d"]
         q = int((p + 1 + int(rng2.integers(0, L_IN - 1))) % L_IN)      # a different position, guaranteed
         mv = toks.copy()
         mv[p] = int(rng2.integers(NOISE0, NOISE0 + N_NOISE))           # the old spot becomes a decoy
