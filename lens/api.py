@@ -295,6 +295,14 @@ def load(path, device="cpu"):
     than the one that was trained. The flags travel with the checkpoint, so pass them.
     """
     z = np.load(path, allow_pickle=False)
+    if "__meta__" not in z.files:
+        # LEGACY CHECKPOINT (2026-11-22 14:40): runs/library/model.npz and runs/tests/model.npz contain parameters only, from a
+        # format that predates the metadata. Refusing with a clear message is the only safe behaviour: filling in defaults would
+        # rebuild a DIFFERENT model than the one trained, which is the exact failure this file already documents for the direct
+        # path (24.96 logit difference). Silently loading a lookalike is worse than failing.
+        raise SystemExit("%s is a LEGACY checkpoint: it holds %d parameters and no metadata (%s). It cannot be rebuilt exactly, "
+                         "so it is refused rather than loaded approximately. Re-save it with lens.api.save() or retrain."
+                         % (path, len(z.files), ", ".join(z.files[:4])))
     meta = json.loads(str(z["__meta__"]))
     concepts = [Concept(c["name"], c["ids"], support=c["support"]) for c in meta["concepts"]]
     net = Net(meta["V"], concepts, d=meta["D"], window=meta["W"], seed=meta["seed"],
