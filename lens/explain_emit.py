@@ -43,7 +43,12 @@ N_NOISE = 6                    # decoy token ids
 NOISE0 = N_DIG
 POS0 = N_DIG + N_NOISE         # position-report tokens: POS0 + p
 PAD = POS0 + 64                # plenty of room for wide inputs
-V = PAD + 1
+# COLLISION FIXED (2026-11-22 16:22): the cue and reason tokens were placed at PAD-3..PAD, so REASON_SMALL shared an id with the
+# padding token. A slot that was never written would then be indistinguishable from a written "smaller" reason, and the model could
+# score the reason for free. They now sit ABOVE the padding id, with V extended to cover them.
+CUE_BIG, CUE_SMALL = PAD + 1, PAD + 2
+REASON_BIG, REASON_SMALL = PAD + 3, PAD + 4
+V = PAD + 5
 
 L_IN = 12                      # input positions
 TASK = "copy1"
@@ -55,6 +60,26 @@ def make_seq(rng, l_in):
     """max2write: report both digits in position order, then the position and value of the larger one."""
     """copy1: one digit, report where it is.  max2: two digits, report where the LARGER one is and what it is."""
     toks = rng.integers(NOISE0, NOISE0 + N_NOISE, size=l_in)
+    if TASK == "cuechoose":
+        # ONE cue token says which rule to follow; the answer is the larger or the smaller of two digits, by the cue.
+        p1, p2 = sorted(int(x) for x in rng.choice(l_in, size=2, replace=False))
+        d1, d2 = int(rng.integers(0, N_DIG)), int(rng.integers(0, N_DIG))
+        while d2 == d1:
+            d2 = int(rng.integers(0, N_DIG))
+        toks[p1], toks[p2] = d1, d2
+        big = bool(rng.integers(0, 2))
+        cue = CUE_BIG if big else CUE_SMALL
+        slot = int(rng.integers(0, l_in))
+        while slot in (p1, p2):
+            slot = int(rng.integers(0, l_in))
+        toks[slot] = cue
+        if big:
+            pm, dm = (p1, d1) if d1 > d2 else (p2, d2)
+            reason = REASON_BIG
+        else:
+            pm, dm = (p1, d1) if d1 < d2 else (p2, d2)
+            reason = REASON_SMALL
+        return toks.astype(np.int64), {"write": [(pm, dm)], "p": pm, "d": dm, "reason": reason}
     if TASK == "max3write":
         p1, p2, p3 = sorted(int(x) for x in rng.choice(l_in, size=3, replace=False))
         vals = []
@@ -95,6 +120,11 @@ def to_batch(seqs, l_in, T_):
     full = np.full((n, l_in + an + 1), PAD, dtype=np.int64)
     for i, (toks, ans) in enumerate(seqs):
         full[i, :l_in] = toks
+        if TASK == "cuechoose":
+            full[i, l_in] = ans["reason"]          # the model writes WHICH RULE it used, first
+            full[i, l_in + 1] = POS0 + ans["p"]
+            full[i, l_in + 2] = ans["d"]
+            continue
         for t, (p, d) in enumerate(ans["write"]):
             full[i, l_in + 2 * t] = POS0 + p
             full[i, l_in + 2 * t + 1] = d
@@ -105,6 +135,20 @@ def to_batch(seqs, l_in, T_):
         mask[:, l_in - 1 + t] = True
     y[~mask] = -1
     return x, y
+
+
+def ans_has_reason(ans, got):
+    return got == ans.get("reason")
+
+
+def expected_reason(toks, l_in):
+    """Which rule the input asked for - readable straight off the cue token."""
+    for t in toks[:l_in]:
+        if int(t) == CUE_BIG:
+            return REASON_BIG
+        if int(t) == CUE_SMALL:
+            return REASON_SMALL
+    return None
 
 
 def expected_answer(toks, l_in):
@@ -151,7 +195,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--n-pos", type=int, default=L_IN)
     ap.add_argument("--n-eval", type=int, default=200)
-    ap.add_argument("--task", default="copy1", choices=["copy1", "max2", "max2write", "max3write"],
+    ap.add_argument("--task", default="copy1", choices=["copy1", "max2", "max2write", "max3write", "cuechoose"],
                     help="copy1 = one digit, report where it is. max2 = TWO digits, report the position of the LARGER and its value "
                          "(needs selection AND comparison, so it is the honest next rung after one position)")
     a = ap.parse_args()
@@ -160,7 +204,8 @@ def main():
     TASK = a.task
     # max2write: the model WRITES BOTH DIGITS AND THEIR POSITIONS before answering, the way carrying is written out. This is the
     # representation change the capacity test pointed at: same parameters, same steps, same bar, only how the choice is recorded.
-    ANS_LEN = 6 if TASK == "max2write" else (8 if TASK == "max3write" else 2)
+    # cuechoose: the model must WRITE WHICH RULE APPLIED, then the position and value of the digit that rule picks.
+    ANS_LEN = 6 if TASK == "max2write" else (8 if TASK == "max3write" else (3 if TASK == "cuechoose" else 2))
     T = L_IN + ANS_LEN - 1
     rng = np.random.default_rng(a.seed)
     t0 = time.time()
@@ -185,23 +230,46 @@ def main():
                   % (step, a.steps, loss, 100 * acc, time.time() - t0), flush=True)
 
     # ---------- verdict ----------
-    pos_ok = dig_ok = both = 0
+    pos_ok = dig_ok = both = reason_ok = 0
     shown = 0
     for toks, ans in ev:
         p, d = ans["p"], ans["d"]
         out = decode(lm, toks, L_IN)
-        # the ANSWER is the last pair written; earlier pairs are the working out
-        gp, gd = out[-2] - POS0, out[-1]
+        if TASK == "cuechoose":
+            gp, gd = out[1] - POS0, out[2]
+            if ans_has_reason(ans, out[0]) is False:
+                reason_ok_local = 0
+            else:
+                reason_ok_local = 1
+            reason_ok += reason_ok_local
+        else:
+            # the ANSWER is the last pair written; earlier pairs are the working out
+            gp, gd = out[-2] - POS0, out[-1]
         ok_p, ok_d = (gp == p), (gd == d)
         pos_ok += ok_p
         dig_ok += ok_d
         both += ok_p and ok_d
         if shown < 4:
             shown += 1
-            print("  input %s | digit %d at position %d | model said position %s digit %s"
-                  % (list(toks[:L_IN]), d, p, gp if 0 <= gp < L_IN else "OUT-OF-RANGE", gd))
+            if TASK == "cuechoose":
+                want_reason = expected_reason(toks, L_IN)
+                print("  cue=%s | chose digit %d at position %d | model wrote reason %s position %s digit %s"
+                      % ("BIG" if want_reason == REASON_BIG else "SMALL", d, p,
+                         "BIG" if out[0] == REASON_BIG else ("SMALL" if out[0] == REASON_SMALL else "OTHER"),
+                         gp if 0 <= gp < L_IN else "OUT-OF-RANGE", gd))
+            else:
+                print("  input %s | digit %d at position %d | model said position %s digit %s"
+                      % (list(toks[:L_IN]), d, p, gp if 0 <= gp < L_IN else "OUT-OF-RANGE", gd))
     n = len(ev)
     pa, da, ba = 100 * pos_ok / n, 100 * dig_ok / n, 100 * both / n
+    if TASK == "cuechoose":
+        ra = 100 * reason_ok / n
+        print("RESULT reason stated correctly = %.1f%% | position = %.1f%% | value = %.1f%% | all three = %.1f%% (n=%d)"
+              % (ra, pa, da, ba, n))
+        print("P1 states WHICH RULE it used (reason >= 95%%): %s  (%.1f%%)" % ("MET" if ra >= 95 else "NOT MET", ra))
+        print("OUTCOME: %s" % ("MODEL_WRITES_ITS_OWN_REASON" if ra >= 95 and ba >= 90 else "CANNOT_STATE_ITS_RULE"))
+        print("EXPLAIN-EMIT COMPLETE")
+        return
 
     # ---------- SECOND MEASUREMENT: does it actually follow the input, or did it find a shortcut? ----------
     # A clean 100.0% on the first try is exactly the shape that hid the ternary defect this morning, so before any of this
