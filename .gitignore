@@ -103,3 +103,11 @@ __pycache__/
 *GLASSNET-RESUME*
 *GLASSNET-REVIEW*
 *TARGET-LEDGER*
+
+# audio is delivered privately, never committed
+*.mp3
+*.ogg
+*.m4a
+*.wav
+docs/book/audio/*.mp3
+docs/book/audio/*.ogg
