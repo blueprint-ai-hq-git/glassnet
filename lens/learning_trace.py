@@ -37,7 +37,10 @@ PAD = 20
 V = PAD + 1
 D = 3
 IN_LEN = 2 * D + 1 + 1                 # a digits, gap, b digits, gap  (carryN convention)
-TRACE = 2 * D                          # [digit][carry] x D
+# BUG FIXED (2026-11-23 07:33): TRACE was 2*D, which holds only D digits. Adding two D-digit numbers can produce D+1 digits
+# (979 + 976 = 1955), so 33 of the 100 benchmark traces could not be rebuilt and the instrument was silently measuring truncation.
+# The trace now carries D+1 digit columns, the last of which is the final carry.
+TRACE = 2 * (D + 1)
 
 
 def digit_list(x, n):
@@ -52,11 +55,12 @@ def trace(a, b, n):
         s = da[k] + db[k] + carry
         out += [s % 10, carry]
         carry = s // 10
+    out += [carry, 0]                      # the leading digit of a D+D sum
     return out
 
 
 def rebuild(t):
-    return sum(t[k] * (10 ** (k // 2)) for k in range(0, len(t), 2))
+    return sum(t[k] * (10 ** (k // 2)) for k in range(0, len(t), 2))   # digit column k//2, now D+1 of them
 
 
 def encode(a, b, n):
