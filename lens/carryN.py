@@ -105,6 +105,39 @@ def expected_nary(addends, D):
     return out, carries
 
 
+def expected_mul(a, b, D):
+    """a (D digits) x b (one digit), written out column by column like addition.
+
+    Each column: result digit, then the carry. Because b is a single digit the final carry always fits in one digit, so the written
+    answer is exactly D+1 digits, and the trace is arithmetic a person can check by hand.
+    """
+    da = digit_list(a, D)
+    out, carries = [], []
+    carry = 0
+    for k in reversed(range(D)):
+        s_ = da[k] * b + carry
+        out.append(s_ % 10)
+        carry = s_ // 10
+        carries.append(carry)
+    out.append(carry)            # the final carry IS the leading digit of the product
+    carries.append(0)
+    return out, carries
+
+
+def expected_div(a, b, D):
+    """a (D digits) / b (one digit), EXACT division only, written as the quotient digits.
+
+    Exactness is enforced by construction: the problems are generated as q*b with q in range, so every task has a clean answer and the
+    only thing the model can learn is the division procedure - there is no remainder to fudge.
+    """
+    q = a // b
+    # DIGIT ORDER BUG FIXED (2026-11-23 06:52): digit_list returns MOST-significant first (e.g. 41 with D=3 -> [0,4,1]), while every
+    # written trace in this file is LEAST-significant first (addition appends units first). Returning it unreversed produced traces that
+    # rebuilt to 140 for 123/3. Reversed here so the trace convention is the same for all four operations.
+    dq = digit_list(q, D)[::-1]
+    return dq, [0] * D
+
+
 def expected(a, b, D):
     """Returns the written sequence: sum_0, carry_0, sum_1, carry_1, ... (2*D tokens) and the set of positions whose carry is 1."""
     da, db = digit_list(a, D), digit_list(b, D)
@@ -132,13 +165,15 @@ def make_seq(rng, a=None, b=None):
         dg = digit_list(x, D)
         start = i * (D + 1)
         toks[start:start + D] = dg              # each addend separated by a gap, so operands are never adjacent
-    if OP == "sub":
+    if OP == "mul":
         if a < b:                       # subtraction is only defined here for a >= b; swap so every example is valid
             a, b = b, a
             da, db = digit_list(a, D), digit_list(b, D)
             toks[0:D] = da
             toks[D + 1:2 * D + 1] = db
-        sums, carries = expected_sub(a, b, D)
+        sums, carries = expected_mul(a, b, D)
+    elif OP == "div":
+        sums, carries = expected_div(a, b, D)
     elif N_ADDENDS > 2:
         sums, carries = expected_nary(addends, D)
     else:
@@ -186,7 +221,8 @@ def main():
     ap.add_argument("--holdout", type=float, default=0.20)
     ap.add_argument("--n-eval", type=int, default=200)
     ap.add_argument("--digits", type=int, default=3, help="operand width; 2 = one carry, 3 = a carry chain")
-    ap.add_argument("--op", default="add", choices=["add", "sub"], help="sub tests whether the mechanism transfers to a BORROW")
+    ap.add_argument("--op", default="add", choices=["add", "sub", "mul", "div"],
+                    help="sub tests a BORROW; mul and div extend the same written-out mechanism to x and /")
     ap.add_argument("--addends", type=int, default=2, help="3 tests N-ARY addition: a column has three inputs plus the carry")
     a = ap.parse_args()
     global DIGITS, T, OUT_START, N_IN, OP, N_ADDENDS
