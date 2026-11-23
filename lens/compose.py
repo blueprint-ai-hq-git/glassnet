@@ -287,7 +287,8 @@ def main():
     # One file, all four operators. The metadata tells the app what this model is: which operators it takes, where the operator token
     # sits in the input, how wide the operands are, and how many tokens the written working has. The app reads that and adapts - it is
     # not built for addition, it is built for whatever the model says it is.
-    import json, base64, struct
+        import json, base64, struct
+    from lens.align import align_payload, build_manifest
     def f32(a):
         return np.ascontiguousarray(np.asarray(a, dtype=np.float32))
     outdir = os.path.join(ROOT, "app", "models")
@@ -308,6 +309,10 @@ def main():
     payload = {"__meta__": meta, "tensors": {k: {"shape": list(v.shape),
                "b64": base64.b64encode(v.tobytes()).decode("ascii")} for k, v in tensors.items()}}
     path = os.path.join(outdir, "mathall.glassnet")
+    payload = align_payload(payload)          # AUTOMATIC LAYER ALIGNMENT - permanent, applied at every export
+    print("aligned: %d tensors across %d layers, %s parameters, no weight changed"
+          % (payload["__meta__"]["alignment"]["tensor_count"], payload["__meta__"]["alignment"]["layer_count"],
+             format(payload["__meta__"]["alignment"]["param_total"], ",")))
     with open(path, "w") as f:
         json.dump(payload, f)
     # safetensors alongside it, written by hand
