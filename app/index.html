@@ -140,7 +140,7 @@
   <div class="card hide" id="tab-neur">
     <h2>Every neuron in the last layer, and what it contributed</h2>
     <div class="muted" style="margin-bottom:12px">The model's state is 64 numbers. The output weights squeeze them through just
-      <b>4</b> rank dimensions before the answer. The 67,484 numbers in the model are the weights that PRODUCED this state; the state
+      <b>4</b> rank dimensions before the answer. The 9,084 numbers in the model are the weights that PRODUCED this state; the state
       itself is 64 numbers, and every one of them is listed below — not a sample.</div>
     <div class="grid2">
       <div><h2 style="margin-top:4px">Rank dimension → score for the predicted digit</h2><table id="rank"></table></div>
@@ -367,7 +367,7 @@ function render(a,b){
   document.getElementById('rank').innerHTML = rt;
 
   // strongest state dimensions
-  // ALL of them, not the top 8: he asked why only a few were shown when the model holds 67,484 numbers.
+  // ALL of them, not the top 8: he asked why only a few were shown when the model holds 9,084 numbers.
   const idx = Array.from({length:D},(_,i)=>i).sort((x,y)=>Math.abs(final.hn[y])-Math.abs(final.hn[x]));
   let dt = '<tr><th>dim</th><th>state value</th><th>relu units on</th></tr>';
   const rel = final.layers[final.layers.length-1].rel;
