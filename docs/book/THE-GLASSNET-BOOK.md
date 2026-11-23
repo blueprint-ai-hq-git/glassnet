@@ -1295,3 +1295,507 @@ If you can do those ten, you can follow every decision I make, and you will catc
 ---
 
 *End of Part 13. Rungs 1 to 3 are school mathematics; Rung 4 is the same material stated formally; Rung 5 maps every item onto a real tensor in our model; Rung 6 is the promise that no idea is quietly dropped; Rung 7 is how to check yourself.*
+
+---
+
+# PART 14 — OUR MODEL: HOW IT WORKS, HOW ITS BRAIN FORMS, AND THE FULL SOLUTION
+
+This is the last part, and it is the one that answers three questions in plain order: **what is our model, how does it actually work, and how does a brain form inside it.** Then the solution, stated whole.
+
+---
+
+## 14.1 The answer in one paragraph
+
+Our model is a **small writer**, not a knower. It has 9,084 adjustable numbers and one job: given a layout of tokens, write the next token. Because we place its *working* in the output stream rather than hiding it in hidden layers, the working is visible and checkable. Around that writer sit three organs that real brains also have: a **checker** (decides truth), a **memory** (stores what is already known), and a **router** (decides which organ answers). Training changes the writer. Experience grows the other three. That is the whole design, and it is deliberately small so that every part can be read.
+
+---
+
+## 14.2 The four organs
+
+```
+        ┌──────────────────────────────────────────────┐
+        │                  THE ROUTER                  │  decides who answers
+        │   (prints its source every single time)      │
+        └───────┬──────────────┬───────────────┬───────┘
+                │              │               │
+          ┌─────▼─────┐  ┌─────▼─────┐  ┌──────▼──────┐
+          │  WRITER   │  │  MEMORY   │  │   LIBRARY   │
+          │  network  │  │  n-gram   │  │  verified   │
+          │ 9,084 knobs│ │ + 24-state│  │   rules     │
+          └─────┬─────┘  └─────┬─────┘  └──────┬──────┘
+                │              │               │
+                └──────────────┴───────────────┘
+                               │
+                       ┌───────▼────────┐
+                       │    CHECKER     │  says yes or no. no opinions.
+                       │ arithmetic /   │
+                       │ code executor  │
+                       └────────────────┘
+```
+
+Three of these exist right now. The library and router are the new work. **This is the map for the next session.**
+
+---
+
+## 14.3 HOW OUR MODEL WORKS — the complete walkthrough
+
+### Stage 1: the layout
+
+The input is not a sentence. It is a **fixed grid of 15 slots**. For `47 + 85`:
+
+```
+slot:   0    1    2      3    4    5       6   7   8  ... 14
+value:  4    7   ADD     8    5   DELIM   STOP PAD PAD ...
+                                              (working appears here as it is written)
+```
+
+Three things to notice, because they are the design:
+
+1. **Digits are separate tokens**, one per slot. The model never sees the number "47" as a quantity; it sees 4 then 7. Everything it does is digit-level, which is why it can generalise to any width.
+2. **`ADD` is a token, not a code path.** The same model handles subtraction because `SUB` is another token in the same vocabulary. Adding an operation does not add code.
+3. **`DELIM` marks the boundary** between question and working. That is how the model knows "now I write the answer" rather than "now I keep reading".
+
+### Stage 2: embedding — turning symbols into directions
+
+```
+A[23, 4]      each of 23 vocabulary entries -> 4 numbers
+P[15, 32]     each of 15 slot positions   -> 32 numbers
+B[4, 32]      lift the token's 4 numbers  -> 32 numbers
+x = P[pos] + B[A[token]]        shape [15, 32]
+```
+
+**Why 4 numbers for a token?** Because the vocabulary is tiny and the job is narrow. Four dimensions is enough to distinguish 23 symbols with room to spare. This is not a compromise forced by hardware — it is the right size for the problem, and it is why the whole model fits in 9,084 numbers.
+
+**Why position gets its own table?** Because "digit in the tens place" and "digit in the ones place" must be different things. A token at slot 0 is not the same evidence as the same token at slot 4. The position table supplies that context.
+
+**Plain English:** *each symbol is a point in a small space of directions; add a direction for where it sits in the grid; now the model has 15 vectors of 32 numbers describing "what is here and where".*
+
+### Stage 3: attention — the model looking back
+
+```
+q = x·Wq      k = x·Wk      v = x·Wv          each [15,32]
+scores = q·kᵀ / sqrt(32)                      [15,15]
+masked: score[i][j] = -inf for j > i           (cannot see the future)
+weights = softmax(scores)                      rows sum to 1
+attended = weights·v                           [15,32]
+x = x + attended·Wo                            residual
+```
+
+**What this actually does for addition.** Slot 5 (where it is about to write) must know that slot 1 held a 7 and slot 0 held a 4. There is no wire connecting them — the only mechanism is attention. So the query at slot 5 learns to match the keys of the operand slots, and the values carry the digit information forward.
+
+**Why the causal mask is not optional.** Without it, the write position could look at the working it is *about to produce* — training accuracy would look perfect and the model would produce nothing at inference. The mask is what forces it to only use what a person doing the sum would have.
+
+**Why `sqrt(32)`.** Dot products of 32-dimensional vectors have spread proportional to `sqrt(32)`. Dividing keeps the softmax in a live range. Too-large scores saturate it to one-hot, and a saturated softmax has essentially zero gradient — the model would stop learning.
+
+**Plain English:** *every position asks "what earlier information is relevant to me?", every earlier position advertises, agreement decides how much each contributes, and the result is a weighted mix of what they offered.*
+
+### Stage 4: the feed-forward — where the arithmetic logic lives
+
+```
+h = relu(x·W1)          [15,32] -> [15,64] -> relu
+x = x + h·W2            [15,64] -> [15,32], residual
+```
+
+This is the part that actually decides *"digit 7, carry 1 → write 2, carry 0"*. Sixty-four intermediate numbers per position, each either **off** (negative → zeroed by ReLU) or **on**. A pattern like "digit ≥ 5 AND carry = 1" can be one intermediate number being on. The ReLU is what makes these patterns possible — without it, stacking layers would still be a single straight line and the model could not represent "if".
+
+**Measured proof that this layer matters:** scrambling the first attention layer dropped accuracy from **100.0% to 0.0%**. It is not decoration; it is the computation.
+
+### Stage 5: normalisation and readout
+
+```
+x = x * lnf_scale + lnf_shift                 re-centre, re-scale, re-offset
+logits = x[last] · Wout                      [32] -> [23] one score per token
+token = argmax(logits)                       then APPEND and repeat
+```
+
+**The append-and-repeat is the most important line in the model.** Each predicted token is written into slot 6, then 7, then 8, and the whole forward pass runs again with the new token present. So when the model writes the second digit, it can see the first. **This is how six tokens of working produce one correct answer** — not one giant leap, but six small steps that can each read the previous ones.
+
+### Stage 6: what training actually changed
+
+Before training, the 9,084 numbers are random and the loss is about **3.14** — exactly `ln(23)`, i.e. guessing. After **8,000 steps**:
+
+```
+step    1     loss 3.2278   token accuracy 0.0%
+step  800     loss 1.0324   (from a separate 4-digit run, shown for shape)
+step 2400     loss 0.0025   token accuracy 100.0%
+step 8000     loss 0.0001   token accuracy 100.0%
+```
+
+**What changed physically:** the readout head learned to map "position state" to "the right digit token"; the feed-forward block learned carry combinations; attention learned to route operand digits to the write position; embeddings moved so that digits with similar roles sit in similar directions. **None of that was programmed. All of it came from `w := w - η·(slope)` applied 8,000 times.**
+
+### 14.3.7 Why it generalises rather than memorises
+
+Three separate pieces of evidence, each measurable:
+
+1. **300 unseen problems, 100.0% correct.** There are 10,000 possible two-digit pairs; a table would need them all.
+2. **Scrambling destroys it** — 100.0% → 0.7% when the output weights are shuffled, → 0.0% when the first attention layer is. A lookup table would survive that.
+3. **Noise hurts it** — varying filler drops it to **75.3%**. A calculator is immune to noise; a learned procedure is not.
+
+---
+
+## 14.4 HOW THE MEMORY WORKS
+
+Two different memories, and they are for different jobs.
+
+**The 24-number carried state.** For long documents, the model walks the text in chunks and, after each chunk, compresses everything so far into 24 numbers that travel forward. **Measured: 250,000 tokens at flat 562 MB** — 25× the document for +1.5 MB. The honest limit, in the tool's own words: gradients flow within a chunk; the carried state is a detached summary. So it **reads** arbitrarily far but **learns** locally.
+
+**The attention read (content-addressable memory).** For recall, a slot store holds a vector per position. To read, the current token's vector is compared against every stored vector and used as weights to sum them. **Measured at 2,000,000 tokens: 3 of 5 planted items in the top ten, about 60,000× above chance, 1 of 5 exact.** Exact recall is unreliable, and the reason is now diagnosed: the test stored **raw** token vectors, so two occurrences of one word became identical and could not be told apart. Contextual vectors would differ — that is the open experiment.
+
+**Plain English:** *one memory is a short note to yourself that survives a long book; the other is a filing cabinet you can search. The note is reliable and tiny; the cabinet is huge and approximate.*
+
+---
+
+## 14.5 THE BRAIN FORMING
+
+This is the part you asked for, and it is the part I had not written down. Here is how a brain **forms** in this system — not "gets trained", but **grows organs in order**, each one physical, each one inspectable.
+
+### Why this is formation, not training
+
+Training changes one organ (the writer). Formation **adds new organs over time**, and each new organ is a file you can open:
+
+```
+organ            physical form                      grows by
+reflex           weights in the .glassnet file       gradient steps
+muscle memory    rules in library.jsonl              verified success
+short-term       the 24-number state                 every chunk read
+long-term recall n-gram index                        counting text
+executive        router policy                       measurement of what wins
+```
+
+**A real brain is not one mechanism either.** It has reflexes, habits, working memory, long-term knowledge and an executive that chooses among them. Our system has the same five, and that is not decoration — it is the only way a small writer can behave like more than a small writer.
+
+### Stage 0 — the blank block (minutes)
+
+Random numbers, loss `ln(vocab)`. It has structure (layers, shapes, layout) but no content. **Analogy: a newborn's reflexes without calibration.** Nothing can be claimed yet. Our English model is stuck here at 9.09 vs 9.39.
+
+### Stage 1 — reflex forms (minutes to hours)
+
+Gradients turn the writer into a reliable pattern machine on one task. **Measured: 75 seconds to 100.0% on addition.** This is the reflex — fast, automatic, invisible in its depths, but verified by the checker.
+
+**What forms physically:** attention learns where to look; the feed-forward block learns the carry combinations; the readout learns digit mapping. **What does not form:** any understanding of *why*. That is what the later stages are for.
+
+### Stage 2 — the procedure gets externalised (same run)
+
+The writer starts writing its working. This is the single most important structural event in the system, because **the computation moves out of the hidden layers and into the token stream**.
+
+**Why this is brain-formation and not a formatting choice:** a computation that lives in weights can only be probed with difficulty and cannot be audited. A computation that lives in tokens **can be read, checked, stored, replayed and edited**. The brain grows a **scratchpad** — the same move a child makes when it starts writing down carrying instead of doing it silently.
+
+**Measured: 8 of 8 reasoning tasks at 100.0%.** And the counter-example is equally clear: concepts forced onto hidden neurons carried only **0.2–18.2%** of the answer. Structure in the wrong place does not form anything useful.
+
+### Stage 2.5 — the checker prunes wrong habits (continuous)
+
+Every candidate trace is tested against reality before it is allowed to influence anything. Arithmetic rebuild, or executing code, or unit tests. **This is the immune system.** Without it, a system that grows by accumulation would accumulate errors. Ours cannot: the pipeline **refuses to train** on a trace format that fails real arithmetic, and **refuses to export** below the accuracy bar.
+
+**Analogy:** a correction signal from the world, not from the self. A model grading its own confidence is how hallucination grows; a model graded by an executor is how skill grows.
+
+### Stage 3 — muscle memory crystallises (adds a new organ)
+
+Here is the step that does not exist yet, and it is the one that makes everything possible: **a verified trace becomes a named rule.**
+
+```
+experience   the writer solved 759 two-digit additions correctly
+crystallise  store: shape [2d][ADD][2d] -> trace [(2,0),(3,1),(1,0)]
+             checker arithmetic_rebuild, support 759, failures 0
+result       next time, this shape is answered in ~0 ms, 0 gradients
+```
+
+**What this means biologically:** a skill practised until it is reliable stops needing conscious effort. The system stops asking the writer to re-derive something it has already proved. **This is why the brain can grow without the writer getting bigger** — new capability lands in the library (cheap, on disk), not in the weights (expensive, needs GPU hours).
+
+**Cost comparison, on our actual hardware:**
+
+```
+one new skill via weights   hours of GPU time, global, risky
+one new skill via a rule    one file append, local, reversible
+```
+
+### Stage 4 — the executive forms (the router)
+
+Once there are several organs, something must choose. The router answers: is there a rule whose shape matches? Is there an n-gram hit? Otherwise the writer.
+
+**It must print its source, every time.** `answered by rule 2d_add_carry, support 759` or `answered by network, held-out 100.0%`. **No silent sourcing.** Executive function without attribution is just confident guessing.
+
+**This is the organ that turns a pile of parts into a mind-shaped thing**, because choosing *which* faculty to use is what makes behaviour coherent.
+
+### Stage 5 — long-term recall (n-gram memory)
+
+Counting the corpus gives instant knowledge with no training: *"after this 5-token sequence, token X appeared 4,112 times."* The count **is** the explanation.
+
+**Honest boundary:** retrieval, not learning. It cannot generalise to unseen phrasing and it inherits whatever bias is in the counts. It gets shipped clearly labelled as its own organ, which is exactly what a brain does with recognition memory: you know you have *seen* something before, which is different from *reasoning* it out.
+
+### Stage 6 — plasticity (test-time adaptation)
+
+A few gradient steps on twenty examples of a new pattern, then score the same items before and after. **Measured honestly, both numbers quoted.** This is short-term learning: the system adapts now, and either the adaptation is useful or it is discarded.
+
+### The formation timetable, stated honestly
+
+| time | what exists | what can be claimed |
+|---|---|---|
+| **hour 1** | writer trained on maths; traces verified | arithmetic, 100.0% held-out, 9,084 params |
+| **day 1** | GPU port; real English experiment at matched tokens | steps/hour, held-out loss vs 9.39 |
+| **week 1** | self-verified code data; written reasoning on words | executed correctness on code |
+| **week 2** | library + router (**the new organ**) | consultations drop, accuracy holds, every answer labelled |
+| **month 1** | n-gram memory; test-time adaptation | instant facts; before/after deltas |
+| **month 3+** | MoE upcycling; distilled product track | capacity growth; fluency in Track B |
+
+**Read that table as a promise about order, not speed.** Each stage is gated by a measurement, and a stage that fails its gate does not get promoted.
+
+---
+
+## 14.6 THE SOLUTION, WHOLE
+
+**The problem:** we need a model that talks, does maths and code, learns fast, and hides nothing. On 6 GB with no tensor cores.
+
+**The solution, in five sentences.**
+
+1. Keep the **writer small and readable** — it writes its computation instead of hiding it.
+2. **Verify with an independent checker** — arithmetic rebuild and code execution — and never trust a trace that fails.
+3. **Crystallise verified traces into a library of named rules**, so the brain grows on disk instead of costing GPU hours.
+4. **Add retrieval memory and test-time plasticity** for knowledge that does not need reasoning and patterns that need adapting.
+5. **Let a router choose and always announce which organ answered**, so transparency survives growth.
+
+**Why this can actually reach the goal where raw training cannot:** training a 6 GB card on raw text needs step counts it cannot reach. This design reaches capability **per problem class** instead of per token — and for maths and code, the class is verifiable, so correctness is cheap to confirm and cheap to keep.
+
+**What is proven, what is next, what is blocked** — the honest split:
+
+```
+PROVEN   written reasoning 8/8 at 100% · maths 100% held-out at 9,084 params
+         verified-data gate works · alignment manifest works · 250K flat memory
+NEXT     GPU port · teacher-trace distillation · self-verified code · library+router
+BLOCKED  fluent English (needs steps, not ideas) · MATH-500/MMLU (vocabulary, not skill)
+```
+
+---
+
+## 14.7 WHAT COULD GO WRONG, AND THE GUARD FOR EACH
+
+| failure mode | what it looks like | guard |
+|---|---|---|
+| a wrong rule enters the library | accuracy silently drops | every rule stores its checker + support; a drop in accuracy fails the gate |
+| the router lies about sourcing | confidence without provenance | unlabelled answer = test failure, not a warning |
+| the writer memorises instead of learning | 100% train, 40% held-out | held-out score is mandatory beside every train score |
+| the checker is wrong | confident nonsense admitted | checkers are independent code (executors), tested against known-good items |
+| a result has no weights | "we got 100%" with nothing to load | **a result without a checkpoint does not exist** |
+| the instrument is broken | 0.1% while the model answers fine | audit the instrument first — it has been the bug six times |
+| growth without pruning | library bloats, conflicts multiply | append-only + retire flags; conflicting rules shadow each other and lose support |
+
+---
+
+## 14.8 The five commands that start all of this
+
+```bash
+cd "/run/media/yahya/HARD DISK 4/GlassNet"; unset PYTHONPATH PYTHONHOME
+
+1. fix the checkpoint gap
+grep -n "save" lens/carryN.py                     # there is no save flag. add one.
+
+2. prove the GPU port
+nice -n 19 taskset -c 11 .venv-gpu/bin/python3 -u lens/stream_train.py \
+  lens/runs/chat/ship_gpu_d128.npz --doc-tokens 250000 --device gpu
+nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader
+
+3. build the new organ (library + recogniser + compiler + router, ~300 lines)
+ls lens/ | grep -c library  || echo "to build"
+
+4. the gate that can fail: consultations must drop, accuracy must hold, every answer labelled
+
+5. then distillation data, self-verified code, n-gram memory
+```
+
+---
+
+## 14.9 Closing
+
+Our model is not a small copy of a big model. It is a **different kind of machine**: a writer that shows its working, a checker that cannot be argued with, a library that grows by proof, and a router that always says where the answer came from.
+
+Three of those four exist and are measured. The library is the next thing to build, and it is the piece that makes the system get **faster every time it is used** — which is what "learning" was supposed to mean in the first place.
+
+**What I will not claim:** that this will beat a large language model at conversation, or that fluent English is around the corner on this hardware. **What I will claim, with files behind it:** that a 9,084-number network which writes checkable computation can be exactly right on arithmetic, that its failures are documented rather than hidden, and that the design has a second growth path — the library — that does not require a bigger GPU, only more proof.
+
+---
+
+*End of Part 14 and end of the book. Read Parts 14.5 for the brain forming, 14.6 for the solution, and 12.4 for the skill compiler — those three sections are the plan. Everything else is either the evidence or the mathematics.*
+
+---
+
+# PART 15 — THE IDEA VAULT: EVERY RESEARCH FINDING AND BRAINSTORM, WITH HOW WE WOULD BUILD IT
+
+Everything I read and every idea I generated, in one place, so none of it is lost when we get distracted. Each entry: **what it is · why it helps us · how we would build it here · status.** Status words: **IN USE** (already working), **NEXT** (queued with a step), **LATER**, **REJECTED** (with the reason).
+
+---
+
+## A. IDEAS FROM THE DISTILLATION LITERATURE
+
+### A1. Distil reasoning traces, not answers — **NEXT**
+**What:** train the student on the teacher's step-by-step chain, not just its final output.
+**Why it helps:** a token of trace carries "the move, the reason, the check"; a token of raw text carries only adjacency. For a model that can afford ~10⁵ steps, signal per token is everything.
+**Build here:** `distill_coder.py` already captures `reasoning_content` + `content`. Feed pairs `[problem][teacher trace][answer]` into our writer so it learns to *write* the trace — which is the format our model already uses for arithmetic.
+**Guard:** `max_tokens ≥ 4096`, or the answer is silently truncated away after the reasoning block (this has already happened).
+
+### A2. Validate the teacher against *our* student — **NEXT**
+**What:** *Unveiling the Key Factors for Distilling CoT* finds "the assumption that a better teacher always produces a better student does not universally hold for SLMs", and stronger students benefit more from advanced teachers.
+**Why it helps:** prevents me from burning GPU hours copying a teacher whose traces our tiny student cannot digest.
+**Build here:** a one-afternoon experiment — same student, three teachers, matched tokens, held-out loss. Winner is chosen by **our** number, not by the teacher's reputation.
+
+### A3. Short traces can beat long traces — **NEXT**
+**What:** *MI-Distillation* reports direct long-CoT supervision often gives limited gains vs concise short-CoT at a given ratio.
+**Why it helps:** our context is small and our model is tiny. A 3-step trace fits; a 40-step trace is mostly unlearnable noise.
+**Build here:** generate both variants of the same 2,000 problems, train identical students, compare. Report both, quote the winner with its sample size.
+
+### A4. Move the reasoning into the prompt (no weight updates) — **LATER**
+**What:** *Prompt-Level Distillation* (ACL 2026) transfers reasoning ability with no fine-tuning by putting the reasoning into the prompt.
+**Why it helps:** zero training cost. For our app it means preset "reasoning templates" instead of training.
+**Build here:** a small library of task templates the router can prepend. Honestly labelled as prompt engineering, not learning.
+
+### A5. Give the student tools: retrieval and code execution — **NEXT**
+**What:** *Distilling LLM Agent into Small Models with Retrieval and Code Tools* — the small student gets tools instead of being expected to hold knowledge.
+**Why it helps:** it is exactly our design. A small writer plus a checker plus an index beats a small writer alone.
+**Build here:** the router sends arithmetic to the writer, code to the executor, and facts to the n-gram index. This **is** the four-organ architecture in Part 14.
+
+### A6. Choose examples by how much they teach — **LATER**
+**What:** *Recursive Offline Distillation via Entropy Gain Sampling* and *Distribution Corrected Offline Data Distillation* — pick examples by information gain when the teacher's full distribution is unavailable.
+**Why it helps:** if we ever pay per token, we should pay for the most informative ones.
+**Build here:** score each generated example by the student's loss on it, keep the high-loss ones. Cheap, measurable.
+
+---
+
+## B. IDEAS FROM THE MEMORY / RETRIEVAL LITERATURE
+
+### B1. Training-free n-gram memory — **NEXT**
+**What:** *infini-gram* answers n-gram queries with unbounded *n* over trillion-token corpora with **no training**.
+**Why it helps:** instant, inspectable knowledge; the count *is* the explanation.
+**Build here:** index our 294,225,090 tokens. Query returns next-token distribution **and support counts**.
+**Gate:** beats the writer on frequent contexts, loses on rare ones. If it loses on frequent contexts, the index is broken.
+
+### B2. Inject n-gram memory into a model — **LATER**
+**What:** *NGM: A Plug-and-Play Training-Free Memory Module* — an n-gram memory with a cosine-gated injector.
+**Why it helps:** combines retrieval with generation instead of choosing one.
+**Build here:** gate = cosine similarity between current state and retrieved memory; inject proportional to similarity. Print the gate value so it is auditable.
+
+### B3. Attention read instead of average — **IN USE**
+**What:** we replaced `slots.mean(axis=0)` with an attention read (query = current token, scores over all slots, softmax, weighted sum).
+**Why it helps:** an average is a blur and **can never recall**; retrieval can. This was a real bug: the first version could not possibly work.
+**Measured:** 60,000× above chance at 2M tokens. Exact recall 1/5, diagnosed as an artefact of storing **raw** token vectors (identical tokens collide).
+
+### B4. Contextual embeddings for the recall test — **NEXT**
+**What:** store the model's contextual vector, not the raw token vector, so two occurrences of one word differ.
+**Why it helps:** it is the difference between the 2M claim being OPEN and being closed.
+**Build here:** re-run `lens/memory_ladder.py` with the writer's hidden state at each position.
+
+### B5. Ring buffer with one slot per token — **IN USE**
+**What:** `--slots 0` means one slot per streamed token.
+**Why:** a 65,536-slot ring would overwrite everything older **by construction** — the ceiling would be the ring, not the model.
+
+---
+
+## C. IDEAS FROM THE LEARNING-SPEED LITERATURE
+
+### C1. Test-time adaptation (few gradient steps at inference) — **NEXT**
+**What:** adapt on 20 examples of a new pattern, then score the same items before and after.
+**Why it helps:** the honest version of "learns instantly"; cheap precisely because the model is small.
+**Build here:** `adapt.py` — snapshot weights, take N steps on the new examples, evaluate on identical items, print both numbers, keep the adaptation only if it helps.
+
+### C2. Hypernetworks / fast weights — **LATER**
+**What:** *MotherNet* generates the weights of a trained network from a never-seen training set; on-the-fly weight generation from a few demonstrations (ARC-1D); weight-space learning surveys.
+**Why it helps:** a network that **emits** weights could specialise instantly without gradient steps.
+**Build here:** a tiny hypernetwork that maps 20 examples to the 9,084 numbers of a maths model. Ambitious; only after the library works, because the library gets most of the same benefit for a fraction of the effort.
+
+### C3. Sparse MoE upcycling — **LATER**
+**What:** *MASKerade* (dense→MoE upcycling), *SPRI* (SVD-partitioned residual init, built for **data-constrained** settings — ours), *Marco-MoE*.
+**Why it helps:** total parameters up, **per-token compute flat**. The only honest way to add capacity on a 6 GB card.
+**Build here:** keep the dense block, add N experts initialised from copies, route top-2, show which expert fired in the app.
+**Gate:** matched-parameter-count plain control **inside the same run**, both counts printed.
+
+### C4. Curriculum / ordering — **REJECTED for now**
+**What:** order data by difficulty to speed convergence.
+**Why not yet:** measured here — data order changed nothing except speed (1.6×–2.7× slower for some orders). Nothing to gain until the model can learn the task at all.
+
+### C5. Wider vocabulary vs bytes — **DECIDED**
+**What:** byte-level (256) vs BPE (30k–100k). *Super Tiny Language Models* and tokenizer treatments describe the trade: bigger vocab = shorter sequences but a wider, harder output layer.
+**Our choice:** keep mid-size vocab and let **written working** carry computation. Measured: 100% at vocab 23 with written traces. No reason to pay the sequence-length tax.
+
+---
+
+## D. IDEAS FROM THE INTERPRETABILITY LITERATURE
+
+### D1. Superposition explains our concept failure — **IN USE AS A DESIGN RULE**
+**What:** *Feature Superposition in Neural Networks*; mechanistic-interpretability surveys. More features than dimensions → near-orthogonal packing → polysemantic neurons.
+**Why it matters:** we demanded 14 neurons each mean one human thing. Measured result: concepts carried **0.2–18.2%** of the margin; `corner_ink` honoured its name **17%**; `row_ink_std` was simply misnamed.
+**Rule adopted:** **do not force labels onto middle neurons; put the readable computation in the output stream.** 8 of 8 reasoning tasks at 100.0% is the evidence that this works.
+
+### D2. Feature disentanglement — **LATER**
+**What:** methods that recover cleaner directions from a superposed layer.
+**Why later:** interesting, but it does not add capability, and our readability now comes from tokens + manifests. Revisit only if we need hidden-layer transparency for its own sake.
+
+### D3. Provenance labelling — **NEXT (non-negotiable)**
+**What:** every answer declares its source.
+**Why:** the trust-destroying failure is a system that answers from a cached rule while letting you believe a network reasoned it out.
+**Build here:** the router prints `rule <name> support <n> failures <f>` / `ngram count <n>` / `network held-out <x>%`. A missing label is a **test failure**, not a warning.
+
+---
+
+## E. IDEAS FROM THE HARDWARE / SPEED LITERATURE
+
+### E1. CuPy as a drop-in for NumPy — **NEXT (highest value)**
+**What:** CuPy runs the same array operations on the GPU via cuBLAS etc.; documented comparisons show large multiples on the same GEMM workloads.
+**Why it helps:** measured here — the card sits at **7–10% utilisation** while training runs, because the arrays are numpy. One hour buys **937 steps** at 3.84 s/step.
+**Build here:** replace the array namespace in the trainer; assert identical results on a fixed seed against numpy before trusting it (same gradients, same loss, both printed).
+**Trap already paid for:** scripts must live at the project root — our own `lens/cuda/` folder shadows cuda-python and cupy dies with `No module named 'cuda.pathfinder'`.
+
+### E2. Thread pinning is not throttling — **IN USE AS A LESSON**
+**What:** `taskset -pc` only changes the main thread; a 6-thread process pinned to one core still used ~190% CPU until stopped.
+**Why it matters:** it made his video playback stutter. The fix is to **stop the unit**, not fight it with affinity.
+
+### E3. No hardware video decode — **DIAGNOSED**
+**What:** `nvidia-vaapi-driver` is not installed, so Chrome decodes video in software **on the CPU**. That, not the GPU, was the contention.
+**Fix:** `sudo apt install nvidia-vaapi-driver` (needs his password), then restart Chrome. After that, training and video can coexist.
+
+---
+
+## F. MY OWN BRAINSTORM, NOT FROM ANY PAPER
+
+### F1. The skill compiler (verified trace → named rule) — **NEXT, the flagship**
+**What:** freeze a verified trace as a rule; run the rule instead of the network next time.
+**Why it is the answer to "learns instantly, honestly":** it grows capability on **disk** instead of in weights, it is **reversible**, it is **auditable**, and it is **proven-safe** because an independent checker admitted it.
+**Build here:** `library.jsonl` (append-only) + recogniser + compiler + router, ~300 lines.
+**Gate:** consultations drop below 50% by the second pass over the same mix, accuracy does not drop, zero unlabelled answers.
+
+### F2. Serialise, don't scale — **IN USE, the project's core finding**
+**What:** every time we moved computation into written tokens, accuracy jumped with **zero** new parameters: written comparison, written reason, written partial-product rows.
+**Evidence:** 8 of 8 reasoning tasks at 100.0%; multiplication token accuracy went 86.8% → **95.2%** when the model was allowed to write partial-product rows.
+**Why it is the most important thing we have:** it is the cheapest capacity that exists, and it is fully visible.
+
+### F3. Two memories, two jobs — **IN USE**
+Note (24 numbers, reliable, tiny) vs cabinet (n-gram + slot store, huge, approximate). Do not conflate them, and never average the cabinet.
+
+### F4. An idea ledger with hard statuses — **IN USE**
+22 ideas, each DONE / FAILED / OPEN / NEXT / BLOCKED, each with the number that decided it. **Rule: an idea may be killed by a measurement, never forgotten by inattention.**
+
+### F5. Verifier-first development — **IN USE**
+Write the checker before the model. Every gate we own that can actually fail has caught a real error (six times now: wrong input layout, `v is False` on a numpy bool, the 2M mean-read, the false 67,484-parameter card, the missing checkpoint, the phantom GPU).
+
+### F6. Self-verified synthetic data — **NEXT**
+Generate problems, **execute** the answer, keep only what passes. Maths and code are the only two domains where a machine can check the label, so they are where a tiny model can be genuinely correct rather than plausible.
+
+---
+
+## G. THE VAULT IN ONE TABLE — what to do, in order
+
+| order | idea | why now | cost |
+|---|---|---|---|
+| 1 | fix checkpoint saving in `carryN.py` | results evaporate without it | minutes |
+| 2 | CuPy port (E1) | everything multiplies by steps/hour | hours |
+| 3 | skill compiler: library + router (F1) | the flagship; makes learning cumulative | days |
+| 4 | verifier-first gates for the router (D3) | keeps trust as it grows | hours |
+| 5 | teacher-trace distillation, teacher validated on us (A1, A2, A3) | fastest route to words | days |
+| 6 | self-verified code data (F6, A5) | correctness by construction | days |
+| 7 | n-gram memory (B1) | instant facts, inspectable | days |
+| 8 | test-time adaptation (C1) | honest "learns instantly" | days |
+| 9 | contextual recall re-test (B4) | closes or kills the 2M claim | hours |
+| 10 | MoE upcycling (C3) | capacity after it can talk | weeks |
+| 11 | hypernetworks (C2), disentanglement (D2), entropy-gain sampling (A6), prompt-level distillation (A4) | research bets after the foundation | later |
+
+**Rejected, with reasons, so they stay rejected:** curriculum ordering (C4 — measured, no gain), forcing concept labels onto hidden neurons (D1 — measured at 0.2–18.2%), scaling raw-text training on this hardware (Part 3 — 937 steps/hour is not a language model).
+
+---
+
+*End of Part 15. If an idea is ever dropped again, it must appear here with REJECTED and the number that rejected it. That is the only way a project like this stays honest over months instead of drifting.*
