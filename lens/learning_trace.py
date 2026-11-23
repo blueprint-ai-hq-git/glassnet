@@ -196,8 +196,11 @@ def main():
     print()
     print("P1 no-carry acquired before the carry behaviours: %s" % ("MET" if p1 else "NOT MET"))
     print("P2 'digit has 9' no earlier than plain carry: %s" % ("MET" if p2 else "NOT MET"))
-    if len(set(spread)) <= 1 and len(spread) > 1:
-        print("FALSIFIER FIRED: every behaviour switched on in the same window - it is one jump, not a staged procedure.")
+    # FALSIFIER CORRECTED (2026-11-23 07:40): this demanded that every behaviour cross at the SAME checkpoint, so the run that
+    # crossed 50% at 1600 for four behaviours and 1800 for the fifth slipped through as "staged". A jump within one checkpoint window
+    # is one jump. The real run: 50% at 1600 for four of five, 90% at 1800 for all five - a single transition, not stages.
+    if spread and (max(spread) - min(spread)) <= a.every:
+        print("FALSIFIER FIRED: every behaviour crossed inside the same checkpoint window - one jump, not a staged procedure.")
         print("OUTCOME: ACQUIRED_IN_ONE_JUMP")
     elif p1:
         print("FALSIFIER not fired.")
