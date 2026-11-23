@@ -283,6 +283,46 @@ def main():
     else:
         print("FALSIFIER not fired (50-80%%): it chains steps but loses accuracy on the second one.")
         print("OUTCOME: PARTIAL_COMPOSITION")
+    # ---- EXPORT THE ONE MODEL THE APP WILL LOAD (2026-11-23 08:52) ----
+    # One file, all four operators. The metadata tells the app what this model is: which operators it takes, where the operator token
+    # sits in the input, how wide the operands are, and how many tokens the written working has. The app reads that and adapts - it is
+    # not built for addition, it is built for whatever the model says it is.
+    import json, base64, struct
+    def f32(a):
+        return np.ascontiguousarray(np.asarray(a, dtype=np.float32))
+    outdir = os.path.join(ROOT, "app", "models")
+    os.makedirs(outdir, exist_ok=True)
+    tensors = {k: f32(v) for k, v in lm.p.items()}
+    meta = {
+        "format": "glassnet-1", "kind": "math", "task": "arithmetic with written working",
+        "digits": D, "vocab": V, "context": T, "write_len": TA,
+        "encode_order": ["a0", "a1", "op", "b0", "b1"],
+        "op_tokens": {"add": OP_ADD, "sub": OP_SUB, "mul": OP_MUL, "div": OP_DIV},
+        "op_labels": {"add": "+", "sub": "-", "mul": "x", "div": "/"},
+        "trace": "digit-carry pairs, least significant first; the third pair holds the leading digit",
+        "d_model": int(a.d), "layers": int(a.layers), "heads": int(a.heads),
+        "d_mlp": int(2 * a.d), "emb_rank": 4, "params": int(lm.n_params()),
+        "per_op_heldout": {k: round(v, 1) for k, v in single.items()},
+        "composition_heldout": round(comp, 1), "seed": int(a.seed), "steps": int(a.steps),
+    }
+    payload = {"__meta__": meta, "tensors": {k: {"shape": list(v.shape),
+               "b64": base64.b64encode(v.tobytes()).decode("ascii")} for k, v in tensors.items()}}
+    path = os.path.join(outdir, "mathall.glassnet")
+    with open(path, "w") as f:
+        json.dump(payload, f)
+    # safetensors alongside it, written by hand
+    hdr, blobs, off = {"__metadata__": {k: str(v) for k, v in meta.items() if not isinstance(v, dict)}}, [], 0
+    for name, arr in tensors.items():
+        b = arr.tobytes()
+        hdr[name] = {"dtype": "F32", "shape": list(arr.shape), "data_offsets": [off, off + len(b)]}
+        blobs.append(b); off += len(b)
+    hj = json.dumps(hdr, separators=(",", ":")).encode()
+    hj += b" " * ((8 - len(hj) % 8) % 8)
+    with open(os.path.join(outdir, "mathall.safetensors"), "wb") as f:
+        f.write(struct.pack("<Q", len(hj))); f.write(hj)
+        for b in blobs: f.write(b)
+    print("exported: app/models/mathall.glassnet (%s bytes, %d tensors) + mathall.safetensors"
+          % (format(os.path.getsize(path), ","), len(tensors)))
     print("COMPOSE COMPLETE")
 
 

@@ -40,15 +40,26 @@ def digits_lsb(x, n):
     return [(x // (10 ** i)) % 10 for i in range(n)]
 
 
+OP = "add"
+
+
 def trace(a, b, n=D):
     """Written working: units and carry, then tens and carry, then the final carry as the leading digit."""
     da, db = digits_lsb(a, n), digits_lsb(b, n)
     out, carry = [], 0
     for k in range(n):
-        s = da[k] + db[k] + carry
+        if OP == "sub":
+            s = da[k] - db[k] - carry
+            if s < 0:
+                s += 10
+                carry = 1
+            else:
+                carry = 0
+        else:
+            s = da[k] + db[k] + carry
+            carry = 1 if s >= 10 else 0
         out += [s % 10, carry]
-        carry = 1 if s >= 10 else 0
-    out += [carry, 0]
+    out += [0, 0] if OP == "sub" else [carry, 0]
     return out
 
 
@@ -171,6 +182,22 @@ def write_json_weights(path, tensors, meta):
 
 
 def main():
+    global OP
+    # DIGITS BY REQUEST (2026-11-23 08:40): the app model was 2-digit only because D was a constant, so a 3-digit number had no
+    # input slots to sit in. The width of the input, the written trace and the vocabulary all follow D, so they are recomputed here.
+    global D, N_IN, WRITE, T, OUT_START, V
+    if "--digits" in sys.argv:
+        i = sys.argv.index("--digits")
+        D = int(sys.argv[i + 1])
+        del sys.argv[i:i + 2]
+    N_IN = 2 * D + 4
+    WRITE = 2 * (D + 1)
+    T = N_IN + 1 + WRITE
+    OUT_START = N_IN + 1
+    V = 23
+    if "--sub" in sys.argv:
+        OP = "sub"
+        sys.argv.remove("--sub")
     steps = int(sys.argv[1]) if len(sys.argv) > 1 else 4000
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 0
     DM = int(sys.argv[3]) if len(sys.argv) > 3 else 32
@@ -193,8 +220,15 @@ def main():
     rng = np.random.default_rng(seed)
     opt = Momentum(lm.p, lr=0.02, momentum=0.9)
     t0 = time.time()
+    def one():
+        x = int(rng.integers(0, 100))
+        y = int(rng.integers(0, 100))
+        if OP == "sub" and y > x:
+            x, y = y, x
+        return x, y
+
     for step in range(1, steps + 1):
-        pairs = [(int(rng.integers(0, 100)), int(rng.integers(0, 100))) for _ in range(32)]
+        pairs = [one() for _ in range(32)]
         x, y = make_batch(pairs)
         loss, acc, grads = lm.loss_and_grads(x, y, unk=-1)
         opt.step(grads)
@@ -206,10 +240,13 @@ def main():
     n = 300
     for _ in range(n):
         a, b = int(ev.integers(0, 100)), int(ev.integers(0, 100))
-        ok += int(rebuild(predict(lm, a, b)) == a + b)
+        if OP == "sub" and b > a:
+            a, b = b, a
+        want = (a - b) if OP == "sub" else (a + b)
+        ok += int(rebuild(predict(lm, a, b)) == want)
     acc = 100.0 * ok / n
     print()
-    print("HELD-OUT: %d/%d exact = %.1f%% on 2-digit addition it has never seen" % (ok, n, acc))
+    print("HELD-OUT: %d/%d exact = %.1f%% on 2-digit %s it has never seen" % (ok, n, acc, "subtraction" if OP == "sub" else "addition"))
 
     outdir = os.path.join(ROOT, "app", "model")
     os.makedirs(outdir, exist_ok=True)
@@ -219,10 +256,15 @@ def main():
             "delim": DELIM, "stop": STOP, "pad": PAD, "noise0": NOISE0, "noise_n": N_NOISE,
             "d_model": DM, "layers": LAY, "heads": HDS, "d_mlp": 2 * DM, "emb_rank": 4,
             "params": lm.n_params(), "heldout_accuracy": round(acc, 2), "steps": steps, "seed": seed}
-    np.savez(os.path.join(outdir, "math1.npz"), **tensors, __meta__=np.array(json.dumps(meta)))
-    s1 = write_safetensors(os.path.join(outdir, "math1.safetensors"), tensors, meta)
-    s2 = write_gguf(os.path.join(outdir, "math1.gguf"), tensors, meta)
-    s3 = write_json_weights(os.path.join(outdir, "math1_weights.json"), tensors, meta)
+    np.savez(os.path.join(outdir, ("math1sub" if OP == "sub" else "math1") + ".npz"), **tensors, __meta__=np.array(json.dumps(meta)))
+    TAG = "math1sub" if OP == "sub" else "math1"
+    meta["task"] = ("2-digit subtraction with borrow" if OP == "sub" else "2-digit addition with written working")
+    s1 = write_safetensors(os.path.join(outdir, TAG + ".safetensors"), tensors, meta)
+    s2 = write_gguf(os.path.join(outdir, TAG + ".gguf"), tensors, meta)
+    s3 = write_json_weights(os.path.join(outdir, TAG + "_weights.json"), tensors, meta)
+    import shutil
+    os.makedirs(os.path.join(ROOT, "app", "models"), exist_ok=True)
+    shutil.copy(os.path.join(outdir, TAG + "_weights.json"), os.path.join(ROOT, "app", "models", TAG + ".glassnet"))
     print("exported: safetensors %s bytes | gguf %s bytes | json %s bytes | %d tensors"
           % (format(s1, ","), format(s2, ","), format(s3, ","), len(tensors)))
     # verify the containers read back
