@@ -556,3 +556,14 @@ step budget is nearly exhausted as a lever. Growing the distinct pool moved the 
 at 6,400 steps). ELEVENTH instrument bug: my flat-check compared last against best, and best IS last on a falling curve, so
 it printed FLATTENED on numbers that were still improving. Fixed to compare interval gains. Write-up:
 `docs/history/2026-11-25-data-plateau.md`. Next: capacity test (d=128 vs d=256 on the same pool and steps).
+
+
+## 2026-11-25 - CAPACITY IS NOT THE CONSTRAINT (fixed rerun, the earlier one was void)
+
+    d=128  5,476,816 params : 25,600 4.20204 | 51,200 4.12436
+    d=256 19,340,240 params : 25,600 4.18339 | 51,200 4.14131
+    P1/P2 NOT MET, FALSIFIER FIRED - 3.5x the parameters changed held-out by 0.017, the same size as GPU run-to-run noise.
+
+Levers ranked by measured effect: distinct data 3.445 > step budget 0.042 > width -0.017. Model size is closed as an avenue
+at this scale; the remaining hours go to generating distinct verifiable data. Write-up:
+`docs/history/2026-11-25-capacity-not-the-constraint.md`.
