@@ -579,3 +579,13 @@ hold, which is why lens/harness.py now owns one fixed split. 8 regression assert
 exp_data_scale.py's inherited verdict block (KeyError 6400 after valid numbers) - the argument for moving every experiment
 onto the harness rather than copying scripts forward. Write-up:
 `docs/history/2026-11-25-data-scale-and-harness.md`.
+
+
+## 2026-11-25 - the fair data test: 1M pool beats 200k by 0.485 at equal epochs
+
+    200,000 pool:  50,000 steps (2.00 epochs) -> 4.23065
+  1,000,000 pool: 250,000 steps (2.00 epochs) -> 3.74519   (difference -0.48546)
+
+Equal-steps comparisons were biased against bigger pools (1M was at 0.41 epochs when it "won" by 0.0607). Matched exposure
+makes the effect 8x larger. Both arms share one harness-owned held set, so these two numbers are comparable with each other
+and with nothing else. Write-up: `docs/history/2026-11-25-epoch-fair.md`.
