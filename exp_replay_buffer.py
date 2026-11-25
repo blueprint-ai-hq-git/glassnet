@@ -24,6 +24,7 @@ FALSIFIER: if buf512 retains less than 50%, replay needs the whole past and "con
 that would be the important finding, not a failure to hide.
 """
 import json
+import os
 import time
 
 import numpy as np
@@ -86,13 +87,17 @@ def main():
     print("  P4 buf4096 keeps B within 3 pts    : %s  (gap %+.1f)"
           % ("MET" if p4 else "NOT MET", 100 * (summary["buf4096"]["accB_mean"] - none_["accB_mean"])))
     print()
+    r512 = 100 * summary["buf512"]["retention_min"]
+    r0 = 100 * none_["retention_min"]
     if summary["buf512"]["retention_min"] < 0.50:
         print("  FALSIFIER FIRED: a 512-example buffer retains only %.1f%%. Replay needs the whole past, so continuous "
-              "learning costs growing memory - constant memory is FALSE for this design."
-              % (100 * summary["buf512"]["retention_min"]))
+              "learning costs growing memory - constant memory is FALSE for this design." % r512)
+    elif not p2:
+        print("  RETENTION_BELOW_BAR: 512 examples keep %.1f%% against %.1f%% with no replay, which is a large gain but MISSES "
+              "the pre-registered 80%% bar. The honest label is 'bounded memory helps, 512 is not enough', NOT 'solved'." % (r512, r0))
     else:
-        print("  CONSTANT MEMORY HOLDS: 512 replayed examples keep %.1f%% of the old skill, against %.1f%% with no replay."
-              % (100 * summary["buf512"]["retention_min"], 100 * none_["retention_mean"]))
+        print("  CONSTANT MEMORY HOLDS: 512 replayed examples keep %.1f%% of the old skill against %.1f%% with no replay, "
+              "meeting the bar." % (r512, r0))
     os.makedirs("lens/runs", exist_ok=True)
     with open("lens/runs/REPLAY-BUFFER.json", "w") as f:
         json.dump({"rows": res, "summary": summary, "seeds": SEEDS, "arms": [a[0] for a in ARMS],
