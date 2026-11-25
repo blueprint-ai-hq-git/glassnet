@@ -589,3 +589,16 @@ onto the harness rather than copying scripts forward. Write-up:
 Equal-steps comparisons were biased against bigger pools (1M was at 0.41 epochs when it "won" by 0.0607). Matched exposure
 makes the effect 8x larger. Both arms share one harness-owned held set, so these two numbers are comparable with each other
 and with nothing else. Write-up: `docs/history/2026-11-25-epoch-fair.md`.
+
+
+## 2026-11-25 - coverage price REPLICATED: 1,600 matched examples = 90.9% +/- 1.4
+
+    3 seeds (11,12,13), independent data and init, one shared held-out set of 500 pairs per class, 24,000 steps:
+      seed 11  100 -> 30.0%   400 -> 56.8%  1600 -> 89.8%
+      seed 12  100 -> 31.2%   400 -> 50.2%  1600 -> 92.8%
+      seed 13  100 -> 25.6%   400 -> 51.4%  1600 -> 90.0%
+    monotone on every seed; falsifier did not fire. `lens/runs/COVERAGE-SEEDS.out`
+
+The one number in this project a data budget can rest on. Width failed twice, hints and trace slots failed, curated boundary
+examples hurt by 46.8 points, steps alone bought 0.042. Replay solves forgetting (93.5 points lost -> 2.5). Write-up:
+`docs/history/2026-11-25-coverage-replicated.md`.
