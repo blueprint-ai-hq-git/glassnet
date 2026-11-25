@@ -547,3 +547,12 @@ had each spawned a duplicate wake and a duplicate report.
 Ten times more distinct data makes the same step budget improve instead of degrade. The long-run failures in this project's
 history were data exhaustion being blamed on capacity, depth or optimiser. Write-up:
 `docs/history/2026-11-25-data-exhaustion-confirmed.md`. Next: extend the 200k arm to 51,200 steps before any budget claim.
+
+
+## 2026-11-25 - 200k pool flattens: 25,600 4.18790 | 38,400 4.15636 | 51,200 4.14550
+
+Total gain over 25,600 extra steps: -0.04240, with interval gains 0.0315 then 0.0109 (3x collapse). Still falling but the
+step budget is nearly exhausted as a lever. Growing the distinct pool moved the curve down by far more (4.72662 -> 4.18625
+at 6,400 steps). ELEVENTH instrument bug: my flat-check compared last against best, and best IS last on a falling curve, so
+it printed FLATTENED on numbers that were still improving. Fixed to compare interval gains. Write-up:
+`docs/history/2026-11-25-data-plateau.md`. Next: capacity test (d=128 vs d=256 on the same pool and steps).
