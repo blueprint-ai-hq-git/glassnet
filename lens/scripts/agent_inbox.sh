@@ -55,6 +55,26 @@ recent=$(find lens/runs -maxdepth 1 -name '*.txt' -mmin -60 2>/dev/null | grep -
 [ -n "$recent" ] && grep -hE 'exit=([1-9][0-9]*)' $recent 2>/dev/null | tail -1 | grep -q . && \
   add "NON-ZERO EXIT (last hour): $(grep -hE 'exit=([1-9][0-9]*)' ${recent:-/dev/null} 2>/dev/null | tail -1)"
 [ "$vram" -lt 1500 ] && add "GPU OCCUPIED: only ${vram} MiB VRAM free - the queue is gated until it frees."
+# -------------------------------------------------------------------------------------------------
+# WAKE CHECK (2026-11-25). The six checks above watch the MACHINE. None of them watched the AGENT, which is
+# why nine disabled cron jobs went unnoticed for weeks: the machine was fine, the scripts were fine, and
+# nothing was ever waking the agent to do work. A silent agent must be an ALARM, not a default.
+# Every agent wake appends one line to WAKE-LEDGER.md. If the newest line is older than WAKE_LIMIT minutes,
+# the agent has stopped waking and this alerts on Telegram.
+LEDGER=lens/runs/WAKE-LEDGER.md
+WAKE_LIMIT=75
+wake_age=99999
+if [ -f "$LEDGER" ]; then
+  last_wake=$(grep -oE '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}' "$LEDGER" 2>/dev/null | tail -1)
+  if [ -n "$last_wake" ]; then
+    wake_age=$(( (now - $(date -d "$last_wake" '+%s' 2>/dev/null || echo "$now")) / 60 ))
+  fi
+fi
+if [ ! -f "$LEDGER" ]; then
+  add "AGENT NEVER WOKEN: WAKE-LEDGER.md does not exist. No agent run has recorded itself. This is the failure that wasted weeks (9 cron jobs disabled, last:None)."
+elif [ "$wake_age" -gt "$WAKE_LIMIT" ]; then
+  add "AGENT HAS NOT WOKEN FOR $((wake_age / 60))h$((wake_age % 60))m (limit ${WAKE_LIMIT}m, last ${last_wake:-unknown}). The machine may be fine and the work still stopped - check the cron job 'GlassNet autonomous work loop' is enabled and firing."
+fi
 echo "$oom" > "$STATE"
 # write the durable inbox: header always, alerts if any
 { echo "## $(date '+%F %H:%M')"; echo "trainers=$trainers queued=$queued newest_age=${age}min vram_free=${vram}MiB"; \
