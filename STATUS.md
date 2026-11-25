@@ -567,3 +567,15 @@ it printed FLATTENED on numbers that were still improving. Fixed to compare inte
 Levers ranked by measured effect: distinct data 3.445 > step budget 0.042 > width -0.017. Model size is closed as an avenue
 at this scale; the remaining hours go to generating distinct verifiable data. Write-up:
 `docs/history/2026-11-25-capacity-not-the-constraint.md`.
+
+
+## 2026-11-25 - data scale still pays at 5x, and the harness now exists
+
+    200,000 pool: 25,600 3.92173 | 51,200 3.79662  (2.05 epochs)
+  1,000,000 pool: 25,600 4.00662 | 51,200 3.73593  (0.41 epochs)  <- better by 0.0607 despite 5x less exposure
+
+Absolute values are NOT comparable with this morning's runs (different held-out token range); only within-run comparisons
+hold, which is why lens/harness.py now owns one fixed split. 8 regression assertions all pass. Bug 9 recurred in
+exp_data_scale.py's inherited verdict block (KeyError 6400 after valid numbers) - the argument for moving every experiment
+onto the harness rather than copying scripts forward. Write-up:
+`docs/history/2026-11-25-data-scale-and-harness.md`.
