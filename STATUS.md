@@ -513,3 +513,12 @@ before it runs again.
 GPU port, measured the same day: numpy 44.3 steps/s vs cupy 172.5 steps/s with BIT-IDENTICAL losses (diff 0.00e+00),
 3.90x end-to-end. Now testing whether that speed becomes accuracy: `lens/scripts/run_gpu_steps.sh`
 (`GPU-STEPS.json`), prediction written before running.
+
+
+## 2026-11-25 - step curve: my sampler bug caused a false "collapse" verdict
+
+First run looked like divergence after 3,200 steps (held-out 5.27 -> 7.23 at 6,400). It was my sampler cycling the same
+1,000 windows forever, so the model memorised them. Fixed with an epoch shuffle over 20,000 windows; the curve then
+descends cleanly: 200 6.17211, 400 5.56575, 800 5.41231, 1600 5.46428, 3200 5.25623, 6,400 5.13029. The earlier
+"steps alone will not do it" verdict is WITHDRAWN. Gains were still paying at 6,400, so the next point is 25,600.
+Cost on the verified cupy path: 6,400 steps in 10.3 s (624 steps/s). Write-up: `docs/history/2026-11-25-step-curve.md`.
