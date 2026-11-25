@@ -151,14 +151,23 @@ print("  P1 monotonic fall                : %s" % ("MET" if mono else "NOT MET")
 print("  P2 flattens after 3200           : %s  (1600->3200 %+.5f vs 3200->6400 %+.5f)"
       % ("MET" if g_3200_6400 < g_1600_3200 / 2 else "NOT MET", g_1600_3200, g_3200_6400))
 print("  P3 6400 steps reaches <= 4.90    : %s  (%.5f)" % ("MET" if curve[-1]["heldout"] <= 4.90 else "NOT MET", curve[-1]["heldout"]))
-if not mono or (gains.get(1600) is not None and (gains.get(1600) or 0) < 0.01):
-    print("\nOUTCOME: STEPS_ALONE_WILL_NOT_DO_IT - the curve stops paying early; data or architecture must change.")
-elif g_3200_6400 < g_1600_3200 / 2:
-    print("\nOUTCOME: DIMINISHING_RETURNS_CONFIRMED - steps pay roughly linearly early, then flatten after ~3200. "
-          "Budget for English must be measured per target, not assumed.")
+# VERDICT LOGIC, FIXED 2026-11-25. The old condition was:
+#     if not mono or (gains.get(1600) ... < 0.01):  -> "STEPS_ALONE_WILL_NOT_DO_IT"
+# so a single noise blip at 1600 steps fired the conclusion even though the last two intervals were still paying
+# (+0.20805 then +0.12530). It printed a withdrawn conclusion over correct numbers. Now the decision uses the LAST
+# interval only, and monotonicity is reported as information, never as the trigger.
+last_gain = gains[CHECKPOINTS[-1]]
+first_gain = gains[CHECKPOINTS[1]] or 0.0
+print("  monotonic fall (informational only) : %s" % ("yes" if mono else "no (a noise blip does not decide anything)"))
+print("  last interval gain                   : %+.5f  (materiality bar 0.02)" % last_gain)
+if last_gain < 0.02:
+    print("\nOUTCOME: STEPS_EXHAUSTED - the final interval bought less than 0.02, so more steps on this pool are not worth it.")
+elif last_gain < first_gain / 2:
+    print("\nOUTCOME: DIMINISHING_RETURNS - steps still pay (%+.5f last interval) but each doubling buys less than half "
+          "the previous one." % last_gain)
 else:
-    print("\nOUTCOME: STEPS_STILL_PAYING - gains had not flattened by 6400 steps, so the curve is longer than this test; "
-          "extend before drawing a budget.")
+    print("\nOUTCOME: STEPS_STILL_PAYING - the curve had not flattened by %d steps; extend before drawing a budget."
+          % CHECKPOINTS[-1])
 json.dump({"backend": dev, "curve": curve, "gains": {str(k): v for k, v in gains.items()}},
           open("lens/runs/STEP-CURVE.json", "w"), indent=1)
 print("\nsaved lens/runs/STEP-CURVE.json")
