@@ -536,3 +536,14 @@ gains keys that do not exist in this run, so its P1/P2 lines are invalid - only 
 
 Chain fix the same hour: `glassnet_chain.sh` now takes an flock before spawning an agent. Six stale wrappers for two labels
 had each spawned a duplicate wake and a duplicate report.
+
+
+## 2026-11-25 - DATA EXHAUSTION CONFIRMED (controlled, same steps, same seed, only distinct data differs)
+
+    pool  20,000 : 6400 4.72662 | 12800 5.71944 | 25600 7.64552   RISES
+    pool 200,000 : 6400 4.68625 | 12800 4.32718 | 25600 4.20032   falls
+    P1/P2/P3 all MET; gap at 25,600 steps +3.44520
+
+Ten times more distinct data makes the same step budget improve instead of degrade. The long-run failures in this project's
+history were data exhaustion being blamed on capacity, depth or optimiser. Write-up:
+`docs/history/2026-11-25-data-exhaustion-confirmed.md`. Next: extend the 200k arm to 51,200 steps before any budget claim.
