@@ -522,3 +522,17 @@ First run looked like divergence after 3,200 steps (held-out 5.27 -> 7.23 at 6,4
 descends cleanly: 200 6.17211, 400 5.56575, 800 5.41231, 1600 5.46428, 3200 5.25623, 6,400 5.13029. The earlier
 "steps alone will not do it" verdict is WITHDRAWN. Gains were still paying at 6,400, so the next point is 25,600.
 Cost on the verified cupy path: 6,400 steps in 10.3 s (624 steps/s). Write-up: `docs/history/2026-11-25-step-curve.md`.
+
+
+## 2026-11-25 - LONG step curve: held-out rises after 6,400 steps because the DATA is exhausted, not the optimiser
+
+    6,400 held-out 5.13246 | 12,800 6.39181 | 25,600 8.61263
+
+Sampler bug is fixed here (epoch shuffle over all 20,000 windows), so this is real: 25,600 steps x batch 8 = 204,800 draws
+over 20,000 windows is ~10 epochs, and the model is fitting windows instead of the task. Steps are NOT the binding
+constraint at this data volume; distinct data is. That points the next work at self-verified synthetic data, not a bigger
+step budget. Write-up: `docs/history/2026-11-25-step-curve-long.md`. Ninth instrument bug recorded: the verdict block read
+gains keys that do not exist in this run, so its P1/P2 lines are invalid - only the raw curve may be quoted.
+
+Chain fix the same hour: `glassnet_chain.sh` now takes an flock before spawning an agent. Six stale wrappers for two labels
+had each spawned a duplicate wake and a duplicate report.
