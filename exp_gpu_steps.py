@@ -40,7 +40,7 @@ raw_all = np.asarray(ids[:400000], dtype=np.int64)
 raw_all = np.where(raw_all < V, raw_all, 1)
 # train windows from the first 300k tokens; held-out from the last 100k. never overlap.
 rng = np.random.default_rng(1234)
-train_starts = rng.integers(0, 300000 - T - 2, size=4000)
+train_starts = rng.integers(0, 300000 - T - 2, size=10000)   # 800 steps x batch 8 = 6400 windows needed
 held_starts = rng.integers(300000, len(raw_all) - T - 2, size=128)
 
 
