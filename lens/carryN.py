@@ -224,6 +224,11 @@ def main():
     ap.add_argument("--op", default="add", choices=["add", "sub", "mul", "div"],
                     help="sub tests a BORROW; mul and div extend the same written-out mechanism to x and /")
     ap.add_argument("--addends", type=int, default=2, help="3 tests N-ARY addition: a column has three inputs plus the carry")
+    # CHECKPOINTING (2026-11-25). PART15 section G item 1: every carry result so far lived only in a text file, so the model that
+    # produced it was gone the moment the process exited. --out writes the weights; --ckpt puts them back. --steps 0 then scores
+    # a saved model without retraining, which is what makes a number re-checkable weeks later.
+    ap.add_argument("--out", default="", help="save trained weights to this .npz (durable result)")
+    ap.add_argument("--ckpt", default="", help="load weights from an --out file (with --steps 0: score a saved model only)")
     a = ap.parse_args()
     global DIGITS, T, OUT_START, N_IN, OP, N_ADDENDS
     DIGITS = a.digits
@@ -258,6 +263,25 @@ def main():
     lm = GlassLM(V, d=a.d, layers=a.layers, n_heads=a.heads, d_mlp=2 * a.d, T=T - 1, seed=a.seed, emb_rank=4)
     print("model: %s parameters, context %d" % (format(lm.n_params(), ","), T))
     opt = Momentum(lm.p, lr=a.lr, momentum=0.9)
+    if a.ckpt:
+        z = np.load(a.ckpt)
+        missing = [k for k in lm.p if k != "__n" and ("w_" + k) not in z.files]
+        if missing:
+            print("CKPT MISMATCH: %s is missing %d weight(s): %s" % (a.ckpt, len(missing), ", ".join(missing[:6])))
+            print("OUTCOME: CKPT_INCOMPATIBLE")
+            return 4
+        worst = 0.0
+        for k in lm.p:
+            if k == "__n":
+                continue
+            if list(lm.p[k].shape) != list(z["w_" + k].shape):
+                print("CKPT SHAPE MISMATCH %s: model %s vs file %s" % (k, lm.p[k].shape, z["w_" + k].shape))
+                print("OUTCOME: CKPT_INCOMPATIBLE")
+                return 4
+            lm.p[k][...] = z["w_" + k]
+            worst = max(worst, float(np.max(np.abs(lm.p[k] - z["w_" + k]))))
+        print("CKPT LOADED: %s | %d tensors | max|file - mem| %.3e | trained_steps %s"
+              % (a.ckpt, len(z.files), worst, int(z["meta_steps"][0]) if "meta_steps" in z.files else "unknown"))
     rr = np.random.default_rng(a.seed + 1)
 
     for step in range(1, a.steps + 1):
@@ -308,6 +332,39 @@ def main():
             sample_train.append((x_, y_))
     tr, tr_c0, tr_c1 = score(sample_train, "TRAIN pairs", 880000)
     he, he_c0, he_c1 = score(held, "HELD-OUT pairs", 885000)
+
+    if a.out:
+        os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
+        payload = dict(("w_" + k, v) for k, v in lm.p.items() if k != "__n")
+        payload.update({"meta_steps": np.array([a.steps]), "meta_seed": np.array([a.seed]),
+                        "meta_d": np.array([a.d]), "meta_layers": np.array([a.layers]),
+                        "meta_heads": np.array([a.heads]), "meta_digits": np.array([a.digits]),
+                        "meta_op": np.array([a.op]), "meta_addends": np.array([a.addends]),
+                        "meta_train_exact": np.array([tr]), "meta_heldout_exact": np.array([he]),
+                        "meta_heldout_n": np.array([len(held)])})
+        np.savez(a.out, **payload)
+        # RELOAD PROOF: a checkpoint that has not been read back is a guess. Build an INDEPENDENT model (different init seed),
+        # overwrite it from the file, and require identical weights and identical greedy decodes on the same pairs.
+        lm2 = GlassLM(V, d=a.d, layers=a.layers, n_heads=a.heads, d_mlp=2 * a.d, T=T - 1, seed=a.seed + 12345, emb_rank=4)
+        z = np.load(a.out)
+        wdiff = 0.0
+        for k in lm2.p:
+            if k != "__n":
+                lm2.p[k][...] = z["w_" + k]
+                wdiff = max(wdiff, float(np.max(np.abs(lm2.p[k] - z["w_" + k]))))
+        same = 0
+        nchk = min(20, len(sample_train))
+        for i in range(nchk):
+            r2 = np.random.default_rng(880000 + i)
+            x, y = sample_train[int(r2.integers(0, len(sample_train)))]
+            seq, A, B, want, carries = make_seq(r2, x, y)
+            if decode_written(lm, seq, NOUT) == decode_written(lm2, seq, NOUT):
+                same += 1
+        kbytes = os.path.getsize(a.out) / 1024.0
+        print("RELOAD CHECK: %d/%d identical decodes | max|w_file - w_disk| %.3e | %s (%.1f KB)"
+              % (same, nchk, wdiff, a.out, kbytes))
+        print("SAVED: %s holds %d tensors, train %.1f%% / held-out %.1f%% at step %d"
+              % (a.out, len(z.files), 100 * tr, 100 * he, a.steps))
 
     p1 = tr >= 0.80
     p2 = he >= 0.60

@@ -34,6 +34,15 @@ if pgrep -f "train_chat.py" > /dev/null || pgrep -f "train_copy_task.py" > /dev/
   exit 0
 fi
 
+# FORMAT GATE IN THE LAUNCH PATH (2026-11-25). Before this, a truncated prose sentence sitting on line 1 of
+# lens/runs/QUEUE.txt was executed as a command every ~360 s (bash: "syntax error near unexpected token `('",
+# status 2/INVALIDARGUMENT) and re-queued itself forever. The gate refuses the whole tick rather than launch prose.
+if ! python3 lens/scripts/check_queue_format.py > lens/runs/QUEUE-FORMAT-GATE-LAST.txt 2>&1; then
+  say "QUEUE FORMAT GATE FAILED: a queue line is prose, not an existing script. Nothing launched this tick."
+  sed -n '2,6p' lens/runs/QUEUE-FORMAT-GATE-LAST.txt | while read -r l; do say "  $l"; done
+  exit 0
+fi
+
 # queued scripts, in file order, that are not in the ledger
 next=""
 while read -r cand; do
@@ -41,7 +50,13 @@ while read -r cand; do
   grep -qxF "$cand" "$LEDGER" && continue
   [ -f "$cand" ] || { say "SKIP $cand (not a file)"; continue; }
   next="$cand"; break
-done < <(grep -oE 'lens/scripts/[A-Za-z0-9_.-]+\.sh' "$QUEUE" 2>/dev/null | awk '!seen[$0]++')
+# FORMAT-ONLY READING (2026-11-25 16:46). This used to be
+#   grep -oE 'lens/scripts/[A-Za-z0-9_.-]+\.sh' "$QUEUE"
+# i.e. it harvested script paths out of the WHOLE file, comments included. Measured consequence: at 16:40:54 it launched
+# lens/scripts/run_custom_arch_direct.sh and at 16:44:24 lens/scripts/run_decorr_cancel.sh, purely because those paths were
+# MENTIONED in a comment describing work that was deliberately NOT queued. A queue line is now the only thing that can start
+# work: field 1 before '|', comments and blank lines are documentation and nothing else. Same rule as check_queue_format.py.
+done < <(grep -vE '^[[:space:]]*#|^[[:space:]]*$' "$QUEUE" 2>/dev/null | awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/,"",$1); print $1}' | awk '!seen[$0]++')
 
 if [ -z "$next" ]; then
   say "IDLE: no queued script is pending (every lens/scripts/*.sh named in $QUEUE is already in $LEDGER)."
