@@ -488,3 +488,28 @@ three times the measurement noise and is what limits precision here. The headlin
 clean, the parameter count off the stored arrays is 3,811,534 in both seeds, and `best.npz` equals the epoch
 the log named. Write-ups: `docs/history/DATASCALE-RESULT.md` (seed 0) and
 `docs/history/DATASCALE-SEED1-RESULT.md` (seed 1).
+
+## 2026-11-25 - decorrelation FAILS its gate; custom-arch audit is PARTIAL
+
+Source: `lens/runs/chain_run-decorr-cancel-.out` and `lens/runs/chain_run-custom-arch-direct-.out`, both rc=0.
+Write-up: `docs/history/2026-11-25-decorr-and-customarch.md`.
+
+Decorrelation penalty, bar = top-8 positive concept suppliers carry >= 80% of positive supply:
+
+    arm              VAL ppl   VAL acc   concepts   top-8 positive supply   P1
+    ctrl (lam 0.0)   953.87    7.31%     25/36      72.3%                   FAIL
+    d02  (lam 0.2)   955.09    7.25%     25/36      70.7%                   FAIL
+
+It moved concentration the wrong way and cost ppl. Positive supply also fell 236.042 -> 62.767, so the penalty spread the
+margin out instead of concentrating it. Consistent with every earlier concept measurement here.
+
+Custom-arch audit (concept honesty, 4,000 windows): direct_on 4 PASS / 4 FAIL, direct_off 5 PASS / 3 FAIL. Two concepts
+fire essentially never (`mentions_art` 0.00000, `mentions_a_size` 0.00025) while scoring coin-flip AUROC.
+
+INSTRUMENT GAP: that script never printed its concept-share or held-out accuracy lines, so its P1 and P2 are UNREADABLE
+and are not inferred here. Only the audit (P3) is a result. Seventh instrument bug in the project; the script needs the fix
+before it runs again.
+
+GPU port, measured the same day: numpy 44.3 steps/s vs cupy 172.5 steps/s with BIT-IDENTICAL losses (diff 0.00e+00),
+3.90x end-to-end. Now testing whether that speed becomes accuracy: `lens/scripts/run_gpu_steps.sh`
+(`GPU-STEPS.json`), prediction written before running.
