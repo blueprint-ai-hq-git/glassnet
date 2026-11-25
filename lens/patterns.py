@@ -52,8 +52,14 @@ def auroc(scores, labels):
     return float((ranks[labels].sum() - len(pos) * (len(pos) + 1) / 2.0) / (len(pos) * len(neg)))
 
 
-def build_cards(net, examples, concepts, min_auroc=0.90, min_fire=0.01, top=3):
-    """examples: list of (a, b) pairs. concepts: dict name -> function(a, b) -> bool. Returns list of cards."""
+def build_cards(net, examples, concepts, min_auroc=0.90, min_fire=0.01, top=3, max_false_fire=0.15):
+    """examples: list of (a, b) pairs. concepts: dict name -> function(a, b) -> bool. Returns list of cards.
+
+    EXCLUSIVITY IS NOW PART OF THE NAMING BAR (2026-11-25). AUROC alone over-claims: three of five new names measured today
+    ranked their concept first at AUROC 1.000 and still fired on unrelated concepts 40-28% of the time, which is superposition
+    and AUROC cannot see it. A unit is named only if, in addition to ranking its concept first, it stays QUIET when that concept
+    is absent (false-fire rate at or below max_false_fire). A unit that ranks one concept first but also responds to others gets
+    those named on its card instead of a clean label it has not earned."""
     import exp_trace_carry as etc
     tokens = [[a // 10, a % 10, 10, b // 10, b % 10, 12] for a, b in examples]
     acts = hidden_activations(net, tokens)
@@ -67,11 +73,27 @@ def build_cards(net, examples, concepts, min_auroc=0.90, min_fire=0.01, top=3):
             if auc > best_auc:
                 best, best_auc = name, auc
         fire_rate = float((col > 0).mean())
-        honest = (best_auc >= min_auroc) and (min_fire <= fire_rate <= 0.99)
-        cards.append({"unit": unit, "name": best if honest else "UNNAMED",
+        fires = col > 0
+        best_lab = labels[best]
+        # EXCLUSIVITY: how often does this unit fire when the concept it is named after is ABSENT? AUROC cannot see this, and
+        # three of five top names failed exactly here today while scoring AUROC 1.000.
+        false_fire = float(fires[~best_lab].mean()) if bool((~best_lab).any()) else 1.0
+        catches = float(fires[best_lab].mean()) if bool(best_lab.any()) else 0.0
+        ranked = sorted(((round(auroc(col, lab), 4), nm) for nm, lab in labels.items()), reverse=True)
+        also = [nm for auc, nm in ranked[1:] if auc >= 0.80]
+        honest = (best_auc >= min_auroc) and (min_fire <= fire_rate <= 0.99) and (false_fire <= max_false_fire)
+        if honest:
+            label = best
+        elif best_auc >= min_auroc and also:
+            label = "UNNAMED (ranks %s first but also responds to %s)" % (best, ", ".join(also[:2]))
+        else:
+            label = "UNNAMED"
+        cards.append({"unit": unit, "name": label if honest else "UNNAMED", "display": label,
                       "auroc": round(best_auc, 4), "fire_rate": round(fire_rate, 4),
-                      "honest": bool(honest),
-                      "runner_up": sorted(((round(auroc(col, lab), 4), nm) for nm, lab in labels.items()), reverse=True)[:top]})
+                      "fires_when_concept_present": round(catches, 4),
+                      "fires_when_concept_absent": round(false_fire, 4),
+                      "also_responds_to": also[:3],
+                      "honest": bool(honest), "runner_up": ranked[:top]})
     return cards, acts
 
 
