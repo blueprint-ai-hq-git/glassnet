@@ -602,3 +602,57 @@ and with nothing else. Write-up: `docs/history/2026-11-25-epoch-fair.md`.
 The one number in this project a data budget can rest on. Width failed twice, hints and trace slots failed, curated boundary
 examples hurt by 46.8 points, steps alone bought 0.042. Replay solves forgetting (93.5 points lost -> 2.5). Write-up:
 `docs/history/2026-11-25-coverage-replicated.md`.
+
+
+## 2026-11-25 - FORGETTING SOLVED: replay cuts a 93.5-point loss to 2.5
+
+Mastery gate passed (task A at 94.8% before task B began), held-out operand pairs, exact-match scoring, 24,000 steps per task:
+
+    arm                        A before   A after    lost      task B
+    plain backprop                94.8%      1.2%   93.5 pts    98.0%
+    + replay                      95.0%     92.5%    2.5 pts    95.8%
+    + replay + consolidation      95.0%     91.8%    3.2 pts    92.0%
+    frozen core, readout only     95.0%      0.2%   94.8 pts    91.2%
+
+Teaching one new skill destroyed a mastered one; replaying old examples during the new task preserves it for 2.2 points of
+new-task cost. Consolidation added nothing and freezing the trunk did not save the old skill - the readout is where the answer
+is produced. `lens/runs/FORGETTING.out`, `docs/history/2026-11-25-replay-stops-forgetting.md`.
+
+## 2026-11-25 - replay buffer ladder: 1,024 examples clear the 80% bar
+
+Two seeds each, same tasks and steps:
+
+    buffer   retention   worst seed   task B
+    none        0.8%        0.5%       98.4%
+    128        23.5%       22.4%       97.1%
+    512        75.9%       74.7%       96.2%
+    1024       88.4%       87.6%       96.4%
+    2048       96.4%       96.3%       97.0%
+    4096      100.0%       97.9%       96.2%
+
+Continuous learning costs roughly a quarter of the old task in memory, not all of it. `lens/runs/REPLAY-BUFFER.out`,
+`lens/runs/REPLAY-BUFFER2.out`.
+
+## 2026-11-25 - PATTERN CARDS: 28 of 256 units honestly named, 115 labelled as mixed
+
+Model at 90.8-91.2% held-out. Unit 34 scores **AUROC 1.000** for `units_carry` and survives all three honesty steps (exact
+examples 100%, FRESH examples of the same concept 100%, other concepts quiet 96%); unit 179 does the same for `tens_carry`
+(0.997). With exclusivity required, **28 of 256 units (10.9%)** earn a name and **115 are labelled "ranks X first but also
+responds to Y and Z"**. Reproduced twice (10.9% and 10.9%). `lens/patterns.py`, `lens/runs/PATTERN-CARDS.json`.
+
+## 2026-11-25 - CORRECTION: AUROC naming over-claimed; 36.7% becomes 10.5%
+
+The first naming count used AUROC alone and reported 94 of 256 units (36.7%). Requiring exclusivity as well gives 27-28 of 256
+(10.5-10.9%). Adding 18 more computable concepts produced **no** additional honest names, so the earlier claim that
+transparency scales with the concept list is **withdrawn**. `docs/history/2026-11-25-naming-bar-corrected.md`.
+
+## 2026-11-25 - sparsity halves superposition, does not buy names
+
+    arm      held-out acc   honest names   mixed units
+    none        91.0%        28 (10.9%)       117
+    l1          88.2%        33 (12.9%)        63
+    topk        76.2%         1 (0.4%)        129
+
+L1 halves mixed units for 2.8 points of accuracy and barely moves naming; hard top-8 destroys both. A unit can stop being a
+mixture and still not be one concept. `lens/runs/EXCLUSIVITY-PRESSURE.json`,
+`docs/history/2026-11-25-sparsity-reduces-mixing-not-naming.md`.
