@@ -134,7 +134,22 @@ def main():
     if high:
         print("  P2 advantage under 3 pts at %s : %s  (%+.1f pts)"
               % (high, "MET" if all(abs(gains[n]) < 0.03 for n in high) else "NOT MET", 100 * gains[high[-1]]))
-    if gains and all(abs(g) < 0.03 for g in gains.values()):
+    # SEVENTH VERDICT BUG, fixed here: this printed "FALSIFIER FIRED: guaranteed representation buys nothing" on arms whose
+    # realised subtype counts were IDENTICAL or within 3 examples. When the two arms draw the same mixture, no outcome can
+    # test representation - the honest label is INADEQUATE_TEST, never a falsified hypothesis.
+    identical = []
+    for n in NS:
+        rc = [x["subtypes"] for x in rows if x["arm"] == "random" and x["n"] == n][0]
+        sc = [x["subtypes"] for x in rows if x["arm"] == "stratified" and x["n"] == n][0]
+        diff = sum(abs(rc.get(k, 0) - sc.get(k, 0)) for k in set(rc) | set(sc))
+        if diff <= 3:
+            identical.append((n, diff))
+    if identical:
+        print("\n  INADEQUATE_TEST: at %s the two arms drew effectively the same mixture (total subtype count difference %s), "
+              "so this run cannot test whether representation matters. NOT a falsification - an underpowered comparison. To "
+              "test it properly, random sampling must be given a real chance to miss a subtype: very low counts, or a much "
+              "rarer case." % ([x[0] for x in identical], [x[1] for x in identical]))
+    elif gains and all(abs(g) < 0.03 for g in gains.values()):
         print("\n  FALSIFIER FIRED: guaranteed representation buys nothing at any count. Plain random volume from the natural "
               "distribution is all that matters.")
     elif low_ok and low:
