@@ -25,6 +25,16 @@ STATUS="lens/runs/${NAME}.status"
 LOCK="lens/runs/.gpu.lock"
 DONE="lens/runs/${NAME}.DONE"
 
+# FOURTH GUARANTEE, added after a real job was SIGTERMed 26s in by the very shell that launched it: when GPU_JOB_DETACH=1 this
+# wrapper re-executes itself under setsid in a new session, so it cannot be killed by the death of the parent shell or by the
+# tool call that started it. Without this, "launched" and "still running" are not the same statement.
+if [ "${GPU_JOB_DETACH:-0}" = "1" ]; then
+  GPU_JOB_DETACH=0 setsid bash "$0" "$NAME" "$SCRIPT" "$@" < /dev/null >> "lens/runs/${NAME}.launcher.log" 2>&1 &   # bash "$0": the script is not executable, and setsid failed on it exactly that way
+  printf '%s | DETACHED | %s | new session, parent %s\n' "$(date '+%F %T')" "$SCRIPT" "$$" >> "$STATUS"
+  echo "detached under setsid; status in $STATUS"
+  exit 0
+fi
+
 exec 9>"$LOCK"
 if ! flock -n 9; then
   printf '%s | REFUSED | %s | another GPU job holds the lock\n' "$(date '+%F %T')" "$SCRIPT" >> "$STATUS"
