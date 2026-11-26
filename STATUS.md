@@ -656,3 +656,16 @@ transparency scales with the concept list is **withdrawn**. `docs/history/2026-1
 L1 halves mixed units for 2.8 points of accuracy and barely moves naming; hard top-8 destroys both. A unit can stop being a
 mixture and still not be one concept. `lens/runs/EXCLUSIVITY-PRESSURE.json`,
 `docs/history/2026-11-25-sparsity-reduces-mixing-not-naming.md`.
+
+
+## 2026-11-26 - the brain ideas in the training loop COST loss and accuracy at 8,000 vocabulary (3 seeds)
+
+    arm     held-out loss        accuracy        distinct predicted tokens
+    plain   5.4407 +/- 0.0149    14.22 +/- 0.23%     23
+    brain   6.9035 +/- 0.0243    11.53 +/- 0.49%    153
+
+Brain ideas = 12 named concepts trained as outputs from step one, replay of half of every batch, coverage-stratified draws.
+Same architecture (concept layer + direct route, tied embeddings), same fresh-example budget, three seeds each. The method pays
+**1.46 nats and 2.68 accuracy points** for six times the output variety, with standard deviations of 0.015-0.024 nats, so it is
+not seed noise. An earlier single-seed gain of +0.0837 nats at 2,000 vocabulary **did not replicate** and that claim is
+withdrawn. `lens/runs/BRAIN-METHOD.json`, `docs/history/2026-11-26-brain-method-fails-at-scale.md`.
