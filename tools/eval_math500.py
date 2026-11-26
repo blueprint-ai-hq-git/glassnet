@@ -27,7 +27,7 @@ except Exception:
 
 CK = sys.argv[1] if len(sys.argv) > 1 else PROJ + "/lens/runs/chat/math_explain_v2_ep3.npz"
 VOCAB_DIR = sys.argv[2] if len(sys.argv) > 2 else PROJ + "/data/math/prepared_v2"
-W = 32
+W = int(os.environ.get("EVAL_W", "32"))
 MAXNEW = int(os.environ.get("EVAL_MAXNEW", "120"))
 BATCH = int(os.environ.get("EVAL_BATCH", "100"))
 OUT = PROJ + "/lens/runs/MATH500-EVAL.json"
