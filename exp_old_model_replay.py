@@ -117,8 +117,21 @@ def data(V, W):
     rng = np.random.default_rng(9)
     ts = rng.integers(0, len(tr) - W - 2, size=int(os.environ.get("OLD_TRAINW", "6000")))
     wins = np.stack([tr[s:s + W] for s in ts]); ys = np.array([tr[s + W] for s in ts])
-    hs = rng.integers(0, len(he) - W - 2, size=int(os.environ.get("OLD_HELDW", "4000")))
-    hw = np.stack([he[s:s + W] for s in hs]); hy = np.array([he[s + W] for s in hs])
+    # CANONICAL HELD-OUT SET: drawn once from its OWN generator and cached, so every run in every arm is scored on the
+    # same 4,000 windows. Before this, the training draw consumed the shared generator first, so a run with a different
+    # number of training windows got different held-out windows and its loss was not comparable to any other run.
+    cache = P + "/lens/runs/OLD-HELDOUT-CANONICAL.npz"
+    nheld = int(os.environ.get("OLD_HELDW", "4000"))
+    if os.path.exists(cache):
+        z = np.load(cache)
+        hw, hy = z["hw"], z["hy"]
+        print("held-out: CANONICAL cached set, %d windows (identical for every arm and every run)" % len(hw))
+    else:
+        hrng = np.random.default_rng(20261126)
+        hs = hrng.integers(0, len(he) - W - 2, size=nheld)
+        hw = np.stack([he[s:s + W] for s in hs]); hy = np.array([he[s + W] for s in hs])
+        np.savez_compressed(cache, hw=hw, hy=hy)
+        print("held-out: created the CANONICAL cached set, %d windows, saved to lens/runs/OLD-HELDOUT-CANONICAL.npz" % len(hw))
     return wins, ys, hw, hy
 
 
@@ -135,7 +148,8 @@ def main():
           % (base_nats, 100 * base_acc), flush=True)
     print()
     out = {"before": {"nats": base_nats, "acc": base_acc}, "arms": {}}
-    for use_replay in (False, True):
+    arms = [False] if os.environ.get("OLD_ARMS", "both") == "plain" else [False, True]
+    for use_replay in arms:
         for sd in SEEDS:
             net = OldModel(cfg, w)                       # identical starting weights every time
             rng = np.random.default_rng(sd)
@@ -182,6 +196,13 @@ def main():
     for arm, rows in out["arms"].items():
         summ[arm] = {"nats": float(np.mean([r["nats"] for r in rows])), "acc": float(np.mean([r["acc"] for r in rows]))}
         print("  %-9s mean : %.4f nats | accuracy %.2f%%" % (arm, summ[arm]["nats"], 100 * summ[arm]["acc"]))
+    if "replay" not in summ:
+        print("  single-arm run: comparison is against BEFORE only: %+.4f nats, %+.2f accuracy points"
+              % (base_nats - summ["no_replay"]["nats"], 100 * (summ["no_replay"]["acc"] - base_acc)))
+        out["summary"] = summ
+        with open(P + "/lens/runs/OLD-MODEL-REPLAY" + os.environ.get("OLD_TAG", "") + ".json", "w") as f:
+            json.dump(out, f, indent=1)
+        raise SystemExit(0)
     gap = 100 * (summ["replay"]["acc"] - summ["no_replay"]["acc"])
     dloss = summ["no_replay"]["nats"] - summ["replay"]["nats"]
     print("  replay advantage: %+.2f accuracy points, %+.4f nats" % (gap, dloss))
@@ -191,7 +212,8 @@ def main():
     else:
         print("  TRANSFERRED: replay is worth %+.2f accuracy points on the real 47.5M model too." % gap)
     out["summary"] = summ
-    with open(P + "/lens/runs/OLD-MODEL-REPLAY.json", "w") as f:
+    outfile = P + "/lens/runs/OLD-MODEL-REPLAY" + os.environ.get("OLD_TAG", "") + ".json"
+    with open(outfile, "w") as f:
         json.dump(out, f, indent=1)
     print("\nsaved lens/runs/OLD-MODEL-REPLAY.json")
 
