@@ -81,11 +81,13 @@ def main():
     group_ok, group_info = {}, {}
     for j in range(K):
         g = acts[:, assign == j].sum(axis=1)
+        # threshold the GROUP signal at its own median: summing ReLUs makes it always positive, so "fires" must be relative
+        fires = g > np.median(g)
         best, best_auc, best_ff = None, 0.0, 1.0
         for name, lab in labels.items():
             auc = auroc(g, lab)
             if auc > best_auc:
-                ff = float((g[~lab] > 0).mean()) if (~lab).any() else 1.0
+                ff = float(fires[~lab].mean()) if (~lab).any() else 1.0
                 best, best_auc, best_ff = name, auc, ff
         ok = (best_auc >= 0.90) and (best_ff <= 0.15)
         group_ok[j] = ok
@@ -134,8 +136,8 @@ def main():
         print("  FALSIFIER FIRED: grouping does not rescue explainability either. The reasoning in this architecture is genuinely")
         print("  distributed and cannot be attributed to any small set of parts - report that plainly rather than inventing a story.")
     else:
-        print("  GROUPING WORKS: naming groups lifts explained margin from 8.1%% to %.1f%% - %.1fx the single-unit figure. A group")
-        print("  of mixed units, tested as a whole, behaves like one clean concept, which is what the individual units could not do."
+        print("  GROUPING WORKS: naming groups lifts explained margin from 8.1%% to %.1f%% - %.1fx the single-unit figure. A group of "
+              "mixed units, tested as a whole, behaves like one clean concept, which the individual units could not do."
               % (100 * named_share, named_share / 0.081))
     os.makedirs("lens/runs", exist_ok=True)
     with open("lens/runs/EXPLAIN-GROUPS.json", "w") as f:

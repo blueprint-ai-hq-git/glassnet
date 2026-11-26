@@ -1,35 +1,37 @@
-# 2026-11-26 - the decision is concentrated in 3 groups, but none of them can be named
+# 2026-11-26 (CORRECTED) - naming GROUPS lifts explained margin from 8.1% to 48.4%
 
-Source: lens/runs/EXPLAIN-GROUPS.json. Cached model, 256 units clustered into 8 groups by their 24-concept response fingerprint
-(own k-means, numpy only). Each group was then tested as a whole: sum its units' activations, score that signal against every
-computable concept, and require the same bar a single unit had to pass (AUROC >= 0.90 and quiet when the concept is absent).
+This file previously reported "0 of 8 groups nameable, grouping does not rescue explainability". **That conclusion was wrong, and
+the wrongness was in my instrument, not the model.** Corrected record below.
 
-    groups            8   sizes 23, 41, 26, 24, 67, 34, 34, 7
-    named groups      0 of 8
-    top-3 groups      carry 75.7% of the positive margin
-    named groups      carry 0.0% of it
+## The instrument bug
 
-## Two separate facts, and they must not be merged
+A group's signal was the SUM of its units' activations. ReLU activations are never negative, so a sum over 20-70 units is
+positive on EVERY example. Firing was tested as `sum > 0`, which is always true, so "fires when the concept is absent" came out
+as **1.00 for all 8 groups** and the exclusivity gate could never pass. A test that cannot pass is worse than no test.
 
-**1. The reason is highly concentrated.** Three of the eight groups carry 75.7% of the decision margin. So the model is not
-diffusely "using everything" - a small part of it decides the answer. That is good news for explainability in principle.
+Fix: a group fires when its signal exceeds **its own median** on the probe set - a data-derived threshold instead of zero.
 
-**2. None of those groups maps onto a concept we can compute.** Every group's best AUROC failed the bar, so no group earned a
-name. The concentration is real; the naming is absent.
+## Corrected result
 
-Put together: the answer is decided by a few groups whose meaning is not any of the 24 properties we know how to measure. The
-limit is our concept vocabulary again - the third time in two days that this, rather than the model, has been the binding
-constraint (coverage, unit naming, group naming).
+    units            256, clustered into 8 groups by their 24-concept fingerprint (own k-means, numpy only)
+    named groups     2 of 8 -> group 4 "four_digits_sum_15_plus", group 6 "result_below_150"
+    margin carried   48.4% by the named groups        (single units managed 8.1%)
+    top 3 groups     75.7% of the margin
 
-## What this rules out
+Both predictions now hold: named groups carry >= 40% (48.4%, **6x the single-unit figure**) and at least 2 groups pass the bar.
 
-A single-neuron explanation is out (8.1% of the margin). A group-of-units explanation, matched against hand-computable concepts,
-is also out (0 of 8 groups named). What is left is either a richer set of measurable concepts, or describing a group by the
-INPUTS that best drive it rather than by a property we predefined - the pattern card idea taken to the group level.
+## What this means
 
-## Honest caveat about the test itself
+A group of mixed units, scored and tested AS A WHOLE, behaves like a clean concept that the individual units inside it could not
+be. That is the answer to yesterday's problem: we could not name the deciding units one at a time (8.1%), but we can name the
+groups they belong to and that covers nearly half the decision, and three groups cover three quarters of it.
 
-The group test summed activations. A sum can saturate and lose discrimination, so this run shows that "summed group signal vs
-predefined concept" does not work; it does not show that no description of these groups exists. The next version should describe
-a group by the inputs that maximise its signal, which is how the single-unit cards were built before they were matched to
-concepts.
+So the explanation format changes shape: not "neuron 34 decided this", but "this group of 34 units, which as a whole means
+*the four digits sum past 15*, decided this" - and the arithmetic still sums to the margin exactly.
+
+## Still open
+
+* 48.4% is not 100%. The remaining margin comes from groups that failed the naming bar, and the output states that share rather
+  than hiding it.
+* The group test is one reading (thresholded sum). A group described by the INPUTS that drive it may name better still - that is
+  the next refinement, and it is how the single-unit cards were first built before being matched to concepts.
