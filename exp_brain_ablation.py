@@ -77,10 +77,16 @@ def run(flags, seed):
     return {"nats": hl, "acc": hacc, "distinct": hdist, "seconds": time.time() - t0, "steps": steps}
 
 
-ARMS = [("plain", {"concept": 0, "replay": 0, "coverage": 0}),
-        ("concept", {"concept": 1, "replay": 0, "coverage": 0}),
-        ("replay", {"concept": 0, "replay": 1, "coverage": 0}),
-        ("coverage", {"concept": 0, "replay": 0, "coverage": 1})]
+ALL_ARMS = {"plain": {"concept": 0, "replay": 0, "coverage": 0},
+            "concept": {"concept": 1, "replay": 0, "coverage": 0},
+            "replay": {"concept": 0, "replay": 1, "coverage": 0},
+            "coverage": {"concept": 0, "replay": 0, "coverage": 1},
+            "replay+concept": {"concept": 1, "replay": 1, "coverage": 0},
+            "replay+coverage": {"concept": 0, "replay": 1, "coverage": 1},
+            "concept+coverage": {"concept": 1, "replay": 0, "coverage": 1},
+            "all_three": {"concept": 1, "replay": 1, "coverage": 1}}
+_pick = os.environ.get("BRAIN_ARMS", "plain,concept,replay,coverage").split(",")
+ARMS = [(nm, ALL_ARMS[nm]) for nm in _pick if nm in ALL_ARMS]
 
 
 def main():
@@ -104,22 +110,28 @@ def main():
               % (name, out[name]["nats"], out[name]["sd"], 100 * out[name]["acc"], 100 * out[name]["acc_sd"],
                  out[name]["distinct"]), flush=True)
         print()
-    base = out["plain"]["nats"]
+    base = out.get("plain", {}).get("nats", None)
+    if base is None:
+        print('  NOTE: no plain arm in this run, so comparisons below are absolute, not deltas.')
+        base = float('nan')
     print("=== VERDICT: cost of each mechanism alone, against plain %.4f nats ===" % base)
-    for name, _ in ARMS[1:]:
+    for name, _ in ARMS:
+        if name == "plain":
+            continue
         delta = out[name]["nats"] - base
         verdict = "costs" if delta > 0.05 else ("helps" if delta < -0.05 else "neutral")
         print("  %-9s %+.4f nats vs plain  -> %s" % (name, delta, verdict))
-    worst = max(ARMS[1:], key=lambda a: out[a[0]]["nats"])
+    worst = max([a for a in ARMS if a[0] != "plain"], key=lambda a: out[a[0]]["nats"])
     print()
-    if all(out[n]["nats"] - base <= 0.05 for n, _ in ARMS[1:]):
+    if all(out[n]["nats"] - base <= 0.05 for n, _ in ARMS if n != "plain"):
         print("  FALSIFIER FIRED: no single mechanism costs more than 0.05 nats, so the 1.46-nat loss comes from their "
               "INTERACTION, not from any one part. The combination must be tested as a whole.")
     else:
         print("  THE COST IS LOCALISED: %s on its own costs %+.4f nats. That is the mechanism to change before anything else is "
               "retried." % (worst[0], out[worst[0]]["nats"] - base))
     os.makedirs(bm.P + "/lens/runs", exist_ok=True)
-    with open(bm.P + "/lens/runs/BRAIN-ABLATION.json", "w") as f:
+    outpath = bm.P + "/lens/runs/BRAIN-ABLATION.json" if "plain" in out else bm.P + "/lens/runs/BRAIN-INTERACTION.json"
+    with open(outpath, "w") as f:
         json.dump({"arms": out, "V": V, "steps": STEPS, "seeds": SEEDS}, f, indent=1)
     print("\nsaved lens/runs/BRAIN-ABLATION.json")
 
