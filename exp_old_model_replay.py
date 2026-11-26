@@ -109,14 +109,15 @@ class OldModel:
 
 
 def data(V, W):
-    ids = np.asarray(np.load(IDS, mmap_mode="r")[:400000], dtype=np.int64)
+    POOL = int(os.environ.get("OLD_POOL", "400000"))
+    ids = np.asarray(np.load(IDS, mmap_mode="r")[:POOL if POOL > 0 else None], dtype=np.int64)
     ids = np.where(ids < V, ids, 1)
     he = ids[int(len(ids) * 0.9):]
     tr = ids[:int(len(ids) * 0.9)]
     rng = np.random.default_rng(9)
-    ts = rng.integers(0, len(tr) - W - 2, size=6000)
+    ts = rng.integers(0, len(tr) - W - 2, size=int(os.environ.get("OLD_TRAINW", "6000")))
     wins = np.stack([tr[s:s + W] for s in ts]); ys = np.array([tr[s + W] for s in ts])
-    hs = rng.integers(0, len(he) - W - 2, size=4000)
+    hs = rng.integers(0, len(he) - W - 2, size=int(os.environ.get("OLD_HELDW", "4000")))
     hw = np.stack([he[s:s + W] for s in hs]); hy = np.array([he[s + W] for s in hs])
     return wins, ys, hw, hy
 
