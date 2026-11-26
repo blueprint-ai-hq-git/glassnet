@@ -116,7 +116,7 @@ def data(V, W):
     tr = ids[:int(len(ids) * 0.9)]
     rng = np.random.default_rng(9)
     ts = rng.integers(0, len(tr) - W - 2, size=int(os.environ.get("OLD_TRAINW", "6000")))
-    wins = np.stack([tr[s:s + W] for s in ts]); ys = np.array([tr[s + W] for s in ts])
+    wins = np.stack([tr[s:s + W] for s in ts]).astype(np.int32); ys = np.array([tr[s + W] for s in ts], dtype=np.int32)
     # CANONICAL HELD-OUT SET: drawn once from its OWN generator and cached, so every run in every arm is scored on the
     # same 4,000 windows. Before this, the training draw consumed the shared generator first, so a run with a different
     # number of training windows got different held-out windows and its loss was not comparable to any other run.
@@ -129,7 +129,7 @@ def data(V, W):
     else:
         hrng = np.random.default_rng(20261126)
         hs = hrng.integers(0, len(he) - W - 2, size=nheld)
-        hw = np.stack([he[s:s + W] for s in hs]); hy = np.array([he[s + W] for s in hs])
+        hw = np.stack([he[s:s + W] for s in hs]).astype(np.int32); hy = np.array([he[s + W] for s in hs], dtype=np.int32)
         np.savez_compressed(cache, hw=hw, hy=hy)
         print("held-out: created the CANONICAL cached set, %d windows, saved to lens/runs/OLD-HELDOUT-CANONICAL.npz" % len(hw))
     return wins, ys, hw, hy
