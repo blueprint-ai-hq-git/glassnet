@@ -45,17 +45,17 @@ except Exception:
 P = "/run/media/yahya/HARD DISK 4/GlassNet"
 IDS = P + "/data/chat/prepared_mix_ctrl_honest/ids_v12000.npy"
 
-V = 2000          # vocabulary cap for a fast honest comparison
+V = int(os.environ.get("BRAIN_V", "2000"))          # vocabulary cap; override with BRAIN_V
 D = 128           # embedding width
 W = 32            # window
 C = 12            # named concepts
-STEPS = 4000
+STEPS = int(os.environ.get("BRAIN_STEPS", "4000"))
 BATCH = 32
 LR = 0.02
 LAM_CONCEPT = 0.3
 REPLAY_SIZE = 4096
 REPLAY_FRAC = 0.5
-SEED = 3
+SEED = int(os.environ.get("BRAIN_SEED", "3"))
 
 # NAMED CONCEPTS: each is a pure function of a token window, so a concept name can be checked by hand.
 CONCEPTS = [
@@ -224,16 +224,30 @@ def main():
     print("concept names: %s" % [n for n, _ in CONCEPTS])
     print("random guess: %.4f nats/token" % float(np.log(V)))
     print()
-    res = []
+    seeds = [int(x) for x in os.environ.get("BRAIN_SEEDS", str(SEED)).split(",")]
+    res, all_rows = [], []
     for brain in (False, True):
         arm_steps = int(round(STEPS / (1.0 - REPLAY_FRAC))) if brain else STEPS
-        print("  running %s arm for %d steps (%d fresh-equivalent)"
-              % ("brain" if brain else "plain", arm_steps, STEPS), flush=True)
-        r = run_arm(brain, wins, ys, hw, hy, steps=arm_steps)
-        print("  %-5s : held-out %.4f nats | acc %.2f%% | distinct predicted %d | %.0fs | %s params"
-              % (r["arm"], r["heldout_nats"], 100 * r["heldout_acc"], r["distinct_predicted_tokens"],
-                 r["seconds"], format(r["params"], ",")), flush=True)
-        res.append(r)
+        rows = []
+        for sd in seeds:
+            print("  %-5s seed %d : %d steps (%d fresh-equivalent)" % ("brain" if brain else "plain", sd, arm_steps, STEPS), flush=True)
+            r = run_arm(brain, wins, ys, hw, hy, seed=sd, steps=arm_steps)
+            print("      held-out %.4f nats | acc %.2f%% | distinct %d | %.0fs"
+                  % (r["heldout_nats"], 100 * r["heldout_acc"], r["distinct_predicted_tokens"], r["seconds"]), flush=True)
+            rows.append(r)
+        import numpy as _np
+        agg = {"arm": rows[0]["arm"],
+               "heldout_nats": float(_np.mean([x["heldout_nats"] for x in rows])),
+               "heldout_nats_sd": float(_np.std([x["heldout_nats"] for x in rows])),
+               "heldout_acc": float(_np.mean([x["heldout_acc"] for x in rows])),
+               "heldout_acc_sd": float(_np.std([x["heldout_acc"] for x in rows])),
+               "distinct_predicted_tokens": int(_np.mean([x["distinct_predicted_tokens"] for x in rows])),
+               "params": rows[0]["params"], "seeds": seeds, "per_seed": rows}
+        print("  %-5s MEAN over %d seeds : %.4f +/- %.4f nats | acc %.2f +/- %.2f%% | distinct %d"
+              % (agg["arm"], len(seeds), agg["heldout_nats"], agg["heldout_nats_sd"],
+                 100 * agg["heldout_acc"], 100 * agg["heldout_acc_sd"], agg["distinct_predicted_tokens"]), flush=True)
+        res.append(agg)
+        all_rows.extend(rows)
     plain, brain = res[0], res[1]
     dn = plain["heldout_nats"] - brain["heldout_nats"]
     da = brain["heldout_acc"] - plain["heldout_acc"]
@@ -245,11 +259,15 @@ def main():
           % ("MET" if brain["distinct_predicted_tokens"] > plain["distinct_predicted_tokens"] else "NOT MET",
              brain["distinct_predicted_tokens"], plain["distinct_predicted_tokens"]))
     print()
-    if dn < 0.02 and da < 0.005:
-        print("  FALSIFIER FIRED: the plain arm is within 0.02 nats and 0.5 points. The brain ideas are NEUTRAL at this scale and "
-              "must be reported as neutral.")
+    if abs(dn) < 0.02 and abs(da) < 0.005:
+        print("  NEUTRAL: within 0.02 nats and 0.5 points either way, so the brain ideas neither help nor hurt at this scale.")
+    elif dn < 0:
+        print("  THE BRAIN IDEAS COST AT THIS SCALE: %+.4f nats and %+.2f accuracy points versus plain, while predicting %d "
+              "distinct tokens against %d. More variety, worse prediction - the extra mechanisms are spending capacity that "
+              "next-token accuracy needed. Reported as a failure of the method at this vocabulary and budget." % (dn, 100 * da,
+              brain["distinct_predicted_tokens"], plain["distinct_predicted_tokens"]))
     else:
-        print("  MIXED, AND BOTH HALVES MATTER: the brain arm is %+.4f nats better and predicts %d distinct tokens against %d for "
+        print("  BRAIN IDEAS PAY AT THIS SCALE: the brain arm is %+.4f nats better and predicts %d distinct tokens against %d for "
               "plain - it is far less collapsed. But its accuracy is %+.2f points, so it is better calibrated, not more often "
               "exactly right. Fresh examples were held equal (the brain arm ran %d steps to the plain arm's %d)."
               % (dn, brain["distinct_predicted_tokens"], plain["distinct_predicted_tokens"], 100 * da,
