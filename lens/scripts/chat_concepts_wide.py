@@ -17,7 +17,7 @@ conversation is about. No concept was added because it looked like it would help
 import json
 import os
 
-PROJ = "/run/media/yahya/HARD DISK 4/GlassNet"
+PROJ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SPEC = os.path.join(PROJ, "lens", "runs", "chat", "concept_spec_wide.json")
 
 DEFS = {
@@ -84,7 +84,7 @@ def build(vocab, ids, train_mask, min_support=0.005, windows=None):
     unit = windows if (windows is not None and len(windows)) else ids[train_mask]
     concepts, spec, dropped = [], [], []
     for name, words in DEFS.items():
-        tid = [vmap[w] for w in words if w in vmap]
+        tid = [vmap[w] for w in words if w in vmap] or [vmap[" " + w] for w in words if (" " + w) in vmap]
         if not tid:
             dropped.append({"name": name, "reason": "no token in vocab"})
             continue

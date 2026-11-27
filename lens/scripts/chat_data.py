@@ -63,6 +63,21 @@ def tokenize(text):
 
 def load_conversations():
     """Yield `chosen` conversations as raw text."""
+    if os.environ.get("CD_EXTRA", "0") == "1":
+        extra = os.path.join(CH, "oasst2_en_conversations.jsonl.gz")
+        if os.path.exists(extra):
+            n = 0
+            with gzip.open(extra, "rt") as f:
+                for line in f:
+                    try:
+                        d = json.loads(line)
+                    except Exception:
+                        continue
+                    t = d.get("chosen") or ""
+                    if t.strip():
+                        yield t[:MAX_CHARS]
+                        n += 1
+            print(f"  oasst2_en_conversations: {n:,} conversations (CD_EXTRA=1)")
     for name in ("hh_rlhf_helpful_train.jsonl.gz", "hh_rlhf_harmless_train.jsonl.gz"):
         p = os.path.join(CH, name)
         if not os.path.exists(p):

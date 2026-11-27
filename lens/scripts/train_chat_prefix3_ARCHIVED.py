@@ -461,6 +461,41 @@ def main():
                 if in_asst:
                     is_asst[a0 + k] = True
                 k += 1
+        # MASK FALLBACK (added 2026-11-27). The walk above matches whole tokens "assistant" / "human" / ":". That is only true
+        # for one tokeniser. The space-preserving tokeniser emits " assistant" and a byte-level BPE splits the word into pieces,
+        # so the walk finds ZERO assistant targets and the run trains on nothing - which is exactly what the BPE arm did
+        # (loss 0.0000, acc 0.00%, VAL ppl 7717.96). Locate the markers in the DECODED text instead and map them back to token
+        # spans through cumulative token lengths, which works for any tokeniser that round-trips.
+        if is_asst.sum() == 0:
+            import re as _re2
+            for j in range(len(bounds) - 1):
+                a0, b0 = bounds[j], bounds[j + 1]
+                toks = [vocab[i] for i in ids[a0:b0]]
+                cum = [0]
+                for t in toks:
+                    cum.append(cum[-1] + len(t))
+                text = "".join(toks).lower()
+                marks = [(m.start(), m.group(1)) for m in _re2.finditer(r"(human|assistant)\s*:", text)]
+                if not marks:
+                    continue
+
+                def _tok_at(off):
+                    lo, hi = 0, len(cum) - 1
+                    while lo < hi:
+                        mid = (lo + hi) // 2
+                        if cum[mid + 1] <= off:
+                            lo = mid + 1
+                        else:
+                            hi = mid
+                    return lo
+
+                for mi, (off, name) in enumerate(marks):
+                    end_off = marks[mi + 1][0] if mi + 1 < len(marks) else len(text)
+                    start_tok = _tok_at(off)
+                    end_tok = _tok_at(end_off) if mi + 1 < len(marks) else len(toks)
+                    if name.startswith("assistant"):
+                        is_asst[a0 + start_tok:a0 + end_tok] = True
+            print("  MASK FALLBACK (text-span mapping) recovered %d assistant targets" % int(is_asst.sum()))
         # now weight each training window's target by whether that target token is assistant text
         # (astype, not copy: is_asst is bool now, and the LOSS needs float32 weights; 0/1 are exact in both)
         # MASKFIX 2026-10-22 18:0x — POSITION, NOT TOKEN ID (BUGS.md [BUG-MASK-TOKEN-ID]).
@@ -492,8 +527,11 @@ def main():
                 log("  WARNING: train-turn-end was requested but no boundary targets were found; "
                     "check that the corpus actually contains 'human :' markers after assistant turns.")
         if frac == 0.0:
-            log("  WARNING: no assistant targets found — the mask is empty, which would train on "
-                "nothing. Check the speaker markers before trusting this run.")
+            # A GATE MUST GATE. Previously this only logged a warning and carried on, so the BPE arm trained on nothing and
+            # reported loss 0.0000 / acc 0.00% as if it were a result. An empty mask is a void arm by construction, so stop.
+            raise SystemExit("REFUSING TO TRAIN: the assistant mask is empty, so every target would have weight 0 and the run "
+                             "would learn nothing. This is a void arm by construction, not a result. Check that the speaker "
+                             "markers match the tokeniser.")
     # MEMORISATION GATE (user's rule, 2026-10-18): the model must LEARN, never MEMORISE. A widening gap
     # between train and held-out accuracy is the signature of memorising -- measured today at 192 epochs:
     # train 43.19% vs honest 4.62%, a 38-point gap that looked like progress and was not. With --max-gap
@@ -1174,7 +1212,12 @@ def main():
                 _given = "".join(vocab[t] if 0 <= t < len(vocab) else "?" for t in _seq[:_W])
                 _wrote = "".join(vocab[t] if 0 <= t < len(vocab) else "?" for t in _seq[_W:])
                 log("  SAMPLE %d GIVEN (last 120 chars): ...%s" % (_k + 1, _given[-120:].replace("\n", " / ")))
-                log("  SAMPLE %d WROTE (all %d tokens): %s" % (_k + 1, len(_seq) - _W, _wrote.replace("\n", " / ")))
+                _wtok = [vocab[t] if 0 <= t < len(vocab) else "?" for t in _seq[_W:]]
+                _sh = [tuple(_wtok[i:i + 5]) for i in range(len(_wtok) - 4)]
+                _rep = 1.0 - (len(set(_sh)) / max(1, len(_sh)))
+                _unkr = 100.0 * sum(1 for t in _wtok if t == "<unk>") / max(1, len(_wtok))
+                log("  SAMPLE %d WROTE (all %d tokens): %s" % (_k + 1, len(_wtok), _wrote.replace("\n", " / ")))
+                log("  SAMPLE %d REPEAT-RATE (5-token shingles) %.1f%%   <unk> in generated %.1f%%" % (_k + 1, 100.0 * _rep, _unkr))
         except Exception as _e:
             log("  SAMPLE REPORT FAILED: %r" % (_e,))
     if getattr(a, "report_gen", 0):

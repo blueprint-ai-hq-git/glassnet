@@ -1,3 +1,9 @@
+## ENGLISH
+
+* Byte-level BPE tokeniser, 6,000 merges / 6,256 symbols, **0.000% unknown tokens** by construction (word tokeniser: 2.28% of training tokens and **33.3% of the model's GENERATED tokens were `<unk>`**).
+* Held-out **1.586 bits per character** vs **1.793** for the 12k word tokeniser at the same width, window and epochs - a **11.5% improvement** measured in bits/char so token granularity cannot flatter it. One seed.
+* Same model writes readable English fragments instead of loops: repeat-rate over 5-token shingles **0.0%**, `<unk>` in generated text **0.0%**. Source: `lens/prep_bpe_corpus.py`, `data/chat/prepared_bpe`, unit `glassnet-bpe`.
+
 ## Decorrelation penalty verified
 
 The named alternative is implemented and gradient-checked: with lambda 0.5, finite differences match at
