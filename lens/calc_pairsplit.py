@@ -12,9 +12,11 @@ PREDICTION: exact match on the 5,000 never-seen sums >= 90.00%.
 FALSIFIER: < 70.00% means the cell does not generalise even when every digit has been seen, so the carry mechanism itself is broken
 and the two-column wiring is the next suspect.
 """
+import os
 import sys
 import numpy as np
-sys.path.insert(0, "/run/media/yahya/HARD DISK 4/GlassNet")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 from lens.calc_add import init_params, loss_and_grads, predict, gradient_check
 
 def train_pairsplit(steps=8000, lr=0.5, seed=0, log_every=2000):
@@ -45,7 +47,7 @@ def train_pairsplit(steps=8000, lr=0.5, seed=0, log_every=2000):
         print("FINAL  first 5 misses: " + ", ".join("%d+%d said %d" % (ea[i], eb[i], pred[i]) for i in miss[:5]))
     else:
         print("FINAL  zero misses on the held-out half")
-    np.savez("/run/media/yahya/HARD DISK 4/GlassNet/lens/runs/calc_pairsplit.npz", **p)
+    np.savez(os.path.join(ROOT, "lens", "runs", "calc_pairsplit.npz"), **p)
     return exact
 
 if __name__ == "__main__":

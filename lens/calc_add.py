@@ -194,5 +194,5 @@ if __name__ == "__main__":
     if mode in ("all", "train"):
         steps = int(sys.argv[2]) if len(sys.argv) > 2 else 6000
         p, exact = train(steps=steps)
-        np.savez("/run/media/yahya/HARD DISK 4/GlassNet/lens/runs/calc_add.npz", **p)
+        np.savez(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lens", "runs", "calc_add.npz"), **p)
         print("saved lens/runs/calc_add.npz")
