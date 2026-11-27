@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(ROOT, "lens", "scripts"))
 import chat_data as cd
 
 D = os.path.join(ROOT, "data", "math", "prepared_chains")
-CK = os.path.join(ROOT, "lens", "runs", "chat", "math_chains_ep10.npz")
+CK = os.environ.get("PROBE_CK") or os.path.join(ROOT, "lens", "runs", "chat", "math_chains_ep10.npz")
 W = 32
 MAXNEW = int(os.environ.get("PROBE_NEW", "60"))
 NP = int(os.environ.get("PROBE_N", "5"))
@@ -146,3 +146,40 @@ if __name__ == "__main__" and os.environ.get("PROBE_FAIR", "0") == "1":
         ver_rows = [r for r in sel if r[3] > 0]
         print("%-12s  last-number answer correct %d/%d = %.2f%%   emitted steps in %d/%d   with >=1 VERIFIED step in %d/%d = %.2f%%" %
               (policy, ans_ok, len(sel), 100.0 * ans_ok / n, len(step_rows), len(sel), len(ver_rows), len(sel), 100.0 * len(ver_rows) / n))
+
+
+# ---- does the CALCULATOR rescue the model's own plan? take the model's operands, replace its arithmetic ----
+if __name__ == "__main__" and os.environ.get("PROBE_REPAIR", "0") == "1":
+    import re
+    sys.path.insert(0, ROOT)
+    from lens.calc_tool import evaluate
+    NQ = int(os.environ.get("PROBE_NQ", "40"))
+    PAT = re.compile(r"(\d+)\s*([+\-*x/])\s*(\d+)\s*=\s*(\d+)")
+    base_ok = 0
+    repaired_ok = 0
+    n = 0
+    for r in recs[-NQ:]:
+        q = r["query"]; ref = r["response"]
+        m = re.findall(r"The answer is:\s*(-?[0-9]+)", ref)
+        if not m:
+            continue
+        gold = int(m[-1])
+        txt = generate("Human: " + q + "\nAssistant: ")
+        n += 1
+        nums = re.findall(r"-?\d+", txt)
+        last = int(nums[-1]) if nums else None
+        if last == gold:
+            base_ok += 1
+        # repair: every emitted step keeps the MODEL's operands but takes the calculator's result
+        steps = PAT.findall(txt)
+        if not steps:
+            continue
+        a, op, b, stated = steps[-1]
+        v, why = evaluate(int(a), op, int(b))
+        if why is not None:
+            continue
+        if v == gold:
+            repaired_ok += 1
+    print("questions: %d" % n)
+    print("  model alone, last-number answer correct        : %d/%d = %.2f%%" % (base_ok, n, 100.0 * base_ok / max(1, n)))
+    print("  model's operands + CALCULATOR result, last step : %d/%d = %.2f%%" % (repaired_ok, n, 100.0 * repaired_ok / max(1, n)))
