@@ -33,7 +33,7 @@ sys.path.insert(0, ROOT)
 from lens.calc_long import load_cell, add_numbers
 
 H = 32
-N_IN = 21          # 10 one-hot multiplicand digit + 10 one-hot multiplier digit + 1 numeric carry (carry/9)
+N_IN = 30          # 10 one-hot multiplicand digit + 10 one-hot multiplier digit + 10 one-hot carry (0..9)
 N_OUT = 20         # 10 product-digit logits + 10 carry-class logits
 
 
@@ -53,7 +53,7 @@ def _softmax(z):
     return e / e.sum(axis=1, keepdims=True)
 
 
-def one_digit_multiply_columns(p, digits, md):
+def one_digit_multiply_columns(p, digits, md, true_carries=None):
     """Multiply a multi-digit number by ONE multiplier digit. `digits` is a list of column digit arrays (units first)."""
     n = md.shape[0]
     carry_val = np.zeros(n, dtype=p["W1"].dtype)
@@ -63,24 +63,31 @@ def one_digit_multiply_columns(p, digits, md):
         rows = np.arange(n)
         X[rows, da] = 1.0
         X[rows, 10 + md] = 1.0
-        X[:, 20] = carry_val / 9.0
+        rows0 = np.arange(n)
+        X[rows0, 20 + carry_val.astype(np.int64)] = 1.0     # carry as one-hot, same alphabet as a digit
         h = np.maximum(X @ p["W1"] + p["b1"], 0.0)
         z = h @ p["W2"] + p["b2"]
         p_digit = _softmax(z[:, :10])
         p_carry = _softmax(z[:, 10:])
         cols.append({"X": X, "h": h, "z": z, "p_digit": p_digit, "p_carry": p_carry,
-                     "carry_in": (carry_val / 9.0).copy(), "true_digit": None, "true_carry": None})
-        carry_val = p_carry.argmax(axis=1).astype(p["W1"].dtype)   # the model's OWN carry, no teacher forcing
+                     "carry_in": carry_val.copy(), "true_digit": None, "true_carry": None})
+        if true_carries is not None:
+            carry_val = np.asarray(true_carries[idx], dtype=p["W1"].dtype)   # teacher forced during training
+        else:
+            carry_val = p_carry.argmax(axis=1).astype(p["W1"].dtype)         # the model's OWN carry, used at test
     return cols, carry_val
 
 
-def multiply_by_digit(p, values, md):
+def multiply_by_digit(p, values, md, teacher=False):
     """Partial product for a BATCH of multiplicands times one multiplier digit (md is a per-row array)."""
     values = np.asarray(values, dtype=np.int64)
     md = np.asarray(md, dtype=np.int64)
     width = max(len(str(int(v))) for v in values)
     digits = [((values // (10 ** c)) % 10).astype(np.int64) for c in range(width)]
-    cols, top_carry = one_digit_multiply_columns(p, digits, md)
+    tc = None
+    if teacher:
+        tc = [(((values % (10 ** c)) * md) // (10 ** c)).astype(np.float64) for c in range(width)]
+    cols, top_carry = one_digit_multiply_columns(p, digits, md, true_carries=tc)
     out = 0
     for i, c in enumerate(cols):
         out = out + c["p_digit"].argmax(axis=1) * (10 ** i)
@@ -88,7 +95,7 @@ def multiply_by_digit(p, values, md):
     return out
 
 
-def multiply(p_add, p_mul, xs, ys):
+def multiply(p_add, p_mul, xs, ys, teacher=False):
     """Full long multiplication: one partial per multiplier digit, shifted, then summed by the verified addition cell."""
     n = len(xs)
     total = np.zeros(n, dtype=np.int64)
@@ -98,7 +105,7 @@ def multiply(p_add, p_mul, xs, ys):
         mdig = np.array([(int(v) // (10 ** k)) % 10 for v in ys], dtype=np.int64)
         for md_val in np.unique(mdig):                       # batching per distinct multiplier digit
             mask = mdig == md_val
-            partial = multiply_by_digit(p_mul, xs[mask], np.full(mask.sum(), md_val, dtype=np.int64))
+            partial = multiply_by_digit(p_mul, xs[mask], np.full(mask.sum(), md_val, dtype=np.int64), teacher=teacher)
             shift = 10 ** k
             total[mask] = add_numbers(p_add, total[mask], partial * shift)
     return total
@@ -111,14 +118,15 @@ def training_loss_and_grads(p, values, md, widths):
     digit_cols = []
     for c in range(max_w):
         digit_cols.append(((values // (10 ** c)) % 10).astype(np.int64))
-    cols, _ = one_digit_multiply_columns(p, digit_cols, md)
+    true_carries = [(((values % (10 ** c)) * md) // (10 ** c)).astype(np.float64) for c in range(max_w)]
+    cols, _ = one_digit_multiply_columns(p, digit_cols, md, true_carries=true_carries)
     rows = np.arange(n)
     eps = 1e-12
     loss = 0.0
     for c, col in enumerate(cols):
         prod = values * md                                   # true full product
         true_digit = (prod // (10 ** c)) % 10
-        true_carry = (prod // (10 ** c)) // 10               # carry entering the next column
+        true_carry = (((values % (10 ** (c + 1))) * md) // (10 ** (c + 1)))   # carry leaving this column
         col["true_digit"] = true_digit
         col["true_carry"] = np.clip(true_carry, 0, 9)
         loss += -np.log(col["p_digit"][rows, true_digit] + eps).mean()
@@ -213,12 +221,16 @@ if __name__ == "__main__":
         lo, hi = 10 ** (w - 1), 10 ** w - 1
         xs = rng.integers(lo, hi, 500)
         ys = rng.integers(lo, hi, 500)
-        got = multiply(p_add, p_mul, xs, ys)
-        ok = int((got == xs * ys).sum()); ok_tot += ok; n_tot += len(xs)
-        print("  %dx%d-digit : %4d/%4d exact = %6.2f%%" % (w, w, ok, len(xs), 100.0 * ok / len(xs)))
+        got_t = multiply(p_add, p_mul, xs, ys, teacher=True)
+        got_o = multiply(p_add, p_mul, xs, ys, teacher=False)
+        ok = int((got_o == xs * ys).sum()); ok_tot += ok; n_tot += len(xs)
+        print("  %dx%d-digit : own-carry %4d/%4d = %6.2f%%   teacher-forced %4d/%4d = %6.2f%%" %
+              (w, w, ok, len(xs), 100.0 * ok / len(xs), int((got_t == xs * ys).sum()), len(xs),
+               100.0 * (got_t == xs * ys).mean()))
         if ok < len(xs):
-            for i in np.where(got != xs * ys)[0][:2]:
-                print("      %d x %d -> said %d, true %d" % (xs[i], ys[i], got[i], xs[i] * ys[i]))
+            for i in np.where(got_o != xs * ys)[0][:2]:
+                print("      %d x %d -> own-carry said %d, teacher said %d, true %d" %
+                      (xs[i], ys[i], got_o[i], got_t[i], xs[i] * ys[i]))
     acc = 100.0 * ok_tot / n_tot
     print("\nFINAL  composed multiplication: %d/%d = %.2f%%" % (ok_tot, n_tot, acc))
     print("FINAL  prediction >= 95.00%%  falsifier < 80.00%%  -> %s" % ("PREDICTION MET" if acc >= 95.0 else ("FALSIFIER FIRED" if acc < 80.0 else "IN BETWEEN, NO VERDICT")))
