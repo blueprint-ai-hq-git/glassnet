@@ -768,3 +768,23 @@ same item set (my extraction yields 612 additions; the probe's saved breakdown r
 side and **not** as a paired head-to-head.
 
 `lens/calc_answer.py`.
+
+### The training corpus states wrong arithmetic 12.0% of the time
+
+A deterministic tool now finds expressions in free text and evaluates them with the four verified cells
+(`lens/calc_tool.py`): on held-out corpus text it evaluated **3,159** expressions and **labelled 848 refusals** rather than guessing
+(negative subtraction, multi-digit divisors, inexact division).
+
+Auditing the same text instead of answering it turned up something bigger. Of **2,474** statements where the corpus asserts a result:
+
+| | count |
+|---|---|
+| tool agrees with the corpus | 2,176 (87.95%) |
+| disagreements | **298 (12.0%)** |
+| of the disagreements, the **tool** equals true arithmetic | **295 / 298** |
+| of the disagreements, the **corpus** equals true arithmetic | **0 / 298** |
+
+The corpus asserts, verbatim: `5 x 120 = 180`, `5 x 120 = 60`, `40 - 40 = 48`, `5 - 5 = 14`, `4 + 229 = 394`, `100 - 4 = 92`.
+
+**12.0% of the arithmetic this model was trained to imitate is wrong.** It was not failing at a solvable task - the teacher's
+arithmetic is corrupt, and that is a property of the data, measurable without the model at all.
