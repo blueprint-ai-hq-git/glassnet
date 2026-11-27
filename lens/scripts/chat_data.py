@@ -31,7 +31,7 @@ import sys
 
 import numpy as np
 
-PROJ = "/run/media/yahya/HARD DISK 4/GlassNet"
+PROJ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # resolved from this file, never a machine path
 CH = os.path.join(PROJ, "data", "chat")
 # CHAT_DATA_DIR lets a CURATED corpus be trained/evaluated without touching the originals:
 # originals stay in data/chat/prepared, the deduplicated copy lives in data/chat/prepared_clean.
@@ -46,8 +46,18 @@ SEED = 0
 
 TOKEN_RE = re.compile(r"[A-Za-z']+|[0-9]+|[^\sA-Za-z0-9]")
 
+# THE ENGLISH DEFECT. The pattern above has no alternative that matches whitespace, so tokenize() DROPPED every space: the decoded
+# text came back as "howcanistorefoodifidon'thaveapantry", 0 of 12,000 vocabulary entries contained a space, and the model had no
+# way to write a readable sentence because the space character did not exist in its alphabet. Training cannot fix a missing token.
+# CD_KEEP_SPACE=1 attaches a leading space to each word/punctuation token (GPT-2 style) and keeps newlines, so the space is part of
+# the vocabulary. Default stays OFF so every existing prepared directory, checkpoint and vocabulary reproduces byte for byte.
+TOKEN_RE_SP = re.compile(r"\n| ?[A-Za-z']+| ?[0-9]+| ?[^\sA-Za-z0-9]")
+KEEP_SPACE = os.environ.get("CD_KEEP_SPACE", "0") == "1"
+
 
 def tokenize(text):
+    if KEEP_SPACE:
+        return TOKEN_RE_SP.findall(text)
     return TOKEN_RE.findall(text)
 
 
