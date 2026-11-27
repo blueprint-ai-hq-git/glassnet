@@ -730,3 +730,19 @@ Two findings got it there, both from measuring instead of guessing:
 * The class range had to reach **0..90**, not 0..81: a natural carry never exceeds 8, but the alphabet does - `9x9+9 = 90`.
 
 `lens/calc_mul2.py`, `lens/runs/calc_mul2.npz`.
+
+### Division: 100.00% - all four operations now computed, none looked up
+
+Long division runs **left to right** with a running remainder, so unlike the column passes it needs a joint answer: given a divisor,
+the remainder so far and the next digit, what is this quotient digit **and** the new remainder? Learned as one joint class, which
+prevents the two from disagreeing.
+
+* **truth table: 450/450 = 100.00%** of every input the algorithm can actually be in (divisor 1-9, remainder below the divisor,
+  next digit 0-9 - a remainder at or above its divisor is impossible, so 450 states, not 810)
+* **composed: 2,000/2,000 = 100.00%** on 1, 2, 3, 4 and 6-digit dividends with one-digit divisors, **quotient and remainder both exact**
+
+Scope stated plainly: **one-digit divisors**. Multi-digit divisors enlarge the alphabet and get their own arm rather than a borrowed
+number. Two of my own bugs surfaced here and were caught by the run refusing: the grid I first trained on contained 360 impossible
+states, and the joint class needed 100 slots rather than 90 because a quotient reaches 9 when the divisor is 1.
+
+`lens/calc_div.py`, `lens/runs/calc_div.npz`.
