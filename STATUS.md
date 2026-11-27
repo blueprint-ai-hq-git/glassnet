@@ -702,3 +702,16 @@ into the next column. No retraining. Tested on 1,000 random sums at each length:
 **5,000/5,000 = 100.00%** overall (prediction was >= 95.00%). A lookup table cannot produce 48372 + 91654, because that sum was
 never in its training data; a digit-plus-carry mechanism can, because every column is the same 24-number problem.
 `lens/calc_long.py`, `lens/runs/calc_pairsplit.npz`.
+
+### Subtraction composes too: 100.00% on 3-6 digits
+
+The borrow cell needed the borrow supervised at **every** column, not just the first. Training on whole 2-5 column subtractions,
+with intermediate borrow bits carrying a loss, took composed 3-6 digit subtraction from **66.14%** to **4,000/4,000 = 100.00%**
+(prediction was >= 95.00%).
+
+A target bug of mine surfaced on the way and is worth recording: the higher columns were being trained against
+`(a//10^c - b//10^c) % 10`, which is wrong as soon as a borrow crosses a column - `12 - 5` gave the tens column a target of 1
+instead of 0. Until it was fixed the same arm measured 16.43%.
+
+Honest caveat: the two-digit-only arm ran 8,000 steps and this arm 12,000, so steps differ as well as the supervision change.
+`lens/calc_sub_chain.py`, `lens/runs/calc_sub_chain.npz`.
