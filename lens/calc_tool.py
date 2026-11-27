@@ -58,9 +58,11 @@ def evaluate(a, op, b):
     if op == "+":
         return int(add_numbers(c["add"], np.array([a]), np.array([b]))[0]), None
     if op == "-":
-        if a < b:
-            return None, "refused: subtraction would be negative, outside what the cell is proved on"
-        return int(subtract_long(c["sub"], np.array([a]), np.array([b]))[0]), None
+        # signed subtraction: the learned cell computes the MAGNITUDE (it only handles a >= b) and the sign follows from an exact
+        # integer comparison. Stated plainly because it matters: the sign is algorithmic glue, not a learned mechanism.
+        if a >= b:
+            return int(subtract_long(c["sub"], np.array([a]), np.array([b]))[0]), None
+        return -int(subtract_long(c["sub"], np.array([b]), np.array([a]))[0]), None
     if op in ("*", "x"):
         return int(multiply(c["add"], c["mul"], np.array([a]), np.array([b]))[0]), None
     if op == "/":
