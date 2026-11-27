@@ -286,3 +286,4 @@ Never train on: GSM8K, MMLU, HumanEval, MBPP (our exam papers).
 Synthetic-prompt note: cosmopedia subsets carry genuine source prompts, so their human side is real.
 Gutenberg book text has no questions in it, so its prompt side is generated from the passage's own
 opening words and is labelled synthetic in the corpus meta file.
+\n| HuggingFaceH4/MATH-500 | MIT | TEST ONLY, never trained on | data/benchmarks/math500/test.jsonl |\n

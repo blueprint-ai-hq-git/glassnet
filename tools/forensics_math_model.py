@@ -23,7 +23,9 @@ NSAMP = int(os.environ.get("FOR_N", "4000"))
 
 vocab = json.load(open(DATA + "/vocab_v12000.json"))
 z = np.load(CK, allow_pickle=True)
-E, cW, cb, aW, ab, dmix = (z["emb"], z["concept.W"], z["concept.b"], z["answer.W"], z["answer.b"], z["dmix"])
+E, cW, cb, aW, ab = (z["emb"], z["concept.W"], z["concept.b"], z["answer.W"], z["answer.b"])
+dmix = z["dmix"] if "dmix" in z.files else None
+print("direct route: %s" % ("present" if dmix is not None else "ABSENT (named concepts are the only path)"))
 V, D = E.shape
 W = cW.shape[0] // D
 K = cW.shape[1]
@@ -47,7 +49,13 @@ X = np.stack([np.asarray(ids[s:s + W], dtype=np.int64) for s in starts])
 Y = np.asarray([int(ids[s + W]) for s in starts])
 print("windows: %d (all from held-out conversations)" % len(X))
 
-spec = json.load(open(PROJ + "/lens/runs/chat/math_explain_v2_log.json"))["concepts"]
+_tag = os.environ.get("FOR_SPEC")
+if not _tag:
+    _b = os.path.basename(CK).replace("_ep", "#").split("#")[0]
+    _tag = _b + "_log.json"
+spec_path = _tag if os.path.isabs(_tag) else PROJ + "/lens/runs/chat/" + _tag
+print("concept spec: %s" % spec_path)
+spec = json.load(open(spec_path))["concepts"]
 vmap = {w: i for i, w in enumerate(vocab)}
 concepts = []
 for k in spec["kept"]:
@@ -62,8 +70,11 @@ flat = E[X].reshape(len(X), W * D)
 pre = flat @ cW + cb
 C = 1.0 / (1.0 + np.exp(-pre))          # activations, exactly as the model computes them
 logits_c = C @ aW + ab
-pre_d = flat @ dmix
-logits_d = np.maximum(pre_d, 0) @ E.T
+if dmix is not None:
+    pre_d = flat @ dmix
+    logits_d = np.maximum(pre_d, 0) @ E.T
+else:
+    logits_d = np.zeros_like(logits_c)
 logits = logits_c + logits_d
 
 

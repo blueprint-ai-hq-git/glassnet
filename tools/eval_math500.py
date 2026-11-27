@@ -35,9 +35,11 @@ OUT = PROJ + "/lens/runs/MATH500-EVAL.json"
 vocab = json.load(open(VOCAB_DIR + "/vocab_v12000.json"))
 vmap = {w: i for i, w in enumerate(vocab)}
 z = np.load(CK, allow_pickle=True)
-for k in ("emb", "concept.W", "concept.b", "answer.W", "answer.b", "dmix"):
+keys = ["emb", "concept.W", "concept.b", "answer.W", "answer.b"] + (["dmix"] if "dmix" in z.files else [])
+for k in keys:
     print("%-11s %s" % (k, z[k].shape))
-p = {k: xp.asarray(z[k]) for k in ("emb", "concept.W", "concept.b", "answer.W", "answer.b", "dmix")}
+print("direct route: %s" % ("present" if "dmix" in z.files else "ABSENT (named concepts are the only path)"))
+p = {k: xp.asarray(z[k]) for k in keys}
 
 
 def forward(x):
@@ -45,7 +47,8 @@ def forward(x):
     flat = p["emb"][x].reshape(B, W * p["emb"].shape[1])
     c = 1.0 / (1.0 + xp.exp(-(flat @ p["concept.W"] + p["concept.b"])))
     logits = c @ p["answer.W"] + p["answer.b"]
-    logits = logits + xp.maximum(flat @ p["dmix"], 0) @ p["emb"].T
+    if "dmix" in p:
+        logits = logits + xp.maximum(flat @ p["dmix"], 0) @ p["emb"].T
     return logits
 
 
@@ -133,7 +136,10 @@ def run(items, label):
 
 
 print("=== MATH-500 (test only, never trained on) %s ===" % os.environ.get("EVAL_STAMP", ""))
-m500 = [json.loads(l) for l in open("/tmp/math500_test.jsonl")]
+M500_PATH = PROJ + "/data/benchmarks/math500/test.jsonl"
+if not os.path.exists(M500_PATH):
+    M500_PATH = "/tmp/math500_test.jsonl"
+m500 = [json.loads(l) for l in open(M500_PATH)]
 print("loaded %d problems" % len(m500))
 acc, correct, n, shown = run(m500, "MATH-500")
 
