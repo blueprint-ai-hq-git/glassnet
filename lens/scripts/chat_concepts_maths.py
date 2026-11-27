@@ -11,7 +11,9 @@ These are word-set features over the input window, the same mechanism the chat c
 changes - only what the model is asked to name. A label is only kept if its words actually exist in this vocabulary; the builder
 drops and reports the rest rather than pretending.
 """
-PROJ = "/run/media/yahya/HARD DISK 4/GlassNet"
+import os as _os_mod
+
+PROJ = _os_mod.path.dirname(_os_mod.path.dirname(_os_mod.path.dirname(_os_mod.path.abspath(__file__))))
 SPEC = PROJ + "/lens/runs/chat/concept_spec_maths.json"
 
 _d2 = [str(n) for n in range(10, 100)]

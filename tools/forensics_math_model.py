@@ -12,7 +12,7 @@ import sys
 
 import numpy as np
 
-PROJ = "/run/media/yahya/HARD DISK 4/GlassNet"
+PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJ + "/lens/scripts")
 import chat_data as cd
 import chat_concepts_wide as ccw
