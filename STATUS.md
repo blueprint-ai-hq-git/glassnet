@@ -788,3 +788,20 @@ The corpus asserts, verbatim: `5 x 120 = 180`, `5 x 120 = 60`, `40 - 40 = 48`, `
 
 **12.0% of the arithmetic this model was trained to imitate is wrong.** It was not failing at a solvable task - the teacher's
 arithmetic is corrupt, and that is a property of the data, measurable without the model at all.
+
+### Repairing the corpus tripled in-domain accuracy, replicated over three seeds
+
+The training corpus was corrected in place by the verified calculator (82,072 provably-wrong statements, 22.7% of the 361,252
+provable ones). Same model, same concepts, same recipe, same seeds - one variable changed:
+
+| | original corpus | corrected corpus |
+|---|---|---|
+| MATH-500, per seed | 3.2 / 2.4 / 2.2 | 2.2 / 2.4 / 1.6 |
+| MATH-500 mean | **2.6%** (39/1500) | **2.1%** (31/1500) |
+| in-domain, per seed | 1.7 / 0.7 / 0.3 | 3.0 / 3.3 / 1.7 |
+| in-domain mean | **0.9%** | **2.7%** |
+
+In-domain answers **tripled and every corrected seed sits at or above every original seed**. MATH-500 moved the other way (2.6% ->
+2.1%), which is inside the spread those same seeds already showed, so it is reported as unchanged rather than as a gain.
+
+Absolute level is still a floor: 2.1-2.7% on a benchmark where guessing is near 0. That is the honest size of a real effect.
