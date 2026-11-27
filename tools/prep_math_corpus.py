@@ -18,7 +18,7 @@ from collections import Counter
 
 import numpy as np
 
-PROJ = "/run/media/yahya/HARD DISK 4/GlassNet"
+PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # resolved from this file, never a machine path
 sys.path.insert(0, PROJ + "/lens/scripts")
 import chat_data as cd  # reuse THE tokenizer and caps the talking model uses, do not invent one
 
