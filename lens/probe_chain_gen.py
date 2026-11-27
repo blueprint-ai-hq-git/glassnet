@@ -68,3 +68,46 @@ for r in recs[-NP:]:
     print("MODEL SAYS: %s" % gen[:400])
     print("contains 'the answer is': %s" % ("yes" if "the answer is" in gen.lower() else "NO"))
     print()
+
+
+# ---- repetition-controlled generation, to separate "does not know" from "cannot stop" ----
+def generate_rc(prompt, maxnew=MAXNEW, ban=8):
+    """Greedy, but a token emitted in the last `ban` steps is masked out. This is a DECODING change only: the weights are untouched."""
+    ids = [vmap.get(t, 0) for t in cd.tokenize(prompt.lower())]
+    out = []
+    recent = []
+    for _ in range(maxnew):
+        lg = logits_of(ids).copy()
+        for t in set(recent[-ban:]):
+            lg[t] = -1e9
+        nxt = int(lg.argmax())
+        ids.append(nxt)
+        recent.append(nxt)
+        out.append(inv.get(nxt, "?"))
+    return " ".join(out)
+
+
+if __name__ == "__main__" and os.environ.get("PROBE_COMPARE", "0") == "1":
+    import re
+    import json as _json
+    NQ = int(os.environ.get("PROBE_NQ", "40"))
+    greed = rc = 0
+    greed_ans = rc_ans = 0
+    for r in recs[-NQ:]:
+        q = r["query"]
+        ref = r["response"]
+        m = re.findall(r"The answer is:\s*(-?[0-9]+)", ref)
+        if not m:
+            continue
+        gold = m[-1]
+        g = generate("Human: " + q + "\nAssistant: ")
+        c = generate_rc("Human: " + q + "\nAssistant: ")
+        greed += 1
+        rc += 1
+        if re.search(r"(?<![0-9])" + re.escape(gold) + r"(?![0-9])", g):
+            greed_ans += 1
+        if re.search(r"(?<![0-9])" + re.escape(gold) + r"(?![0-9])", c):
+            rc_ans += 1
+    print("questions compared: %d" % greed)
+    print("  greedy             : gold answer appears in the text %d/%d = %.2f%%" % (greed_ans, greed, 100.0 * greed_ans / max(1, greed)))
+    print("  repetition control : gold answer appears in the text %d/%d = %.2f%%" % (rc_ans, rc, 100.0 * rc_ans / max(1, rc)))
