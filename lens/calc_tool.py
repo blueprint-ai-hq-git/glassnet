@@ -47,8 +47,13 @@ def _load():
     return _cells
 
 
+LIMIT = 10 ** 12          # the cells run on numpy int64; beyond this the composition overflows and must not be trusted
+
+
 def evaluate(a, op, b):
     """Return (value, None) or (None, reason). reason is a plain string the caller can show a user."""
+    if a > LIMIT or b > LIMIT:
+        return None, "refused: operand beyond 10^12, where the int64 cells overflow"
     c = _load()
     if op == "+":
         return int(add_numbers(c["add"], np.array([a]), np.array([b]))[0]), None
