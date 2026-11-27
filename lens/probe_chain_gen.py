@@ -111,3 +111,38 @@ if __name__ == "__main__" and os.environ.get("PROBE_COMPARE", "0") == "1":
     print("questions compared: %d" % greed)
     print("  greedy             : gold answer appears in the text %d/%d = %.2f%%" % (greed_ans, greed, 100.0 * greed_ans / max(1, greed)))
     print("  repetition control : gold answer appears in the text %d/%d = %.2f%%" % (rc_ans, rc, 100.0 * rc_ans / max(1, rc)))
+
+
+# ---- FAIR scoring: last number as the answer, plus calculator-verified steps in the generated text ----
+if __name__ == "__main__" and os.environ.get("PROBE_FAIR", "0") == "1":
+    import re
+    sys.path.insert(0, ROOT)
+    from lens.calc_tool import evaluate
+    NQ = int(os.environ.get("PROBE_NQ", "40"))
+    PAT = re.compile(r"(\d+)\s*([+\-*x/])\s*(\d+)\s*=\s*(\d+)")
+    rows = []
+    for r in recs[-NQ:]:
+        q = r["query"]; ref = r["response"]
+        m = re.findall(r"The answer is:\s*(-?[0-9]+)", ref)
+        if not m:
+            continue
+        gold = int(m[-1])
+        for policy, fn in (("greedy", generate), ("rep-control", generate_rc)):
+            txt = fn("Human: " + q + "\nAssistant: ")
+            nums = re.findall(r"-?\d+", txt)
+            last = int(nums[-1]) if nums else None
+            steps = PAT.findall(txt)
+            verified = 0
+            for a, op, b, stated in steps:
+                v, why = evaluate(int(a), op, int(b))
+                if why is None and v == int(stated):
+                    verified += 1
+            rows.append((policy, last == gold, len(steps), verified))
+    for policy in ("greedy", "rep-control"):
+        sel = [r for r in rows if r[0] == policy]
+        n = max(1, len(sel))
+        ans_ok = sum(1 for r in sel if r[1])
+        step_rows = [r for r in sel if r[2] > 0]
+        ver_rows = [r for r in sel if r[3] > 0]
+        print("%-12s  last-number answer correct %d/%d = %.2f%%   emitted steps in %d/%d   with >=1 VERIFIED step in %d/%d = %.2f%%" %
+              (policy, ans_ok, len(sel), 100.0 * ans_ok / n, len(step_rows), len(sel), len(ver_rows), len(sel), 100.0 * len(ver_rows) / n))
