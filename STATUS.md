@@ -715,3 +715,18 @@ instead of 0. Until it was fixed the same arm measured 16.43%.
 
 Honest caveat: the two-digit-only arm ran 8,000 steps and this arm 12,000, so steps differ as well as the supervision change.
 `lens/calc_sub_chain.py`, `lens/runs/calc_sub_chain.npz`.
+
+### Multiplication: 100.00%, and the cell's own truth table was the reason it had stalled
+
+The multiplication cell now computes exactly: **2x2, 3x3 and 4x4 digit products, 500/500 each = 1,500/1,500 = 100.00%**
+(prediction was >= 95.00%; the earlier version scored 8.40%).
+
+Two findings got it there, both from measuring instead of guessing:
+
+* The cell's job is a table over `(digit, multiplier-digit, carry)` - **exactly 900 possible inputs**. Training had only ever shown it
+  carries that arise naturally in real products, so **443 of its 900 inputs were supervised by nothing**, and reading out its whole
+  truth table gave **457/900 = 50.78%**. Supervising all 900 exhaustively is what fixed it. Longer training had changed nothing at
+  all: 12,000 and 80,000 steps produced *identical* scores (87.20 / 79.00 / 66.00), which is what pointed away from step count.
+* The class range had to reach **0..90**, not 0..81: a natural carry never exceeds 8, but the alphabet does - `9x9+9 = 90`.
+
+`lens/calc_mul2.py`, `lens/runs/calc_mul2.npz`.

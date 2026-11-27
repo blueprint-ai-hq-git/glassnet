@@ -34,7 +34,7 @@ from lens.calc_long import load_cell, add_numbers
 
 H = 64
 N_IN = 30          # 10 one-hot multiplicand digit + 10 one-hot multiplier digit + 10 one-hot carry (0..9)
-N_OUT = 82         # d*m + carry, as one class from 0 to 81
+N_OUT = 91         # d*m + carry, as one class from 0 to 90 (9x9+9 = 90; the natural carry never exceeds 8 but the alphabet does)
 
 
 def init_params(seed=0, dtype=np.float64):
@@ -107,7 +107,7 @@ def loss_and_grads(p, values, md, widths):
     rows = np.arange(n)
     for c in range(max_w):
         X, h, z, probs = _column(p, dcols[c], md, carry)         # carry fed in, true value (teacher forced)
-        target = np.clip(dcols[c] * md + carry, 0, 81)          # the column sum, as a class
+        target = np.clip(dcols[c] * md + carry, 0, 90)          # the column sum, as a class
         loss += -np.log(probs[rows, target] + eps).mean()
         cache.append((X, h, z, probs, target))
         carry = target // 10
@@ -155,14 +155,25 @@ def gradient_check(seed=13):
 
 
 def train(steps=12000, lr=0.5, seed=0, log_every=4000):
+    """Exhaustive supervision over the cell's entire input alphabet: every (digit, multiplier digit, carry) in 0..9 x 0..9 x 0..9."""
     p = init_params(seed=seed, dtype=np.float32)
     g = np.random.default_rng(seed + 9)
+    grid_d = np.repeat(np.arange(10), 100)
+    grid_m = np.tile(np.repeat(np.arange(10), 10), 10)
+    grid_c = np.tile(np.arange(10), 100)
     for s in range(1, steps + 1):
-        width = int(g.choice([1, 2, 3]))
-        values = g.integers(10 ** (width - 1) if width > 1 else 0, 10 ** width, 512)
-        md = g.integers(1, 10, 512).astype(np.int64)
-        widths = [len(str(int(v))) for v in values]
-        loss, grads = loss_and_grads(p, values, md, widths)
+        # one synthetic "number" per grid cell so the existing loss/grad path is reused unchanged: value = digit, multiplier digit =
+        # m, and the carry is forced in by giving the value a prefix that produces exactly c. Simpler and exact: build the three
+        # columns directly through _column, which is what the loss does internally.
+        X, h, z, probs = _column(p, grid_d, grid_m, grid_c)
+        target = grid_d * grid_m + grid_c
+        rows = np.arange(len(target))
+        loss = -np.log(probs[rows, target] + 1e-12).mean()
+        dz = probs.copy(); dz[rows, target] -= 1.0; dz /= len(target)
+        dW2 = h.T @ dz; db2 = dz.sum(axis=0)
+        dhp = (dz @ p["W2"].T) * (h > 0)
+        dW1 = X.T @ dhp; db1 = dhp.sum(axis=0)
+        grads = {"W1": dW1, "b1": db1, "W2": dW2, "b2": db2}
         for k in p:
             p[k] -= lr * grads[k].astype(p[k].dtype)
         if s % log_every == 0:
