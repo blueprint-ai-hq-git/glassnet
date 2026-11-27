@@ -669,3 +669,19 @@ Same architecture (concept layer + direct route, tied embeddings), same fresh-ex
 **1.46 nats and 2.68 accuracy points** for six times the output variety, with standard deviations of 0.015-0.024 nats, so it is
 not seed noise. An earlier single-seed gain of +0.0837 nats at 2,000 vocabulary **did not replicate** and that claim is
 withdrawn. `lens/runs/BRAIN-METHOD.json`, `docs/history/2026-11-26-brain-method-fails-at-scale.md`.
+
+## 2026-11-27 - addition is now COMPUTED, not looked up
+
+A learned column cell, 1,067 parameters, hand-written gradients checked against finite differences to **1.058e-09**:
+it sees only two one-hot digits plus the carry arriving from the previous column, and outputs that column's sum digit
+and the carry leaving it. Applied units-then-tens, that is addition.
+
+* trained on a random **half** of the 10,000 sums 0+0 to 99+99, tested on the other **half it never saw**: **100.00% exact, zero misses**
+* re-loaded from the saved checkpoint and scored over the whole space: **10,000/10,000 = 100.00%**
+* for contrast, the language model states sums in its own text and gets **92 of 2,000 = 4.6%** right, with subtraction **0/46**
+
+Two hypotheses were closed on the way, both by pre-registered falsifiers: a scaled numeric digit input instead of one-hot scored
+**52.33%** on unseen digits (one-hot 55.00%) and therefore did not explain anything, and the earlier 55.00% was an artefact of
+demanding extrapolation to unseen **digits** rather than unseen sums.
+
+`lens/calc_add.py`, `lens/calc_pairsplit.py`, `lens/runs/calc_pairsplit.npz`.
