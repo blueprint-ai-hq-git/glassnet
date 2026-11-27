@@ -685,3 +685,20 @@ Two hypotheses were closed on the way, both by pre-registered falsifiers: a scal
 demanding extrapolation to unseen **digits** rather than unseen sums.
 
 `lens/calc_add.py`, `lens/calc_pairsplit.py`, `lens/runs/calc_pairsplit.npz`.
+
+### The cell composes: 100.00% on addition it was never trained for
+
+The same 1,067-parameter cell, trained **only** on two-digit operands, is applied column by column with the carry chained
+into the next column. No retraining. Tested on 1,000 random sums at each length:
+
+| operands | exact |
+|---|---|
+| 2-digit | 100.00% |
+| 3-digit | 100.00% |
+| 4-digit | 100.00% |
+| 5-digit | 100.00% |
+| 6-digit | 100.00% |
+
+**5,000/5,000 = 100.00%** overall (prediction was >= 95.00%). A lookup table cannot produce 48372 + 91654, because that sum was
+never in its training data; a digit-plus-carry mechanism can, because every column is the same 24-number problem.
+`lens/calc_long.py`, `lens/runs/calc_pairsplit.npz`.
