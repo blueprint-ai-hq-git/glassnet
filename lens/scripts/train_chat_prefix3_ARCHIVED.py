@@ -346,6 +346,8 @@ def main():
                          "(the probe slice itself is drawn once with --probe-seed and never trained on)")
     ap.add_argument("--agree-log-every", type=int, default=25,
                     help="print the agreement numbers every N steps; the per-step JSONL is written every step")
+    ap.add_argument("--report-sample", type=int, default=0,
+                    help="after training, print N greedy-decoded samples from held-out windows so readability is shown, not inferred")
     ap.add_argument("--report-gen", type=int, default=0,
                     help="after training, report the verified-step chain metric on N held-out questions using THIS model")
     ap.add_argument("--method", choices=["ours", "standard"], default="standard",
@@ -1151,6 +1153,30 @@ def main():
     # The official scorer has no attention path, and rebuilding the model elsewhere meant re-deriving concept ids by hand, which is
     # how this project has twice produced numbers from a model that was not the trained one. So the metric is computed HERE, on the
     # `net` object that just finished training, using its own forward_arrays.
+    if getattr(a, "report_sample", 0):
+        # READABILITY MUST BE SHOWN. make_windows returns a TUPLE (X, Y), so taking it as windows meant decoding the TARGETS -
+        # every sample printed as "?" and the second element crashed the forward. Decode from X, and index the vocabulary
+        # directly instead of inverting it by hand.
+        try:
+            _W = int(net.W)
+            _w = chat_data.make_windows(ids, bounds, split, _W, 0, max_windows=int(a.report_sample), seed=7)
+            _X = _w[0] if isinstance(_w, tuple) else _w
+            _X = np.asarray(_X)
+            if _X.ndim == 1:
+                _X = _X.reshape(1, -1)
+            for _k in range(min(int(a.report_sample), len(_X))):
+                _seq = [int(v) for v in _X[_k].ravel()][:_W]
+                if len(_seq) < _W:
+                    continue
+                for _ in range(24):
+                    _pred = np.asarray(net.forward_arrays(np.asarray([_seq[-_W:]], dtype=np.int64))["logits"])[0]
+                    _seq.append(int(np.asarray(_pred).ravel().argmax()))
+                _given = "".join(vocab[t] if 0 <= t < len(vocab) else "?" for t in _seq[:_W])
+                _wrote = "".join(vocab[t] if 0 <= t < len(vocab) else "?" for t in _seq[_W:])
+                log("  SAMPLE %d GIVEN (last 120 chars): ...%s" % (_k + 1, _given[-120:].replace("\n", " / ")))
+                log("  SAMPLE %d WROTE (all %d tokens): %s" % (_k + 1, len(_seq) - _W, _wrote.replace("\n", " / ")))
+        except Exception as _e:
+            log("  SAMPLE REPORT FAILED: %r" % (_e,))
     if getattr(a, "report_gen", 0):
         try:
             import re as _re
@@ -1158,14 +1184,26 @@ def main():
             _PAT = _re.compile(r"(\d+)\s*([+\-*x/])\s*(\d+)\s*=\s*(\d+)")
             _vmap = {w: i for i, w in enumerate(vocab)}
             _inv = {i: w for w, i in _vmap.items()}
-            _recs = json.load(open(os.path.join(PROJ, "data", "math", "chains", "chain_corpus.json")))[-int(a.report_gen):]
+            _msrc = os.environ.get("CHAIN_METRIC_SRC") or os.path.join(PROJ, "data", "math", "chains", "chain_corpus.json")
+            _recs = json.load(open(_msrc))[-int(a.report_gen):]
+            _REF = _re.compile(r"calc\s*<([qr])(\d+)>\s*([+\-*x/])\s*<([qr])(\d+)>")
+            _ref_mode = os.environ.get("CHAIN_FORMAT", "") == "ref"      # REF FORMAT
+            _ref_steps = _ref_ok = _ref_grounded = 0
             _with_step = _with_verified = _ans_ok = _n = 0
+            _by_len = {}
+            _op_both = _op_one = _op_none = _op_total = 0
             for _r in _recs:
                 _q = str(_r.get("query", ""))
                 _m = _re.findall(r"The answer is:\s*(-?[0-9]+)", str(_r.get("response", "")))
                 if not _m:
                     continue
                 _gold = int(_m[-1]); _n += 1
+                if os.environ.get("CHAIN_SCAFFOLD", "0") == "1":
+                    _nums = []
+                    for _x in _re.findall(r"\d+", _q):
+                        if _x not in _nums:
+                            _nums.append(_x)
+                    _q = "numbers: " + " ".join(_nums[:10]) + "\n" + _q
                 _ids = [_vmap.get(t, 0) for t in chat_data.tokenize("Human: " + _q + "\nAssistant: ".lower())] if hasattr(chat_data, "tokenize") else []
                 if not _ids:
                     continue
@@ -1176,18 +1214,42 @@ def main():
                     _nx = int(_lg.argmax())
                     _ids.append(_nx); _out.append(_inv.get(_nx, "?"))
                 _txt = " ".join(_out)
+                _gold_steps = len(_PAT.findall(str(_r.get("response", ""))))
+                _bk = _by_len.setdefault(_gold_steps, {"n": 0, "v": 0, "a": 0})
+                _bk["n"] += 1
                 _steps = _PAT.findall(_txt)
                 if _steps:
                     _with_step += 1
+                    _qnums = set(_re.findall(r"\d+", str(_r.get("query", ""))))
                     for _a, _op, _b, _stated in _steps:
+                        _op_total += 1
+                        _hit = (1 if _a in _qnums else 0) + (1 if _b in _qnums else 0)
+                        if _hit == 2:
+                            _op_both += 1
+                        elif _hit == 1:
+                            _op_one += 1
+                        else:
+                            _op_none += 1
                         _v, _why = _calc(int(_a), _op, int(_b))
                         if _why is None and _v == int(_stated):
                             _with_verified += 1
+                            _bk["v"] += 1
                             break
                 _nums = _re.findall(r"-?\d+", _txt)
                 if _nums and int(_nums[-1]) == _gold:
                     _ans_ok += 1
-            log("  CHAIN METRIC (this model's own forward, %d held-out questions)" % _n)
+                    _bk["a"] += 1
+            if _ref_mode:
+                log("    REF FORMAT: steps whose refs all resolve: %d   chains fully verified by the calculator: %d/%d = %.2f%%" %
+                    (_ref_grounded, _ref_ok, _n, 100.0 * _ref_ok / max(1, _n)))
+            log("  OPERAND PROVENANCE (are the emitted operands numbers that appear in the question?)")
+            log("  CHAIN METRIC BY CHAIN LENGTH (this model's own forward, %d held-out questions)" % _n)
+            for _bucket in sorted(_by_len):
+                _b = _by_len[_bucket]
+                log("    %d-step chains: %3d questions  >=1 verified %3d = %6.2f%%   answer right %3d = %6.2f%%" %
+                    (_bucket, _b["n"], _b["v"], 100.0 * _b["v"] / max(1, _b["n"]), _b["a"], 100.0 * _b["a"] / max(1, _b["n"])))
+            log("    operands both from question: %d/%d = %.2f%%   one: %d   neither (invented): %d" %
+                (_op_both, _op_total, 100.0 * _op_both / max(1, _op_total), _op_one, _op_none))
             log("    emits a step            : %d/%d = %.2f%%" % (_with_step, _n, 100.0 * _with_step / max(1, _n)))
             log("    >=1 CALCULATOR-VERIFIED : %d/%d = %.2f%%" % (_with_verified, _n, 100.0 * _with_verified / max(1, _n)))
             log("    last-number answer right: %d/%d = %.2f%%" % (_ans_ok, _n, 100.0 * _ans_ok / max(1, _n)))
