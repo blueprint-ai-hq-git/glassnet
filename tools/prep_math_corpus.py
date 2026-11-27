@@ -22,13 +22,17 @@ PROJ = "/run/media/yahya/HARD DISK 4/GlassNet"
 sys.path.insert(0, PROJ + "/lens/scripts")
 import chat_data as cd  # reuse THE tokenizer and caps the talking model uses, do not invent one
 
-OUT = PROJ + "/data/math/prepared"
+OUT = os.environ.get("MATH_OUT", PROJ + "/data/math/prepared")
 os.makedirs(OUT, exist_ok=True)
 V = cd.VOCAB_CAP
-SRC = PROJ + "/data/external/meta-math__MetaMathQA/MetaMathQA-395K.json"
+SRC = os.environ.get("MATH_SRC", PROJ + "/data/external/meta-math__MetaMathQA/MetaMathQA-395K.json")
 N_EXAMPLES = int(os.environ.get("MATH_N", "150000"))
 
-rows = json.load(open(SRC))[:N_EXAMPLES]
+# the corrected corpus is written as JSONL (one record per line) because it is 395 MB; the original is one JSON array.
+if SRC.endswith(".jsonl"):
+    rows = [json.loads(l) for l in open(SRC)][:N_EXAMPLES]
+else:
+    rows = json.load(open(SRC))[:N_EXAMPLES]
 print("source: MetaMathQA-395K, using %d of %d records (MIT)" % (len(rows), 395000))
 
 convs = []
