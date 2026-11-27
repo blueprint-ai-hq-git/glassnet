@@ -746,3 +746,25 @@ number. Two of my own bugs surfaced here and were caught by the run refusing: th
 states, and the joint class needed 100 slots rather than 90 because a quotient reaches 9 when the divisor is 1.
 
 `lens/calc_div.py`, `lens/runs/calc_div.npz`.
+
+### The four cells used as one calculator: 1,949/1,949 = 100.00% on statements the model gets 4.6% of
+
+Routing every true arithmetic statement from held-out corpus text to the matching verified cell:
+
+| operator | correct |
+|---|---|
+| `+` | 612/612 = 100.00% |
+| `-` | 419/419 = 100.00% |
+| `*` | 451/451 = 100.00% |
+| `x` | 178/178 = 100.00% |
+| `/` | 289/289 = 100.00% |
+| **in scope** | **1,949/1,949 = 100.00%** |
+
+Of 2,000 extracted statements, **51 fell outside what is proved** - multi-digit divisors, and subtractions with a negative result - and
+they are **counted separately, not folded into the total**. Total parameters across the four cells: **18,517**.
+
+Honesty about the comparison: the language model's own probe scored **92/2,000 = 4.6%**, but its extraction is not proven to be the
+same item set (my extraction yields 612 additions; the probe's saved breakdown records 184 for `+`), so these are reported side by
+side and **not** as a paired head-to-head.
+
+`lens/calc_answer.py`.
