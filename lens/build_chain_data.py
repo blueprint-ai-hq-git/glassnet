@@ -29,6 +29,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from lens.calc_tool import evaluate
+from lens.expr_norm import normalise
 
 SRC = os.path.join(ROOT, "data", "math", "corrected", "MetaMathQA-395K-corrected.jsonl")
 OUTDIR = os.path.join(ROOT, "data", "math", "chains")
@@ -55,7 +56,7 @@ def main():
         for line in open(SRC):
             n += 1
             row = json.loads(line)
-            resp = str(row.get("response", ""))
+            resp, _norm_counts = normalise(str(row.get("response", "")))
             q = str(row.get("query", row.get("original_question", "")))
             steps = []
             for m in PAT.finditer(resp):
