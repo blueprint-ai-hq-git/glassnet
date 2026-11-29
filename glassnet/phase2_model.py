@@ -25,7 +25,7 @@ class GlassNetPhase2:
 
     def __init__(self, K=None, R=20, rng=None, concept_names=None,
                  concept_hidden=0, rule_linear=False, no_rules=False,
-                 classes=10, input_dim=784, concept_each=0):
+                 classes=10, input_dim=784, concept_each=0, concept_depth=1):
         if K is None:
             K = DEFAULT_K
         rng = rng if rng is not None else np.random.default_rng()
@@ -34,6 +34,7 @@ class GlassNetPhase2:
         self.input_dim = int(input_dim)
         self.concept_hidden = int(concept_hidden or 0)
         self.concept_each = int(concept_each or 0)
+        self.concept_depth = int(concept_depth or 1)
         self.rule_linear = bool(rule_linear)
         self.no_rules = bool(no_rules)
         self.concept_names = list((concept_names or DEFAULT_CONCEPT_NAMES)[:K])
@@ -48,6 +49,11 @@ class GlassNetPhase2:
         elif self.concept_hidden:
             self.concept_gate = Dense(input_dim, self.concept_hidden, rng=rng,
                                       name="concept_gate")
+            # DEPTH, not width. Widening the head was already measured and it buys accuracy while costing true names, and widening the
+            # rule layer did nothing at all. A second hidden layer is a different question: it lets the named readouts be built from a
+            # composition of features rather than one linear projection, which is what a concept like "symmetric" may need.
+            self.concept_gate2 = (Dense(self.concept_hidden, self.concept_hidden, rng=rng, name="concept_gate2")
+                                  if self.concept_depth >= 2 else None)
             self.concept = Dense(self.concept_hidden, K, rng=rng, name="concept")
         else:
             self.concept = Dense(input_dim, K, rng=rng, name="concept")
@@ -64,7 +70,10 @@ class GlassNetPhase2:
             cols = [self.pc_out[k](relu(self.pc_in[k](x))) for k in range(self.K)]
             z_c = concat_cols(cols) + self.concept_bias
         elif self.concept_hidden:
-            z_c = self.concept(relu(self.concept_gate(x)))
+            g = relu(self.concept_gate(x))
+            if self.concept_gate2 is not None:
+                g = relu(self.concept_gate2(g))
+            z_c = self.concept(g)
         else:
             z_c = self.concept(x)        # pre-sigmoid (bce_logits wants this)
         h = sigmoid(z_c)             # concept activations — the named meanings
@@ -111,7 +120,8 @@ class GlassNetPhase2:
                 heads += self.pc_in[k].parameters() + self.pc_out[k].parameters()
             heads += [self.concept_bias]
         elif self.concept_hidden:
-            heads = (self.concept_gate.parameters() + self.concept.parameters())
+            heads = (self.concept_gate.parameters() + self.concept.parameters()
+                     + (self.concept_gate2.parameters() if self.concept_gate2 is not None else []))
         else:
             heads = self.concept.parameters()
         if self.no_rules:

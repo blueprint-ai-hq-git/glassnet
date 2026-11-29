@@ -34,7 +34,8 @@ AUTO_PILOT_DEFAULTS = {
     "eval_train_sample": 5000,      # train-accuracy sample per epoch eval
 
     # ---- work budget ----
-    "concept_hidden": 64,              # measured: a hidden layer in the concept head is worth +4 points at equal honesty reporting
+    "concept_hidden": 64,
+    "concept_depth": 1,               # 1 = one hidden layer in the concept head, 2 = a second one (depth instead of width)              # measured: a hidden layer in the concept head is worth +4 points at equal honesty reporting
     "max_epochs": 24,               # measured: 12 truncates the model, 24 saturates it, 36 changes nothing
     "min_learning_rate": 1e-4,      # below this the pilot stops (too small to matter)
     "max_restarts": 3,              # explosion-restart budget
@@ -128,6 +129,7 @@ def train_autopilot(Xtr, ytr, Ctr, Xte, yte, Cte, seed=0,
     rng_data = np.random.default_rng(int(seed) * 777 + 1)
     net = GlassNetPhase2(K=d["num_concepts"], R=d["num_rules"], rng=rng_model,
                              concept_hidden=d.get("concept_hidden", 0),
+                             concept_depth=d.get("concept_depth", 1),
                              concept_each=d.get("concept_each", 0),
                              rule_linear=d.get("rule_linear", False),
                              no_rules=d.get("no_rules", False),

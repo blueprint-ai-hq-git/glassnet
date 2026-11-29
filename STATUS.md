@@ -8286,3 +8286,21 @@ Reading the honesty of all ten saved checkpoints (no retraining) shows the two d
 **1.08 points of accuracy cost 0.4 names**, on identical 51,910-parameter models, so this is not a size effect. The direction is faintly
 against honesty, which is the strongest evidence yet that true names need their own mechanism rather than more accuracy. `runs/mom09_*`,
 `runs/ep24_*`, `runs/ep36_*`, `runs/acc_r60`.
+
+## Depth in the concept head is the first lever that raised accuracy AND honesty together
+
+A second hidden layer in the concept head - so a named readout can be a composition of features rather than one projection - run over three
+seeds with everything else identical to the best config (momentum 0.90, 24 epochs, 60-rule budget untouched, exclusivity 0.5):
+
+| seed | held-out accuracy | names true (easy) | names true (strict) |
+|---|---|---|---|
+| 0 | 88.42% | 7 of 14 | 7 of 14 |
+| 1 | 88.09% | 10 of 14 | 8 of 14 |
+| 2 | 88.51% | 8 of 14 | 8 of 14 |
+| **mean** | **88.34% (+-0.18)** | **8.3 of 14** | **7.7 of 14** |
+
+That is **+0.61 points of accuracy over the 87.73 plateau and +2.0 true names over the 6.3 it had there** - the only change in this whole
+project that improved both at once, after five levers that traded one for the other. Cost: 4,160 extra parameters (56,070 total), still about
+28 seconds a run. Gradients were verified exact before the arm was allowed to run (six layers, relative error 5.2e-11 to 2.2e-09 in float64),
+and the first two versions of that check were fake passes - float32 storage made the perturbation invisible, and the element I picked was a
+dead unit where zero equals zero. `glassnet/phase2_model.py` (`concept_depth`), `tools/run_depth2_arm.sh`, `runs/depth2_s0..2`.
