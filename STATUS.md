@@ -8335,3 +8335,21 @@ So composition at half width lands **1.02 points below** the one-layer model, wi
 reproduce the depth gain on fewer parameters. The honest reading: depth helps, but it needs the width to work with - part of the gain is
 capacity after all, and the tidy composition story is not supported by this test. Two layers at width 64 stays the configuration we ship,
 88.34% at 56,070 parameters. `runs/d2narrow_s0..2`, `tools/run_depth2_narrow_arm.sh`.
+
+## The honesty penalty was costing accuracy and buying nothing - measured, then removed
+
+Every experiment arm carried an exclusivity term (0.5) that pushes each concept neuron to answer to its own label instead of a neighbour's.
+It had never been priced. Removing it and changing nothing else, three seeds paired with the same seeds that included it:
+
+| | held-out accuracy | names true easy | names true strict |
+|---|---|---|---|
+| exclusivity 0.5 | 88.34 (+-0.22) | 8.3 of 14 | 7.7 of 14 |
+| **exclusivity 0.0** | **88.72 (+-0.16)** | 7.7 of 14 | **7.7 of 14** |
+
+Paired by seed the difference is **+0.49, +0.54 and +0.11** - positive at every seed - so the penalty cost **0.38 points of accuracy** and
+left strict honesty exactly where it was (7.7 both ways). The easy test moves down 0.6 of a name, which is inside noise at 14 neurons. So the
+term is not paying for itself: it buys no measurable honesty and costs accuracy.
+
+The library's own default was already 0, so this was my experiment arms differring from the shipped path. Both are now aligned and the shipped
+12-line example reports **88.91%** (seed 0; the three-seed mean for this configuration is 88.72 +-0.16), up from 87.89 before the concept head
+got its second layer - and from 80.78 at the start of today. `runs/noexcl_s0..2`, `tools/run_noexcl_arm.sh`.
