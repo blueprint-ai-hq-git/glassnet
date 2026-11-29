@@ -8235,3 +8235,5 @@ Widening the rule layer from 30 to 60 rules did not help (**85.34%** against 85.
 All three seeds beat the bar, and the worst seed (86.14%) still beats the best run without momentum. Same architecture, same 30 rules, **51,910 parameters**, 14 seconds per run on four CPU threads. Concept honesty alongside: 8, 5 and 7 of 14 names true by the easy test. Our own optimiser, three lines of heavy-ball, no library momentum.
 
 Found while doing this, and worth recording because it would have faked a replication: setting the seed in the autopilot defaults did nothing at all, so three runs came back as the same seed three times and looked alike. The seed is an argument to the model, and the trainer now refuses to start if someone tries to set it the wrong way. `glassnet/autopilot.py`, `glassnet/optim.py`, `tools/run_momentum_arm.sh`.
+
+Momentum has an optimum rather than being a dial to turn up: 0.95 over the same three seeds gives **86.28 / 85.87 / 86.00, mean 86.05 (+-0.21)**, which is 0.60 points below 0.90 and puts one seed under the old no-momentum best. 0.90 is the setting we keep.
