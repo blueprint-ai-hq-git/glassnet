@@ -8266,3 +8266,8 @@ Found while shipping it, and it is the reason the first attempt only reached 83.
 defaults at all, so setting it in that dict added a key nothing read and the library silently kept building the cheap shared-filter model.
 The trainer now refuses to start when any knob it reads is missing from the defaults, so that class of mistake cannot pass quietly again.
 `glassnet/autopilot.py`, `examples/example_20_lines.py`.
+
+And the honest price of that accuracy, measured on the same shipped default: the honesty example reports **8 of 14 names true by the easy
+test and 5 of 14 by the strict one**, with nine neurons named as liars ("symmetry" tracks upper-right ink, "horizontal_edges" tracks centre ink).
+So seven points of accuracy bought no names at all - the accuracy and the naming are separate quantities here, which is the finding the whole
+project keeps coming back to. `examples/example_honesty.py`, verified on the shipped defaults at 87.89%.
