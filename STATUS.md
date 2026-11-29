@@ -8318,3 +8318,20 @@ one extra gate was ever built, which is recorded rather than hidden):
 
 So a third layer buys nothing (**-0.02 points, inside noise**) and costs 4,160 more parameters, while also being no truer in its names. Two
 layers is the setting we keep: 88.34% at 56,070 parameters, about 28 seconds a run. `runs/depth3b_s0..2`, `tools/run_depth3_arm.sh`.
+
+## Depth is not a substitute for width - the separation test came back against the flattering story
+
+The obvious explanation for the depth gain was composition: a name built from a composed feature rather than one projection. The test that
+separates composition from plain capacity is two layers at half the width, which carries **27,398 parameters against 51,910** for the
+one-layer model it has to beat:
+
+| concept head | held-out accuracy (3 seeds) | parameters |
+|---|---|---|
+| one layer, width 64 | 87.73 (+-0.20) | 51,910 |
+| two layers, width 64 | **88.34 (+-0.22)** | 56,070 |
+| two layers, width 32 | 86.71 (+-0.83) | 27,398 |
+
+So composition at half width lands **1.02 points below** the one-layer model, with a much wider spread (0.83 against 0.20), and it does not
+reproduce the depth gain on fewer parameters. The honest reading: depth helps, but it needs the width to work with - part of the gain is
+capacity after all, and the tidy composition story is not supported by this test. Two layers at width 64 stays the configuration we ship,
+88.34% at 56,070 parameters. `runs/d2narrow_s0..2`, `tools/run_depth2_narrow_arm.sh`.
