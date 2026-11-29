@@ -38,3 +38,42 @@ class SGD:
                 p.data = p.data + self.vel[i]
             else:
                 p.data = p.data - self.lr * p.grad
+
+
+class RMSProp:
+    """Per-weight adaptive step size, written from scratch: three lines of arithmetic.
+
+    Why: a single learning rate is wrong for every weight at once. Weights whose gradient keeps pointing the same way should move fast;
+    weights whose gradient keeps flipping should move slowly. This divides each weight's step by the running size of its own recent
+    gradients, which is a change to how the model LEARNS rather than to how big it is - the same reason momentum was tried.
+
+        s <- beta*s + (1-beta)*grad^2
+        param <- param - lr * grad / (sqrt(s) + eps)
+
+    Optional heavy-ball momentum rides on top, so the two learning-rule changes can be separated or combined.
+    """
+
+    def __init__(self, parameters, lr, beta=0.9, eps=1e-8, momentum=0.0):
+        self.params = [p for p in parameters if p.requires_grad]
+        self.lr = float(lr)
+        self.beta = float(beta)
+        self.eps = float(eps)
+        self.momentum = float(momentum)
+        self.s = [np.zeros_like(p.data) for p in self.params]
+        self.vel = [np.zeros_like(p.data) for p in self.params] if self.momentum else None
+
+    def zero_grad(self):
+        for p in self.params:
+            p.grad = None
+
+    def step(self):
+        for i, p in enumerate(self.params):
+            if p.grad is None:
+                raise RuntimeError(f"no gradient for {p.name!r} - did you call backward()?")
+            self.s[i] = self.beta * self.s[i] + (1.0 - self.beta) * (p.grad * p.grad)
+            g = p.grad / (np.sqrt(self.s[i]) + self.eps)
+            if self.momentum:
+                self.vel[i] = self.momentum * self.vel[i] - self.lr * g
+                p.data = p.data + self.vel[i]
+            else:
+                p.data = p.data - self.lr * g

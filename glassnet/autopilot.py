@@ -14,7 +14,7 @@ phase3_autopilot verifies the file covers every key).
 import numpy as np
 
 from .tensor import Tensor
-from .optim import SGD
+from .optim import SGD, RMSProp
 from .eval import accuracy
 from .phase2_model import GlassNetPhase2
 
@@ -25,6 +25,7 @@ AUTO_PILOT_DEFAULTS = {
     "num_rules": 30,
     "concept_loss_alpha": 1.0,      # weight of the concept-name supervision
     "momentum": 0.0,                # heavy-ball momentum; 0 = plain SGD, the Phase 1 baseline
+    "rmsprop": 0.0,                  # >0 switches to a per-weight adaptive step with this beta; 0 = off
     "l1_lambda": 0.005,             # strength of the rule-sparsity penalty
     "prune_keep_connections": 3,    # connections kept per rule after pruning
 
@@ -127,7 +128,10 @@ def train_autopilot(Xtr, ytr, Ctr, Xte, yte, Cte, seed=0,
                              classes=d.get("num_classes", 10),
                              input_dim=d.get("input_dim", 784))
     lr = float(d["start_learning_rate"])
-    opt = SGD(net.parameters(), lr=lr, momentum=d.get("momentum", 0.0))
+    if d.get("rmsprop", 0.0):
+        opt = RMSProp(net.parameters(), lr=lr, beta=d["rmsprop"], momentum=d.get("momentum", 0.0))
+    else:
+        opt = SGD(net.parameters(), lr=lr, momentum=d.get("momentum", 0.0))
     net._concept_w = None           # uniform per-concept BCE weights at start
 
     _act(actions, 0, f"MISSION START — seed {seed}, step size {lr}, "

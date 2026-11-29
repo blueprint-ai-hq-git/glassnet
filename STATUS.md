@@ -8237,3 +8237,11 @@ All three seeds beat the bar, and the worst seed (86.14%) still beats the best r
 Found while doing this, and worth recording because it would have faked a replication: setting the seed in the autopilot defaults did nothing at all, so three runs came back as the same seed three times and looked alike. The seed is an argument to the model, and the trainer now refuses to start if someone tries to set it the wrong way. `glassnet/autopilot.py`, `glassnet/optim.py`, `tools/run_momentum_arm.sh`.
 
 Momentum has an optimum rather than being a dial to turn up: 0.95 over the same three seeds gives **86.28 / 85.87 / 86.00, mean 86.05 (+-0.21)**, which is 0.60 points below 0.90 and puts one seed under the old no-momentum best. 0.90 is the setting we keep.
+
+A per-weight adaptive step was tried next, since the accuracy gains so far came from the learning rule rather than from size, and it
+**fails**: 85.60 / 84.53 / 84.66, mean **84.93 (+-0.58)**, which is 1.72 points below momentum 0.90, with concept honesty lower too (2, 5 and
+3 of 14 names true by the easy test). Recorded because the failure was instructive in two ways. First, the same start step size that suits
+plain momentum puts this optimiser at chance - 10.00% - and it only recovers at a twenty-fold smaller step (0.003 gives 82.21% in one
+epoch), so the adaptive step is not broken, it is simply worse here. Second, my first two attempts to diagnose it were silent no-ops of my
+own: I set `lr`, which the autopilot does not read (its key is `start_learning_rate`), so two supposedly different runs were identical.
+`glassnet/optim.py` (`RMSProp`), `glassnet/autopilot.py`, runs/rms003_s0..2, runs/diag2_lr*.
