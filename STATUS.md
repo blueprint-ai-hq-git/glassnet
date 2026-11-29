@@ -8251,3 +8251,7 @@ mean 87.73 (+-0.20)** - 1.08 points above the same model at 12 epochs, with the 
 underfit: it had more to learn and was being stopped early, which is why widening it did nothing and why the learning rule helped. Same
 30 rules and 51,910 parameters, 28 seconds a run on four CPU threads. Concept honesty alongside: 8, 4 and 7 of 14 names true by the easy test.
 `runs/ep24_s0..2`.
+
+And it stops there. Thirty-six epochs gives **87.89 / 87.51 / 87.81, mean 87.74 (+-0.20)**, which is **0.01 points** above
+twenty-four epochs - a plateau, not a gain, on exactly the same spread. So the honest statement of this architecture's ceiling is **87.7%
+held-out** on Fashion-MNIST at 51,910 parameters, reached in about 28 seconds, and more training only costs time. `runs/ep36_s0..2`.
