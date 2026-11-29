@@ -8142,7 +8142,7 @@ Separately, the label set itself is redundant - **7 label pairs correlate above 
 
 ```
 arm                                    accuracy    honest concept names
-shipped (linear concept head)           80.78%      9 of 14
+shipped before this week (linear head) 80.78%      9 of 14   (superseded: the shipped default is now 87.89%, see the library section)
 + exclusivity 0.5 alone                 79.68%      8 of 14
 + hidden 64 alone                       84.91%      6 of 14
 + hidden 64 AND exclusivity 0.5         85.75%      5 of 14
