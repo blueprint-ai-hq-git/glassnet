@@ -1,19 +1,40 @@
-"""glassnet.optim — plain gradient descent with a manual learning rate.
-No momentum, no weight decay, no scheduler: exactly what Phase 1 demands."""
+"""glassnet.optim — gradient descent with a manual learning rate, and optional momentum.
+
+Plain SGD (momentum 0) is what Phase 1 demands and is still the default, byte for byte.
+
+Momentum exists because of a measurement, not a fashion: widening the rule layer from 30 to 60 rules did not beat 85.75% held-out, so
+capacity is not the lever and the next suspect is the learning rule itself. Heavy-ball momentum keeps a running velocity so directions
+that stay useful across steps accumulate and directions that flip cancel out, which is a change to how the model learns rather than to
+how big it is. Hand-written here, three lines, no library.
+
+    v <- momentum * v - lr * grad
+    param <- param + v
+"""
+
+import numpy as np
 
 
 class SGD:
-    def __init__(self, parameters, lr):
+    def __init__(self, parameters, lr, momentum=0.0):
         self.params = [p for p in parameters if p.requires_grad]
-        self.lr = lr
+        self.lr = float(lr)
+        self.momentum = float(momentum)
+        if not 0.0 <= self.momentum < 1.0:
+            raise ValueError("momentum must be in [0, 1), got %r" % (momentum,))
+        # one velocity per parameter, created lazily so a plain run allocates nothing extra
+        self.vel = [np.zeros_like(p.data) for p in self.params] if self.momentum else None
 
     def zero_grad(self):
         for p in self.params:
             p.grad = None
 
     def step(self):
-        for p in self.params:
+        for i, p in enumerate(self.params):
             if p.grad is None:
                 raise RuntimeError(
                     f"no gradient for {p.name!r} — did you call backward()?")
-            p.data = p.data - self.lr * p.grad
+            if self.momentum:
+                self.vel[i] = self.momentum * self.vel[i] - self.lr * p.grad
+                p.data = p.data + self.vel[i]
+            else:
+                p.data = p.data - self.lr * p.grad

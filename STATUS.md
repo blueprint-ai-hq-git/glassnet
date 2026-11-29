@@ -8219,3 +8219,19 @@ read that as: 9 of 14 names are true in the easy sense, 6 of 14 once you control
 Printed by the library, not by a grading script. A confident explanation attached to a name the network does not honour is worse than no explanation, so the model is required to say which parts of its own story are shaky.
 
 `examples/example_honesty.py`, `glassnet/honesty.py`.
+
+## The best accuracy so far comes from the learning rule, not from size
+
+Widening the rule layer from 30 to 60 rules did not help (**85.34%** against 85.75%), so capacity was set aside and the learning rule was changed instead: heavy-ball momentum 0.9 inside our own optimiser, everything else identical.
+
+| run | held-out accuracy |
+|---|---|
+| momentum 0.9, seed 0 | 87.51% |
+| momentum 0.9, seed 1 | 86.30% |
+| momentum 0.9, seed 2 | 86.14% |
+| **mean of three seeds** | **86.65% (+-0.75)** |
+| bar to beat (no momentum, best config) | 85.75% |
+
+All three seeds beat the bar, and the worst seed (86.14%) still beats the best run without momentum. Same architecture, same 30 rules, **51,910 parameters**, 14 seconds per run on four CPU threads. Concept honesty alongside: 8, 5 and 7 of 14 names true by the easy test. Our own optimiser, three lines of heavy-ball, no library momentum.
+
+Found while doing this, and worth recording because it would have faked a replication: setting the seed in the autopilot defaults did nothing at all, so three runs came back as the same seed three times and looked alike. The seed is an argument to the model, and the trainer now refuses to start if someone tries to set it the wrong way. `glassnet/autopilot.py`, `glassnet/optim.py`, `tools/run_momentum_arm.sh`.

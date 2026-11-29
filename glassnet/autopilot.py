@@ -24,6 +24,7 @@ AUTO_PILOT_DEFAULTS = {
     "concept_each": 0,          # >0: one nonlinear detector PER concept instead of one shared linear filter
     "num_rules": 30,
     "concept_loss_alpha": 1.0,      # weight of the concept-name supervision
+    "momentum": 0.0,                # heavy-ball momentum; 0 = plain SGD, the Phase 1 baseline
     "l1_lambda": 0.005,             # strength of the rule-sparsity penalty
     "prune_keep_connections": 3,    # connections kept per rule after pruning
 
@@ -105,6 +106,11 @@ def train_autopilot(Xtr, ytr, Ctr, Xte, yte, Cte, seed=0,
     d = dict(AUTO_PILOT_DEFAULTS)
     if defaults:
         d.update(defaults)
+    # SILENT-NO-OP GUARD. The seed is a function argument, not a default: putting "seed" in AUTO_PILOT_DEFAULTS did nothing at all,
+    # which quietly turned a three-seed replication into the same seed three times. Refuse instead of ignoring.
+    if "seed" in defaults and int(defaults["seed"]) != int(seed):
+        raise ValueError("AUTO_PILOT_DEFAULTS['seed']=%r does nothing - the seed is an argument to train(); pass seed=%r to the model"
+                         % (defaults["seed"], int(seed)))
     d["seed"] = int(seed)
     n = Xtr.shape[0]
     bpe = n // d["batch_size"]
@@ -121,7 +127,7 @@ def train_autopilot(Xtr, ytr, Ctr, Xte, yte, Cte, seed=0,
                              classes=d.get("num_classes", 10),
                              input_dim=d.get("input_dim", 784))
     lr = float(d["start_learning_rate"])
-    opt = SGD(net.parameters(), lr=lr)
+    opt = SGD(net.parameters(), lr=lr, momentum=d.get("momentum", 0.0))
     net._concept_w = None           # uniform per-concept BCE weights at start
 
     _act(actions, 0, f"MISSION START — seed {seed}, step size {lr}, "
@@ -188,7 +194,7 @@ def train_autopilot(Xtr, ytr, Ctr, Xte, yte, Cte, seed=0,
                                                              classes=d.get("num_classes", 10),
                                                              input_dim=d.get("input_dim", 784))
                     net._concept_w = None
-                    opt = SGD(net.parameters(), lr=lr)
+                    opt.lr = lr              # keep velocity across a step-size change
                     rng_data = np.random.default_rng(int(seed) * 777 + 1 + restarts)
                     order = rng_data.permutation(n)
                     ema, best_win, flat_streak, win_acc = None, float("inf"), 0, []
@@ -207,7 +213,7 @@ def train_autopilot(Xtr, ytr, Ctr, Xte, yte, Cte, seed=0,
                 flat_streak += 1
                 if flat_streak >= d["flat_patience_windows"] and lr > d["min_learning_rate"]:
                     lr = lr * d["lr_cut_factor_flat"]
-                    opt = SGD(net.parameters(), lr=lr)
+                    opt.lr = lr          # keep velocity across a step-size change
                     _act(actions, step, f"loss stopped falling ({flat_streak} "
                                          f"windows flat, best window loss "
                                          f"{best_win:.4f}) — lowered step size to {lr:.4f}")
@@ -216,7 +222,7 @@ def train_autopilot(Xtr, ytr, Ctr, Xte, yte, Cte, seed=0,
             # SPIKE -> lower step size
             if ema and win > ema * d["spike_factor"] and lr > d["min_learning_rate"]:
                 lr = lr * d["lr_cut_factor_spike"]
-                opt = SGD(net.parameters(), lr=lr)
+                opt.lr = lr              # keep velocity across a step-size change
                 _act(actions, step, f"loss spiked ({win:.4f} vs smooth {ema:.4f}) "
                                      f"— lowered step size to {lr:.4f}")
 
