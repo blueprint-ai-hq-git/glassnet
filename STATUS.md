@@ -8271,3 +8271,18 @@ And the honest price of that accuracy, measured on the same shipped default: the
 test and 5 of 14 by the strict one**, with nine neurons named as liars ("symmetry" tracks upper-right ink, "horizontal_edges" tracks centre ink).
 So seven points of accuracy bought no names at all - the accuracy and the naming are separate quantities here, which is the finding the whole
 project keeps coming back to. `examples/example_honesty.py`, verified on the shipped defaults at 87.89%.
+
+## Accuracy and honesty are separate quantities - measured across every checkpoint we saved
+
+Reading the honesty of all ten saved checkpoints (no retraining) shows the two do not travel together:
+
+| checkpoint set | held-out accuracy | names true (easy) | names true (strict) |
+|---|---|---|---|
+| 12 epochs, 3 seeds | 86.65% | 6.7 of 14 | 6.0 of 14 |
+| 24 epochs, 3 seeds | 87.73% | 6.3 of 14 | 5.7 of 14 |
+| 36 epochs, 3 seeds | 87.74% | 6.3 of 14 | 5.7 of 14 |
+| 60 rules, 1 seed | 85.34% | 5.0 of 14 | 6.0 of 14 |
+
+**1.08 points of accuracy cost 0.4 names**, on identical 51,910-parameter models, so this is not a size effect. The direction is faintly
+against honesty, which is the strongest evidence yet that true names need their own mechanism rather than more accuracy. `runs/mom09_*`,
+`runs/ep24_*`, `runs/ep36_*`, `runs/acc_r60`.
