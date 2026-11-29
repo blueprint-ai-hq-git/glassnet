@@ -24,7 +24,7 @@ AUTO_PILOT_DEFAULTS = {
     "concept_each": 0,          # >0: one nonlinear detector PER concept instead of one shared linear filter
     "num_rules": 30,
     "concept_loss_alpha": 1.0,      # weight of the concept-name supervision
-    "momentum": 0.0,                # heavy-ball momentum; 0 = plain SGD, the Phase 1 baseline
+    "momentum": 0.9,                # heavy-ball momentum - measured: +0.90 points over three seeds (see STATUS.md)
     "rmsprop": 0.0,                  # >0 switches to a per-weight adaptive step with this beta; 0 = off
     "l1_lambda": 0.005,             # strength of the rule-sparsity penalty
     "prune_keep_connections": 3,    # connections kept per rule after pruning
@@ -34,7 +34,8 @@ AUTO_PILOT_DEFAULTS = {
     "eval_train_sample": 5000,      # train-accuracy sample per epoch eval
 
     # ---- work budget ----
-    "max_epochs": 12,               # hard cap on training distance
+    "concept_hidden": 64,              # measured: a hidden layer in the concept head is worth +4 points at equal honesty reporting
+    "max_epochs": 24,               # measured: 12 truncates the model, 24 saturates it, 36 changes nothing
     "min_learning_rate": 1e-4,      # below this the pilot stops (too small to matter)
     "max_restarts": 3,              # explosion-restart budget
 
@@ -112,6 +113,11 @@ def train_autopilot(Xtr, ytr, Ctr, Xte, yte, Cte, seed=0,
     if "seed" in defaults and int(defaults["seed"]) != int(seed):
         raise ValueError("AUTO_PILOT_DEFAULTS['seed']=%r does nothing - the seed is an argument to train(); pass seed=%r to the model"
                          % (defaults["seed"], int(seed)))
+    # MISSING-KEY GUARD: a knob that is not in the defaults silently does nothing, which is how concept_hidden sat at 0 while I believed
+    # it was 64. Every key the trainer reads through get() must be present here so an edit can never be a no-op again.
+    for _k in ("momentum", "rmsprop", "concept_hidden", "concept_each", "max_epochs", "start_learning_rate"):
+        if _k not in d:
+            raise KeyError("autopilot default %r is missing - a knob read through get() that is absent does nothing" % _k)
     d["seed"] = int(seed)
     n = Xtr.shape[0]
     bpe = n // d["batch_size"]

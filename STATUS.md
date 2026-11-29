@@ -8255,3 +8255,14 @@ underfit: it had more to learn and was being stopped early, which is why widenin
 And it stops there. Thirty-six epochs gives **87.89 / 87.51 / 87.81, mean 87.74 (+-0.20)**, which is **0.01 points** above
 twenty-four epochs - a plateau, not a gain, on exactly the same spread. So the honest statement of this architecture's ceiling is **87.7%
 held-out** on Fashion-MNIST at 51,910 parameters, reached in about 28 seconds, and more training only costs time. `runs/ep36_s0..2`.
+
+## The library got 7 points better on the same 12 lines
+
+The accuracy found this week is now the library's own default, so the shipped path improved without the user typing anything: the same
+`example_20_lines.py` reports **87.89%** held-out, up from **80.78%**. Nothing about the user's code changed - momentum 0.90, a 24-epoch
+budget and a hidden layer in the concept head (the three settings that were each measured over three seeds) are now the defaults.
+
+Found while shipping it, and it is the reason the first attempt only reached 83.25%: `concept_hidden` was never a key in the autopilot
+defaults at all, so setting it in that dict added a key nothing read and the library silently kept building the cheap shared-filter model.
+The trainer now refuses to start when any knob it reads is missing from the defaults, so that class of mistake cannot pass quietly again.
+`glassnet/autopilot.py`, `examples/example_20_lines.py`.
