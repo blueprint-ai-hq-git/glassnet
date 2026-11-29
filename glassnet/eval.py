@@ -1,15 +1,15 @@
 """glassnet.eval — small metrics written by hand (no sklearn)."""
 import numpy as np
 
-from .tensor import Tensor
+from .tensor import Tensor, to_numpy
 
 
 def accuracy(model, X, y, batch=512):
     """Classification accuracy over X (N, 784) vs int labels y."""
     correct = 0
     for i in range(0, X.shape[0], batch):
-        logits = model.predict(X[i:i + batch])["logits"].data
-        correct += int(np.sum(logits.argmax(axis=1) == y[i:i + batch]))
+        logits = to_numpy(model.predict(X[i:i + batch])["logits"].data)
+        correct += int(np.sum(logits.argmax(axis=1) == np.asarray(y[i:i + batch])))
     return correct / X.shape[0]
 
 

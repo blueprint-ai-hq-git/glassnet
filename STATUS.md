@@ -8353,3 +8353,21 @@ term is not paying for itself: it buys no measurable honesty and costs accuracy.
 The library's own default was already 0, so this was my experiment arms differring from the shipped path. Both are now aligned and the shipped
 12-line example reports **88.91%** (seed 0; the three-seed mean for this configuration is 88.72 +-0.16), up from 87.89 before the concept head
 got its second layer - and from 80.78 at the start of today. `runs/noexcl_s0..2`, `tools/run_noexcl_arm.sh`.
+
+## The GPU path was broken, not unused - fixed, and then measured to be worth only 1.11x here
+
+Asking why the card looked idle turned up a bug of ours rather than a policy choice: on the CuPy backend every metric crashed with
+`TypeError: Unsupported type <class 'numpy.ndarray'>`, because `eval.accuracy` compared a card-resident array against a NumPy label array.
+A backend-agnostic `to_numpy()` bridge in the engine fixes it, and the GPU path now trains.
+
+What it then measured, same seed, same config, one run each way:
+
+| backend | held-out accuracy | wall clock |
+|---|---|---|
+| NumPy (CPU, 4 threads) | 88.75% | 42.5 s |
+| CuPy (GPU) | 88.31% | 38.2 s |
+
+So the card is **1.11x faster and gives a different number (-0.44 points)**, which is the honest answer to why this project runs on CPU:
+56,070 parameters is too small for a 6 GB card to matter, and the training loop makes data-dependent decisions (step-size cuts, restarts)
+that diverge once float32 reductions differ, so a GPU run is a different arm rather than the same one faster. The card is worth using for the
+1.5B decode work, not for this. `glassnet/tensor.py` (`to_numpy`), `glassnet/eval.py`.

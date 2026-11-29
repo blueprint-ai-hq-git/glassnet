@@ -354,3 +354,17 @@ def concat_cols(parts):
 
     out._backward = bw
     return out
+
+
+def to_numpy(x):
+    """Bring a value from whichever backend produced it back to a NumPy array.
+
+    Why this exists: on the CuPy backend an array lives on the card, and comparing it to a NumPy label array raises
+    "TypeError: Unsupported type <class 'numpy.ndarray'>". That single line broke every metric on the GPU path, which is why the
+    card looked idle - not policy, a bug. Anything that compares, sorts, prints or is measured on the CPU side must come through here.
+    """
+    if isinstance(x, np.ndarray):
+        return x
+    if hasattr(x, "get"):          # cupy arrays move to host with .get()
+        return x.get()
+    return np.asarray(x)
