@@ -35,6 +35,9 @@ class GlassNetPhase2:
         self.concept_hidden = int(concept_hidden or 0)
         self.concept_each = int(concept_each or 0)
         self.concept_depth = int(concept_depth or 1)
+        if not (1 <= self.concept_depth <= 5):
+            raise ValueError("concept_depth must be 1..5, got %r - a depth that cannot be honoured must refuse, not silently run shallower"
+                             % (concept_depth,))
         self.rule_linear = bool(rule_linear)
         self.no_rules = bool(no_rules)
         self.concept_names = list((concept_names or DEFAULT_CONCEPT_NAMES)[:K])
@@ -47,13 +50,18 @@ class GlassNetPhase2:
             self.concept = None          # no shared filter in this mode
             self.concept_bias = Tensor(np.zeros(K, dtype=np.float32), requires_grad=True, name="concept_bias")
         elif self.concept_hidden:
-            self.concept_gate = Dense(input_dim, self.concept_hidden, rng=rng,
-                                      name="concept_gate")
-            # DEPTH, not width. Widening the head was already measured and it buys accuracy while costing true names, and widening the
-            # rule layer did nothing at all. A second hidden layer is a different question: it lets the named readouts be built from a
-            # composition of features rather than one linear projection, which is what a concept like "symmetric" may need.
-            self.concept_gate2 = (Dense(self.concept_hidden, self.concept_hidden, rng=rng, name="concept_gate2")
-                                  if self.concept_depth >= 2 else None)
+            # DEPTH, not width. Widening the head buys accuracy while costing true names, and widening the rule layer did nothing at all.
+            # Depth is a different question: it lets a named readout be built from a composition of features rather than one projection,
+            # which is what a concept like "symmetric" may actually need.
+            #
+            # A FIRST VERSION OF THIS ONLY EVER BUILT ONE EXTRA LAYER whatever concept_depth said, so asking for 3 silently ran 2 and
+            # returned bit-identical numbers. Depth is now a real stack: exactly concept_depth hidden layers, so the knob cannot lie.
+            self.concept_gates = [Dense(input_dim, self.concept_hidden, rng=rng, name="concept_gate")]
+            for _d in range(1, self.concept_depth):
+                self.concept_gates.append(Dense(self.concept_hidden, self.concept_hidden, rng=rng,
+                                                name="concept_gate%d" % (_d + 1)))
+            self.concept_gate = self.concept_gates[0]          # kept as the name old code and checks use
+            self.concept_gate2 = self.concept_gates[1] if len(self.concept_gates) > 1 else None
             self.concept = Dense(self.concept_hidden, K, rng=rng, name="concept")
         else:
             self.concept = Dense(input_dim, K, rng=rng, name="concept")
@@ -70,9 +78,9 @@ class GlassNetPhase2:
             cols = [self.pc_out[k](relu(self.pc_in[k](x))) for k in range(self.K)]
             z_c = concat_cols(cols) + self.concept_bias
         elif self.concept_hidden:
-            g = relu(self.concept_gate(x))
-            if self.concept_gate2 is not None:
-                g = relu(self.concept_gate2(g))
+            g = relu(self.concept_gates[0](x))
+            for gate in self.concept_gates[1:]:
+                g = relu(gate(g))
             z_c = self.concept(g)
         else:
             z_c = self.concept(x)        # pre-sigmoid (bce_logits wants this)
@@ -120,8 +128,9 @@ class GlassNetPhase2:
                 heads += self.pc_in[k].parameters() + self.pc_out[k].parameters()
             heads += [self.concept_bias]
         elif self.concept_hidden:
-            heads = (self.concept_gate.parameters() + self.concept.parameters()
-                     + (self.concept_gate2.parameters() if self.concept_gate2 is not None else []))
+            heads = self.concept.parameters()
+            for gate in self.concept_gates:
+                heads = heads + gate.parameters()
         else:
             heads = self.concept.parameters()
         if self.no_rules:

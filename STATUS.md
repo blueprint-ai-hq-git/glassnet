@@ -8304,3 +8304,17 @@ project that improved both at once, after five levers that traded one for the ot
 28 seconds a run. Gradients were verified exact before the arm was allowed to run (six layers, relative error 5.2e-11 to 2.2e-09 in float64),
 and the first two versions of that check were fake passes - float32 storage made the perturbation invisible, and the element I picked was a
 dead unit where zero equals zero. `glassnet/phase2_model.py` (`concept_depth`), `tools/run_depth2_arm.sh`, `runs/depth2_s0..2`.
+
+## Depth has an optimum at two layers, like momentum has one at 0.90
+
+A third hidden layer was asked properly once the knob was fixed (the first attempt returned bit-identical numbers to two layers because only
+one extra gate was ever built, which is recorded rather than hidden):
+
+| concept head | held-out accuracy (3 seeds) | names true easy / strict | parameters |
+|---|---|---|---|
+| one hidden layer | 87.73 (+-0.20) | 6.3 / 5.7 of 14 | 51,910 |
+| **two hidden layers** | **88.34 (+-0.22)** | **8.3 / 7.7 of 14** | 56,070 |
+| three hidden layers | 88.32 (+-0.07) | 7.3 / 6.3 of 14 | 60,230 |
+
+So a third layer buys nothing (**-0.02 points, inside noise**) and costs 4,160 more parameters, while also being no truer in its names. Two
+layers is the setting we keep: 88.34% at 56,070 parameters, about 28 seconds a run. `runs/depth3b_s0..2`, `tools/run_depth3_arm.sh`.
