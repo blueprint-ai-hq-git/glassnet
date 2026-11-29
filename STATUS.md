@@ -8245,3 +8245,9 @@ plain momentum puts this optimiser at chance - 10.00% - and it only recovers at 
 epoch), so the adaptive step is not broken, it is simply worse here. Second, my first two attempts to diagnose it were silent no-ops of my
 own: I set `lr`, which the autopilot does not read (its key is `start_learning_rate`), so two supposedly different runs were identical.
 `glassnet/optim.py` (`RMSProp`), `glassnet/autopilot.py`, runs/rms003_s0..2, runs/diag2_lr*.
+
+The limit was training distance, not capacity. Doubling the budget from 12 to 24 epochs with momentum 0.90 gives **87.89 / 87.51 / 87.80,
+mean 87.73 (+-0.20)** - 1.08 points above the same model at 12 epochs, with the spread tightening from 0.75 to 0.20. So the model was
+underfit: it had more to learn and was being stopped early, which is why widening it did nothing and why the learning rule helped. Same
+30 rules and 51,910 parameters, 28 seconds a run on four CPU threads. Concept honesty alongside: 8, 4 and 7 of 14 names true by the easy test.
+`runs/ep24_s0..2`.
