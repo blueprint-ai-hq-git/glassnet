@@ -8203,3 +8203,19 @@ model.honesty()          # prints, per concept, either 'honest' or 'NOT what its
 On the shipped model it prints **9 of 14 names true (marginal) and 6 of 14 under the stricter test (conditional)**, and it warns that the simple test flatters the model rather than reporting the friendlier number alone. A readable model that quietly mislabels itself is worse than an opaque one, so this is an API method, not a grading script.
 
 `glassnet/honesty.py`, `glassnet/api.py`.
+
+## You can ask the model which of its own names are true
+
+`examples/example_honesty.py` trains the usual model and then asks it the question that a readable model has to survive: do your names mean what they say? Real output from the shipped tree, held-out accuracy **80.78%**:
+
+```
+quad_UL_ink     honest (own AUROC 0.915)
+quad_UR_ink     NOT what its name says - it tracks horizontal_edges (own AUROC 0.602)
+border_ink      NOT what its name says - it tracks center_ink (own AUROC 0.963)
+tall_shape      honest (own AUROC 0.963)
+read that as: 9 of 14 names are true in the easy sense, 6 of 14 once you control for the other concepts.
+```
+
+Printed by the library, not by a grading script. A confident explanation attached to a name the network does not honour is worse than no explanation, so the model is required to say which parts of its own story are shaky.
+
+`examples/example_honesty.py`, `glassnet/honesty.py`.
