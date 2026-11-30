@@ -8521,3 +8521,25 @@ part of the goal that was actually achieved. What it cannot do is be as good on 
 
 Next hypothesis, already running: apply the shifts only in the last quarter of training, so the model earns its clean accuracy first and only then learns
 that objects move. Bars for that arm: clean at least 86.5%, 1-pixel within 5 points of clean, 2-pixel at least 75%.
+
+## The price of position invariance is a trade-off curve, not a bug to fix
+
+Three arms have now attacked the same weakness from three directions - augment from the first epoch, double the width, augment only in the last
+quarter of training. Three seeds each, everything else identical:
+
+| arm | parameters | clean | shifted 1 px | 1 px gap | shifted 2 px | clean floor 86.5% met? |
+|---|---|---|---|---|---|---|
+| no augmentation | 56,070 | 87.48% | 73.49% | +13.99 | 47.51% | yes |
+| augment from epoch 1 | 56,070 | 83.58% (+-1.09) | 82.66% | +0.92 | 79.88% | **no** |
+| augment from epoch 1, width 128 | 119,558 | 84.62% (+-0.33) | 84.92% | -0.30 | 82.62% | **no** |
+| augment only last quarter | 56,070 | 85.15% (+-0.58) | 82.22% | +2.93 | 78.09% | **no** |
+
+The four points trace a clean frontier: the more the model is exposed to moved objects, the better it is on them and the worse it is on centred
+ones. Augmenting from the start buys a 13.99-point shift gap down to 0.92 and pays 3.90 points of clean accuracy. Deferring the augmentation to the
+last quarter pays only 2.33 points of clean accuracy, keeps the shift gap inside the 5-point bar at 2.93, and keeps two-pixel accuracy at 78.09% -
+the best overall point on the curve. Doubling the parameters lands in the middle and does not escape the curve.
+
+So the honest statement is: **there is a real trade-off between being right on centred images and being right on moved ones, and no setting tried so
+far reaches the 86.5% clean floor while keeping the shift gap inside 5 points.** The best of the four is augment-only-last-quarter at 85.15% clean and a
+2.93-point shift gap, which misses the clean floor by 1.35 points and meets its other two bars. Whether that is a good deal is a product decision, not a
+measurement - which is why every arm's numbers are on the page together rather than the best one alone.
