@@ -8543,3 +8543,31 @@ So the honest statement is: **there is a real trade-off between being right on c
 far reaches the 86.5% clean floor while keeping the shift gap inside 5 points.** The best of the four is augment-only-last-quarter at 85.15% clean and a
 2.93-point shift gap, which misses the clean floor by 1.35 points and meets its other two bars. Whether that is a good deal is a product decision, not a
 measurement - which is why every arm's numbers are on the page together rather than the best one alone.
+
+## Does it know when it is recalling rather than generalising? No - and the test says so bucket by bucket
+
+A raw seen-versus-unseen gap cannot answer this, because the two sets differ in difficulty. The fair question is at **matched confidence**: among
+predictions the model is equally sure about, is it more often right on the images it trained on than on images it has never seen? If yes, its
+confidence is hiding a memory advantage. Trained-on sample of 10,000 against the full 10,000 held-out set, bucketed by the softmax maximum:
+
+| confidence | trained-on images | held-out images | difference |
+|---|---|---|---|
+| 0.4-0.5 | 52.92% of 240 | 39.93% of 298 | **+12.98** |
+| 0.5-0.6 | 59.41% of 409 | 54.25% of 459 | **+5.16** |
+| 0.6-0.7 | 67.12% of 444 | 61.67% of 514 | **+5.44** |
+| 0.7-0.8 | 81.72% of 558 | 71.91% of 598 | **+9.81** |
+| 0.8-0.9 | 90.65% of 984 | 84.12% of 957 | **+6.53** |
+| 0.9-1.0 | 99.48% of 7289 | 98.03% of 7067 | **+1.45** |
+
+Every bucket with enough images to be evidence shows the trained-on set ahead, and the bar written before the run was that **no bucket may differ by
+more than 2 points**. Five of six buckets break it, the worst by **12.98 points** in the 0.4-0.5 band. So the pre-registered falsifier fires: the
+model's confidence does **not** mean the same thing on images it has seen as on images it has not, and the honest answer to "does it know when it is
+recalling" is **no**.
+
+The shape of the failure is the useful part. The advantage is largest in the **uncertain** bands (12.98, 9.81, 6.53 points) and smallest where it is
+certain (**1.45 points at 0.9-1.0**, over 7,289 and 7,067 images). So when the model is very sure it is about equally reliable on new images, and when
+it is unsure its confidence is quietly propped up by having seen that image before. That is the signature of memory in the middle of the confidence
+range, exactly where a user would most want an honest signal.
+
+`tools/check_recall_vs_generalise.py`. The fix this points to is a calibration term that is charged per image for familiarity, or reporting the matched
+confidence gap as a published property of the model rather than claiming the model knows the difference.
