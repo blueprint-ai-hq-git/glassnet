@@ -159,6 +159,22 @@ class GlassNet:
             print(format_report(rep))
         return rep
 
+    def faithfulness(self, n=500, seed=0, verbose=True):
+        """Does the explanation tell you what actually decided the answer?
+
+        honesty() audits the vocabulary - which names are true. This audits the CHOICE - whether the rules the explanation cites are the
+        rules that decided the class. A rule can be deleted here, which is impossible in most models: the answer layer is linear in the
+        rule activations, so zeroing one rule's row removes exactly that rule's vote and nothing else. Each deletion is compared against
+        deleting a random uncited rule of the same size, because deleting a large rule usually changes a near-tie and would prove nothing.
+        """
+        from .choice_audit import audit_choice, format_audit
+        if self.model is None:
+            raise RuntimeError("train() first")
+        rep = audit_choice(self.model, self.X_test, self.y_test, n=n, seed=seed)
+        if verbose:
+            print(format_audit(rep))
+        return rep
+
     # -------------------------------------------------------------- judge
     def train_judge(self, epochs=None, silent=False):
         """Train the Phase 4 data judge on the hand-labeled good/bad pile.

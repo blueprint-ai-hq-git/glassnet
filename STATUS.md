@@ -8371,3 +8371,28 @@ So the card is **1.11x faster and gives a different number (-0.44 points)**, whi
 56,070 parameters is too small for a 6 GB card to matter, and the training loop makes data-dependent decisions (step-size cuts, restarts)
 that diverge once float32 reductions differ, so a GPU run is a different arm rather than the same one faster. The card is worth using for the
 1.5B decode work, not for this. `glassnet/tensor.py` (`to_numpy`), `glassnet/eval.py`.
+
+## The part that CHOOSES is now audited too, not just the vocabulary
+
+`honesty()` asked whether the 14 names are true. It never asked the second question: given those concepts, why THIS class and not the
+runner-up, and are the rules the explanation cites the rules that decided it? A printed reason nobody has tested is decoration. The answer layer
+is linear in the rule activations, so one rule can be DELETED by zeroing its row - something almost no other model allows - and each deletion is
+compared against deleting a random **uncited** rule of the same size, because deleting a big rule usually moves a near-tie and would prove nothing.
+
+Measured on the shipped configuration (88.9%, 56,070 parameters, 3 audit seeds of 500 held-out images each):
+
+| deletion | answer changes |
+|---|---|
+| the single rule the explanation cites most | **93.3%** (93.0 / 93.2 / 93.8) |
+| a random uncited rule of the same size | 7.2% (6.2 / 8.0 / 7.4) |
+| all three cited rules | **99.8%** |
+| three random uncited rules | 15.6% |
+
+So the cited evidence is doing the deciding, by a factor of thirteen over a matched null, and it pushes the winning class UP in 99.6% of cases.
+Two honest limits: only 18.1% of answers rest on a single rule (the rest are spread over several, which is readable but not a one-liner), and the
+cited rules contribute 1.45 times the winner's NET score, above 1x because uncited rules push the other way and the cited ones must overcome them.
+
+Shipped as `GlassNet.faithfulness()` beside `honesty()`, with a runnable example: `examples/example_why_it_chose.py` prints, per image, which named
+concepts feed each cited rule, what each rule pushed the answer by, what the answer becomes when that rule is deleted, and then the audit above.
+`glassnet/choice_audit.py`, `tools/check_choice_audit.py`. Fairness note: perturbation-based faithfulness is an established field (surveys in
+Computational Linguistics 2024 and ICLR 2025), so this is a measurement on a model whose rules can be cut by hand, not a new method.
