@@ -8471,7 +8471,7 @@ image by a random -2..+2 pixels - and nothing else. Three seeds, shipped configu
 |---|---|---|---|---|
 | no augmentation (baseline) | 87.48% | 73.49% | 47.51% | **13.99 points** |
 | shift-trained, seeds 0/1/2 | 82.75 / 83.18 / 84.81 | 81.20 / 83.31 / 83.48 | 78.71 / 79.98 / 80.94 | 1.55 / -0.13 / 1.33 |
-| **mean** | **83.58% (+-0.87)** | **82.66% (+-0.98)** | **79.88% (+-0.98)** | **+0.92** |
+| **mean** | **83.58% (+-1.09)** | **82.66% (+-1.27)** | **79.88% (+-1.12)** | **+0.92** |
 
 Two of the three bars written before the run were met: the 1-pixel gap collapsed from 13.99 points to **0.92**, and 2-pixel accuracy rose from 47.51%
 to **79.88%** (+32.4 against a +15 bar). The third bar was missed - clean accuracy fell to **83.58%** against a floor of 86.5%.
