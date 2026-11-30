@@ -8614,3 +8614,25 @@ follow-up fits the probe inside the held-out set itself, two-fold, which removes
 
 `tools/check_selective_signal.py`. AUROC itself was checked against known cases before it measured anything: perfect separation 1.0000, inverted 0.0000,
 all scores tied 0.5000.
+
+### Held-out-fitted confirmation: the excuse is closed
+
+The probe above was fitted on training images, so its weakness could have been a change of distribution rather than a missing signal. Re-run with
+the probe fitted **inside** the held-out set, two-fold, three seeds - so fit and evaluation come from the same distribution and nothing is excused:
+
+| seed | AUROC from confidence | AUROC from probe (held-out-fitted) | difference |
+|---|---|---|---|
+| 0 | 0.8990 | 0.7377 | -0.1613 |
+| 1 | 0.8953 | 0.7094 | -0.1859 |
+| 2 | 0.8973 | 0.7316 | -0.1657 |
+| **mean** | **0.8972** | **0.7262** | **-0.1710** |
+
+The probe is still **0.1710 AUROC worse** than plain confidence, so the distribution shift was not the explanation and the conclusion stands
+unchanged: this model's internal state carries less usable information about whether a given answer is right than its own confidence does. Knowing
+when it is reciting has to be trained in, not revealed.
+
+Process note, because it cost real time: this arm crashed on its first launches with a `NameError` left behind by my own text-replacement edit, and
+because a job's done marker is only written on success, the driver relaunched it every heartbeat and sent the same crash message dozens of times -
+45 output files in `lens/runs/`. The launcher now allows two attempts and then writes a marker containing `FAILED rc=...` so a deterministic crash is
+recorded instead of retried forever, and a second fault is written into the driver: restarting the driver service kills the job it is running, which
+is how one seed's marker ended up half-finished earlier today.
