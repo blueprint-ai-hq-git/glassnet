@@ -8781,3 +8781,30 @@ and fabric texture.** The model is reading bulk and ink placement, which is why 
 
 So the next arm adds exactly those concepts - measurable from pixels, documented like the rest - and the bars are already written: the concepts-only
 classifier must improve on the four classes, and the full model must not regress. `tools/check_concept_ceiling.py`.
+
+## Correction and a new concept set: learned names are not the written formulas
+
+Yesterday's headline - "a logistic regression on the 14 concepts scores 89.02% and beats the whole model" - was measured on the **learned concept
+activations** the trained model produces. It is not the same thing as the 14 hand-written formulas documented in `glassnet/concepts.py`, and this
+morning's run makes the difference impossible to blur:
+
+| what the 14 numbers are | ten-class | four confused garments |
+|---|---|---|
+| the trained model's own concept activations | **89.02%** | 80.60% |
+| the hand-written formulas on raw pixels | 66.60% | 51.60% |
+
+So the names sit on a learned read-out that is far more informative than the arithmetic written beside it. Both statements are now on the page because a
+reader would reasonably have taken yesterday's number to mean the formulas, and it did not.
+
+**Six new concepts, added on the written-formula side** (each defined in `tools/check_new_concepts.py`): sleeve_width_top, sleeve_taper, neckline_gap,
+collar_bulk, hem_row, texture_energy - the things a person uses to tell a shirt from a T-shirt from a pullover from a coat.
+
+| concept set | ten-class | four confused garments |
+|---|---|---|
+| the shipped 14 formulas | 66.60% | 51.60% |
+| the 14 formulas + these 6 | **69.60%** | **58.35%** |
+| the 6 new ones alone | 57.06% | 49.50% |
+
+The bars written before the run were +2 points on the four classes and no loss on ten; the result is **+6.75 and +3.00**, both met. So sleeve, collar,
+hem and texture do carry the missing distinction - in the written formulas. The open question, and the next experiment, is whether the same six lift the
+LEARNED concept head, which is the part that actually achieves 88.9%: that needs a 20-concept model trained, and it is queued with its bars.
