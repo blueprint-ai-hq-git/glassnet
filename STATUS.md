@@ -8440,3 +8440,24 @@ rules nor per-image gates moved that. Cutting a wire takes correct answers with 
 So the public claim is the honest one: **at 56,000 parameters this architecture can explain every answer and audit whether the explanation decided
 it (93.3% against 7.2% for a matched null), and it cannot be repaired by cutting wires.** Repair needs a different answer layer, not a cleverer
 audit of this one. Code kept, not deleted: `glassnet/surgery.py`, `glassnet/wire_view.py`, `tools/train_selectivity_arm.py`, `tools/train_gated_arm.py`.
+
+## Generalising versus memorising, measured side by side for the first time
+
+Every public number before this was a single held-out accuracy, which hides the difference between learning a rule and remembering pictures.
+Four data budgets, three seeds each, six measurements per run (means over the three seeds; per-run JSON in `lens/runs/genmem/`):
+
+| training images | seen (memorised) | unseen (generalisation) | gap | shifted 1 px | shifted 2 px | noise sigma 0.10 |
+|---|---|---|---|---|---|---|
+| 60000 | 91.10% (+-0.13) | **87.48%** (+-0.42) | +3.61 | 73.49% | 47.51% | 85.40% |
+| 30000 | 90.57% (+-0.94) | **86.00%** (+-0.54) | +4.58 | 71.48% | 44.55% | 84.07% |
+| 15000 | 91.19% (+-1.23) | **85.12%** (+-0.93) | +6.07 | 70.04% | 42.38% | 83.46% |
+| 7500 | 90.50% (+-1.78) | **83.46%** (+-0.99) | +7.04 | 66.62% | 43.55% | 82.10% |
+
+Read honestly: **it generalises rather than memorises.** At the full 60,000 images the gap between images it has seen and images it has never
+seen is **+3.61 points**, and making the training set eight times smaller widens that gap only to +7.04 while unseen accuracy stays at **83.46%**,
+far above the 10% chance floor. A memoriser shows the opposite shape: a wide gap that collapses on unseen data.
+
+What it cannot do is tolerate **position**. One pixel of shift costs **13.99 points** at full data (87.48 to 73.49) and two pixels cost 40; gaussian
+pixel noise of the same visual severity costs about 2 points. So the weak axis is where the object sits, not what the pixels look like. A fix is
+running now (`tools/train_shift_arm.py`, random shifts during training) with its bars written before the run: 1-pixel accuracy within 5 points of
+clean, 2-pixel up at least 15 points, clean not below 86.5%.
