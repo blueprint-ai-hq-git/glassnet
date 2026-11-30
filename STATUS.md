@@ -8636,3 +8636,46 @@ because a job's done marker is only written on success, the driver relaunched it
 45 output files in `lens/runs/`. The launcher now allows two attempts and then writes a marker containing `FAILED rc=...` so a deterministic crash is
 recorded instead of retried forever, and a second fault is written into the driver: restarting the driver service kills the job it is running, which
 is how one seed's marker ended up half-finished earlier today.
+
+## Where the errors actually live: four garment classes carry almost all of it
+
+A single accuracy mean hides whether the model is uniformly mediocre or excellent on most classes and broken on a few - and those two worlds call for
+opposite next moves. One forward pass, no training, 10,000 held-out images, 1,143 errors:
+
+| class | correct | accuracy |
+|---|---|---|
+| Shirt | 678 / 1000 | 67.80% |
+| Pullover | 794 / 1000 | 79.40% |
+| Coat | 820 / 1000 | 82.00% |
+| T-shirt/top | 837 / 1000 | 83.70% |
+| Dress | 898 / 1000 | 89.80% |
+| Sandal | 959 / 1000 | 95.90% |
+| Ankle boot | 960 / 1000 | 96.00% |
+| Sneaker | 966 / 1000 | 96.60% |
+| Bag | 970 / 1000 | 97.00% |
+| Trouser | 975 / 1000 | 97.50% |
+
+Split into two groups, the picture is stark: the six other classes score **95.47%** (5728 of 6,000) while the four upper-body
+garments score **78.22%** (3129 of 4,000).
+
+The damage is concentrated in the ways those four get confused with each other:
+
+| true | read as | errors | share of all error |
+|---|---|---|---|
+| Shirt | T-shirt/top | 121 | 10.59% |
+| T-shirt/top | Shirt | 115 | 10.06% |
+| Pullover | Coat | 102 | 8.92% |
+| Coat | Pullover | 88 | 7.70% |
+| Shirt | Pullover | 87 | 7.61% |
+| Shirt | Coat | 75 | 6.56% |
+| Pullover | Shirt | 75 | 6.56% |
+| Coat | Shirt | 56 | 4.90% |
+
+The top five pairs carry **44.9%** of every error (513 of 1,143) and the top ten carry **68.7%** (785 of 1,143). Concentration (sum of squared pair
+shares) is 0.0586, where 1.0 would be all error in one pair and 0.01 would be perfectly spread.
+
+What this means for the next accuracy push, and it is not what I would have guessed: more capacity, more rules or wider layers would mostly buy nothing,
+because the model already reads trousers, bags and footwear almost perfectly. The headroom is one confusable family, and those four labels are known in
+this dataset to be partly a matter of taste - a shirt and a T-shirt and a thin pullover differ by fabric and cut, which a 28x28 grey image does not carry.
+So the honest targets are, in order: a targeted test on those four classes (are the mistakes stable and specific, or is the human label itself a coin
+flip there), and only after that, architecture. `tools/check_error_shape.py`.
