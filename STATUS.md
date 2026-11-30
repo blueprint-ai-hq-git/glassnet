@@ -8711,3 +8711,43 @@ taught the true deployment condition (images the classifier never saw, where it 
 shift this time - it is that the state simply does not contain the information.
 
 `tools/train_honesty_head_arm.py`, gradient check in `tools/check_head_gradient.py`.
+
+## The four-garment gap is a fixable model error, not a labelling ceiling
+
+Two opposite worlds could explain why six classes sit at 95.5% and the four upper-body garments at 78.2%, and they need opposite next moves. Both
+tests were run, with the bars written before the numbers:
+
+**Stability across seeds.** If the same images go wrong every time, the error is a property of the image - a model error, not noise:
+
+| seed | four-family accuracy | other six |
+|---|---|---|
+| 0 | 78.80% | 95.65% |
+| 1 | 78.60% | 95.32% |
+| 2 | 78.38% | 95.45% |
+
+| seed pair | shared errors | union | Jaccard |
+|---|---|---|---|
+| 0 vs 1 | 667 | 1037 | **0.643** |
+| 0 vs 2 | 687 | 1026 | **0.670** |
+| 1 vs 2 | 678 | 1043 | **0.650** |
+
+Mean Jaccard **0.654** against a bar of 0.60 for "systematic". The same images fail for every seed, so this is a model error.
+
+**Is the label recoverable at this resolution?** For each family error, is a TRAINING image of the class it named closer in pixels than any
+training image of the class it should have named? If so, the pixels support the wrong answer and the item is a ceiling:
+
+| measurement | count | share |
+|---|---|---|
+| errors where the named class is OUTSIDE the family (a coat read as a dress) | 64 of 400 sampled | 16.0% |
+| comparable errors where a wrong-class training image is closer | 203 of 336 | **60.4%** |
+
+60.4% is below the 70% ceiling bar, so **the family is not a labelling ceiling** - but it is close enough that the honest statement is a mixed one:
+roughly 6 in 10 of these mistakes are pixel-supported, and 4 in 10 are mistakes the pixels do not justify and a better model could get right.
+
+**Verdict, in one sentence:** the four-garment gap is a systematic, mostly-but-not-fully pixel-limited model error, so accuracy work on that family is
+available and worth the compute - roughly 4 in 10 of those errors are recoverable. The next experiment therefore asks WHAT the model is keying on when
+it confuses a shirt with a T-shirt, at concept level, instead of adding capacity blindly.
+
+One fault on the way, recorded: the first run crashed after printing its stability numbers because some family errors name a class outside the family,
+leaving an empty candidate set for the neighbour comparison. Those cases are now counted and reported (the 64 above) rather than crashing or being
+silently dropped. `tools/check_family_ambiguity.py`.
