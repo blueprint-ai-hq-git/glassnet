@@ -8751,3 +8751,33 @@ it confuses a shirt with a T-shirt, at concept level, instead of adding capacity
 One fault on the way, recorded: the first run crashed after printing its stability numbers because some family errors name a class outside the family,
 leaving an empty candidate set for the neighbour comparison. Those cases are now counted and reported (the 64 above) rather than crashing or being
 silently dropped. `tools/check_family_ambiguity.py`.
+
+## The rules add nothing: 14 named numbers already carry everything, and that redirects the whole accuracy plan
+
+The question was where the four-garment information is lost. The measurement needs no big-model training: fit a plain multinomial logistic regression on the
+model's own 14 concept activations and compare it against the whole model on the same images.
+
+| task | concepts only (14 numbers) | the full model (concepts + 30 rules + answer) |
+|---|---|---|
+| ten classes, 10,000 held-out images | **89.02%** | 88.91% |
+| the four confused garments only | 80.60% | 81.36% |
+
+On the full ten-class problem a logistic regression over the 14 named concepts is **better than the entire readable model** by 0.11 points, and on the four
+confused classes the rules add 0.76 points. So the rule layer and the answer layer are, in accuracy terms, decoration: everything the model knows is
+already in the named concepts. That is a hard thing to publish about one's own architecture, and it is the most useful result of the day, because it says
+exactly where the next accuracy gain must come from - **better concepts, not more rules, not more capacity**.
+
+And it names the missing distinction. Between the confused pairs, the concepts that differ least are the ones a person would use:
+
+| pair | concepts that barely differ | concepts that do differ |
+|---|---|---|
+| Shirt vs T-shirt | vertical_edges 0.003, center_ink 0.004, tall_shape 0.007 | wide_shape 0.256, top_heavy 0.345 |
+| Pullover vs Coat | quad_UR_ink 0.002, border_ink 0.003, tall_shape 0.004 | left_heavy 0.224, wide_shape 0.399 |
+| Shirt vs Pullover | symmetry 0.000, vertical_edges 0.003, border_ink 0.003 | wide_shape 0.288, horizontal_edges 0.413 |
+| Shirt vs Coat | symmetry 0.005, border_ink 0.005, vertical_edges 0.010 | top_heavy 0.282, left_heavy 0.319 |
+
+Nothing in the vocabulary measures what separates a shirt from a T-shirt from a pullover from a coat: **sleeve length, neckline and collar, hem position,
+and fabric texture.** The model is reading bulk and ink placement, which is why those four collapse into each other while bags and boots are easy.
+
+So the next arm adds exactly those concepts - measurable from pixels, documented like the rest - and the bars are already written: the concepts-only
+classifier must improve on the four classes, and the full model must not regress. `tools/check_concept_ceiling.py`.
