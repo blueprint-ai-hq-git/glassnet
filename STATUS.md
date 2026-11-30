@@ -8592,3 +8592,25 @@ were used, and the check is where the interesting failure was. Its first run rep
 plain cross-entropy failing at 7.965e-02 - and the plain loss failing is the tell, because that loss already carries a passing check. The checker was
 casting to float32 (the engine's default) while doing float64 finite differences. With the dtype pinned the same two checks read 2.28e-10 and
 2.39e-10, so both pass. A check that fails on the known-good case is measuring itself.
+
+## Does its inside know more than its confidence? No - measurably less
+
+The model cannot tell when it is reciting from its output confidence (up to 12.98 points more accurate on images it saw). So the next question was
+whether its **internal** state carries a better reliability signal: a linear probe fitted on the concept layer to predict right-versus-wrong, ranked
+against the model's own softmax confidence on exactly the same held-out images. AUROC, both ways, two training seeds:
+
+| seed | held-out accuracy | AUROC from confidence | AUROC from concept probe | probe fit accuracy on training data |
+|---|---|---|---|---|
+| 0 | 88.91% | 0.8991 | 0.7102 | 92.94% |
+| 1 | 88.63% | 0.8953 | 0.7068 | 91.92% |
+
+The probe is **0.1887 AUROC worse** than plain confidence (mean 0.7085 against 0.8972), against a bar that it had to be 0.02 BETTER. So the
+pre-registered falsifier fires: the model's internal concept state carries **less** usable information about whether an answer is right than its own
+confidence does, and "knowing when it is reciting" is not sitting inside this model waiting to be revealed - it has to be trained in.
+
+One honest escape route remains open and is queued as the next check rather than used as an excuse: the probe was fitted on **training** images, where
+the model is 92% right, and applied to held-out images - so part of its weakness could be the change of distribution rather than a missing signal. The
+follow-up fits the probe inside the held-out set itself, two-fold, which removes that objection either way.
+
+`tools/check_selective_signal.py`. AUROC itself was checked against known cases before it measured anything: perfect separation 1.0000, inverted 0.0000,
+all scores tied 0.5000.
