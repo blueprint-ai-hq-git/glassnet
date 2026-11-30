@@ -8808,3 +8808,28 @@ collar_bulk, hem_row, texture_energy - the things a person uses to tell a shirt 
 The bars written before the run were +2 points on the four classes and no loss on ten; the result is **+6.75 and +3.00**, both met. So sleeve, collar,
 hem and texture do carry the missing distinction - in the written formulas. The open question, and the next experiment, is whether the same six lift the
 LEARNED concept head, which is the part that actually achieves 88.9%: that needs a 20-concept model trained, and it is queued with its bars.
+
+## Adding the six concepts to the learned head made it worse: the vocabulary is not the ceiling
+
+This morning's result was that six written concepts (sleeve, taper, neckline, collar, hem, texture) lift the hand-written formulas from 66.60 to
+69.60 on ten classes and 51.60 to 58.35 on the four confused garments. The obvious next step was to supervise those six into the model that actually
+ships. It was done, three seeds, everything else identical, labels thresholded from training medians only:
+
+| model | parameters | overall | four confused garments | concepts-only on its activations |
+|---|---|---|---|---|
+| shipped, 14 concepts | 56,070 | **88.91%** | **81.36%** | **89.02%** |
+| twenty concepts | 56,640 | 86.86% (+-0.77) | 75.26% (+-1.46) | 87.56% (+-0.54) |
+
+Per seed, overall: 86.03%, 87.56%, 86.99%; four-family: 73.98%, 76.85%, 74.95%.
+
+So the six concepts that helped the FORMULAS cost the HEAD **2.05 points overall** and **6.10 points** on the family
+they were meant to fix. The bar was overall 89.5% and family 82.0%; both missed. The pre-registered falsifier fires, and its wording is the finding:
+**the learned head was already extracting sleeve, collar, hem and texture information**, and this morning's formula result was measuring how poor the
+written definitions are, not a blind spot in the model. Six extra median-thresholded labels at equal weight dilute the supervision of the fourteen that
+matter and add noise; the head's own features are better than the descriptions I wrote for them.
+
+Where that leaves the accuracy question, stated plainly: at 28x28 grey input this architecture is near its ceiling. The levers measured so far are
+exhausted one by one - more rules (nothing), depth beyond two (nothing), more concept labels (worse), position augmentation (buys shift at the cost of
+clean), and width, which is the only one that pays: 88.91 at 56k parameters, 89.15 at 120k, 89.76 at 271k. So the next experiment measures where width
+saturates, and if it saturates near 90 the honest report is that this input and this architecture have a ceiling around 90 and the remaining work is
+transparency, not points. `tools/train_concepts20_arm.py`.
