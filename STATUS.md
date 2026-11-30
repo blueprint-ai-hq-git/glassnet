@@ -8679,3 +8679,35 @@ because the model already reads trousers, bags and footwear almost perfectly. Th
 this dataset to be partly a matter of taste - a shirt and a T-shirt and a thin pullover differ by fabric and cut, which a 28x28 grey image does not carry.
 So the honest targets are, in order: a targeted test on those four classes (are the mistakes stable and specific, or is the human label itself a coin
 flip there), and only after that, architecture. `tools/check_error_shape.py`.
+
+## A from-scratch honesty head does not work either: the answer is the architecture, not a bolt-on
+
+The model cannot tell when it is reciting from its confidence, and a probe on its internal state knew less still. The remaining honest option was to
+TRAIN a reliability signal instead of looking for one: a small network written here from scratch (14 concept + 30 rule activations -> 16 hidden -> 1
+logit) fitted to predict right-versus-wrong, given **no** access to the logits or the label. The protocol matters more than the architecture:
+
+| data | who may train on it |
+|---|---|
+| 90% of the training set (54,000) | the classifier only |
+| 10% of the training set (6,000) | the honesty head only - images the CLASSIFIER never saw |
+| the 10,000 held-out images | evaluation only |
+
+Its hand-written backward pass was gradient-checked before use: all four parameter groups agree with central differences at 1.2e-10. Three seeds:
+
+| seed | held-out accuracy | AUROC confidence | AUROC head | AUROC confidence + head |
+|---|---|---|---|---|
+| 0 | 86.69% | 0.8741 | 0.7056 | 0.8246 |
+| 1 | 87.50% | 0.8690 | 0.6812 | 0.8332 |
+| 2 | 86.81% | 0.8762 | 0.7241 | 0.8434 |
+| **mean** | **87.00%** | **0.8731** | **0.7036** | **0.8337** |
+
+The head lands **0.1695 AUROC below plain confidence**, and combining the two makes it **worse than confidence alone** by 0.0394. The bar was that the
+head must beat confidence by 0.02. The pre-registered falsifier fires: a signal trained from scratch on this model's own state does not recover what
+confidence already gives, so **this architecture cannot support knowing-when-it-recites, and the fix is architectural, not a bolt-on.**
+
+Two honest notes. Held-out accuracy here is 87.00% rather than 88.91% because the classifier trained on 54,000 images instead of 60,000 -
+the 6,000 given to the head had to come from somewhere, and buying an honest protocol with 2 points of accuracy is the right trade. And the head was
+taught the true deployment condition (images the classifier never saw, where it errs 12.1-12.9% of the time), so its weakness is not a distribution
+shift this time - it is that the state simply does not contain the information.
+
+`tools/train_honesty_head_arm.py`, gradient check in `tools/check_head_gradient.py`.
