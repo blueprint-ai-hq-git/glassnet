@@ -8571,3 +8571,24 @@ range, exactly where a user would most want an honest signal.
 
 `tools/check_recall_vs_generalise.py`. The fix this points to is a calibration term that is charged per image for familiarity, or reporting the matched
 confidence gap as a published property of the model rather than claiming the model knows the difference.
+
+## Charging it for unearned confidence: helps, does not fix the recall gap
+
+Last hour's result: at matched confidence the model is up to 12.98 points more accurate on images it trained on than on new ones, so its confidence
+does not mean the same thing on both. The obvious charge for that is label smoothing - spread every training label slightly across the other classes -
+so a memorised image cannot earn 0.99 confidence for free. One change, everything else the shipped configuration, three seeds:
+
+| arm | held-out accuracy | worst matched-confidence gap |
+|---|---|---|
+| shipped (hard labels) | 88.91% | **12.98 points** |
+| label smoothing 0.10 | 87.53% (+-0.45) | **8.81 points** (9.50 / 6.93 / 9.99) |
+
+So smoothing cuts the worst gap by **4.17 points** and costs **1.38 points** of held-out accuracy. The accuracy bar was met; the gap bar was **5
+points** and it did not reach it. Per the falsifier written before the run, the gap is therefore **not a confidence problem** a model can launder -
+and the honest public statement stays that this model does not know when it is reciting and when it is reasoning.
+
+Method note worth as much as the result: the soft-target cross-entropy for this arm was written by hand, so it was gradient-checked before its numbers
+were used, and the check is where the interesting failure was. Its first run reported the soft loss failing at a relative error of 1.000 **and** the
+plain cross-entropy failing at 7.965e-02 - and the plain loss failing is the tell, because that loss already carries a passing check. The checker was
+casting to float32 (the engine's default) while doing float64 finite differences. With the dtype pinned the same two checks read 2.28e-10 and
+2.39e-10, so both pass. A check that fails on the known-good case is measuring itself.
