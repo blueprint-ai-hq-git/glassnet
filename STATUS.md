@@ -8494,3 +8494,30 @@ The GPU is **slower at every size measured**, closing from 0.33x to 0.80x as the
 transfer overhead on a batch of 128 small matrices; there is no size in this family where the card wins. Held-out accuracy tracks width instead:
 88.91% at 56,070 parameters, 89.15% at 119,558, 89.76% at 271,110 - so if more accuracy is wanted the lever is width, and it is cheaper on the CPU.
 This is why the card belongs to the large-model track and not to this one, and now it is a measurement rather than an opinion.
+
+## Paying for position invariance: more parameters do not make it cheaper
+
+Augmenting from the first epoch fixes position and costs clean accuracy (83.58% against 87.48% at 56,070 parameters). The obvious hope was that
+capacity would pay that bill, so the identical arm ran at **double width**, 119,558 parameters, three seeds:
+
+| arm | parameters | clean | shifted 1 px | shifted 2 px | 1 px gap |
+|---|---|---|---|---|---|
+| no augmentation | 56,070 | 87.48% | 73.49% | 47.51% | +13.99 |
+| augmented, width 64 | 56,070 | 83.58% (+-1.09) | 82.66% (+-1.27) | 79.88% (+-1.12) | +0.92 |
+| **augmented, width 128** | **119,558** | **84.62% (+-0.33)** | **84.92% (+-0.55)** | **82.62% (+-0.92)** | **-0.30** |
+
+| seed | clean | shifted 1 px | shifted 2 px |
+|---|---|---|---|
+| 0 | 84.59% | 84.68% | 81.71% |
+| 1 | 84.96% | 85.54% | 83.55% |
+| 2 | 84.31% | 84.53% | 82.59% |
+
+Doubling the parameters recovers **1.04 points** of the 3.90 the augmentation costs (84.62% against 83.58%) and improves two-pixel accuracy by
+**2.74 points**, but clean accuracy still lands **1.88 points below** the 86.5% floor set before the run. So the bar is missed at double width too, and
+the honest conclusion is that **capacity is not the price of position invariance** - it buys a little of it back, not the whole bill.
+
+Notice the 1-pixel column now sits slightly **above** clean (gap -0.30): the model is no longer worse on shifted images than on centred ones, which is the
+part of the goal that was actually achieved. What it cannot do is be as good on centred images as the un-augmented model was.
+
+Next hypothesis, already running: apply the shifts only in the last quarter of training, so the model earns its clean accuracy first and only then learns
+that objects move. Bars for that arm: clean at least 86.5%, 1-pixel within 5 points of clean, 2-pixel at least 75%.
