@@ -8422,3 +8422,21 @@ Method note kept on purpose: my first verdict labels printed "the chosen wires w
 the first instrument had no selectivity term at all. Both are fixed here rather than quietly overwritten. Prior art exists and is named in README:
 targeted weight repair and neuron pruning in a small language model (arXiv:2611.33426) - which reports the trap directly, its BLEU gains reflecting
 notation alignment rather than correctness - and steering-vector-to-weight-edit conversion (Steer2Edit, arXiv:2602.09870).
+
+## Surgical repair: both levers failed, so the honest answer is no - not yet, at this size
+
+The capability worth having is: see the wire that causes a wrong answer, cut it, and be right afterwards. It was tested, twice, and the answer is no.
+
+**Lever one, rarer rules.** A penalty on rule firing made rules ten times rarer (fire rate 0.212 to 0.022) with accuracy held at 87.49 +-0.32, and
+the wires stayed exactly as unsurgical: **0 of 300 at selectivity 0.60 both with the penalty and without it**, max 0.406. The bar was 10%.
+
+**Lever two, a wire whose strength depends on the image.** Each rule's vote was gated per image (`logits = ((r * g) @ W) + b`), so a rule can vote
+only where its gate is open. Three seeds: accuracy **85.56 +-0.22** (bar 86.0), wires at 0.60 **0 of 300 in every seed**, and cutting the most
+selective wires gave **-0.62 points on average against +0.27 for cutting random wires of the same size**. All three bars missed.
+
+Why, in one sentence: one weight serves all tens of thousands of images, so its votes are always a mixture of right and wrong, and neither rarer
+rules nor per-image gates moved that. Cutting a wire takes correct answers with it, every time.
+
+So the public claim is the honest one: **at 56,000 parameters this architecture can explain every answer and audit whether the explanation decided
+it (93.3% against 7.2% for a matched null), and it cannot be repaired by cutting wires.** Repair needs a different answer layer, not a cleverer
+audit of this one. Code kept, not deleted: `glassnet/surgery.py`, `glassnet/wire_view.py`, `tools/train_selectivity_arm.py`, `tools/train_gated_arm.py`.
