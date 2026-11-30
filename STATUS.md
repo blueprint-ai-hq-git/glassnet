@@ -8833,3 +8833,24 @@ exhausted one by one - more rules (nothing), depth beyond two (nothing), more co
 clean), and width, which is the only one that pays: 88.91 at 56k parameters, 89.15 at 120k, 89.76 at 271k. So the next experiment measures where width
 saturates, and if it saturates near 90 the honest report is that this input and this architecture have a ceiling around 90 and the remaining work is
 transparency, not points. `tools/train_concepts20_arm.py`.
+
+## Width saturates, and the trainer is worth more than the width
+
+The last open accuracy lever was width, which had paid three times: 88.91% at 56,070 parameters, 89.15% at 119,558, 89.76% at 271,110. Pushing further,
+measured inside ONE harness so the points are comparable:
+
+| concept width | parameters | held-out accuracy | wall clock |
+|---|---|---|---|
+| 256 | 271,110 | **88.06%** | 35 s |
+| 384 | 455,430 | **88.03%** | 50 s |
+| 512 | 672,518 | 88.71% (separate run, same harness) | 68 s |
+
+Going from 271k to 455k parameters buys **-0.03 points**; the bar was +0.20 per doubling. Width is saturated. Two honest details: the 512 run was a
+separate launch of the same harness and is 0.68 above the 384 point, which is inside the noise this model shows across seeds, so it is not evidence of
+renewed growth; and the 256 figure here (88.06%) is **1.70 points below** the 89.76% on record for the same width, because that one was trained by the
+autopilot's adaptive step schedule and this harness uses a fixed one. So the schedule is worth more than 180,000 extra parameters - which is the useful
+finding of the arm, and it argues for spending effort on the trainer rather than the model.
+
+That closes the accuracy ledger. Every lever is now measured: more rules nothing, depth beyond two layers nothing, six extra concept labels worse,
+position augmentation a trade, width flat past 256k parameters, and the rules themselves adding nothing over the concepts. At 28x28 grey input this
+architecture sits near 89-90%, and the remaining value is in transparency, honesty reporting and the trainer.
