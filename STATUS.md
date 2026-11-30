@@ -8461,3 +8461,36 @@ What it cannot do is tolerate **position**. One pixel of shift costs **13.99 poi
 pixel noise of the same visual severity costs about 2 points. So the weak axis is where the object sits, not what the pixels look like. A fix is
 running now (`tools/train_shift_arm.py`, random shifts during training) with its bars written before the run: 1-pixel accuracy within 5 points of
 clean, 2-pixel up at least 15 points, clean not below 86.5%.
+
+## Teaching it that objects move: one pixel fixed, at a measured cost
+
+The model could not tolerate position at all (one pixel of shift cost 13.99 points). The fix tested was the obvious one - during training, shift each
+image by a random -2..+2 pixels - and nothing else. Three seeds, shipped configuration otherwise:
+
+| | clean | shifted 1 px | shifted 2 px | 1 px gap |
+|---|---|---|---|---|
+| no augmentation (baseline) | 87.48% | 73.49% | 47.51% | **13.99 points** |
+| shift-trained, seeds 0/1/2 | 82.75 / 83.18 / 84.81 | 81.20 / 83.31 / 83.48 | 78.71 / 79.98 / 80.94 | 1.55 / -0.13 / 1.33 |
+| **mean** | **83.58% (+-0.87)** | **82.66% (+-0.98)** | **79.88% (+-0.98)** | **+0.92** |
+
+Two of the three bars written before the run were met: the 1-pixel gap collapsed from 13.99 points to **0.92**, and 2-pixel accuracy rose from 47.51%
+to **79.88%** (+32.4 against a +15 bar). The third bar was missed - clean accuracy fell to **83.58%** against a floor of 86.5%.
+
+**So this is a trade, not a fix**, and the falsifier written in advance says it must be reported that way: about **4 points of clean accuracy buys
+position invariance**. Whether that is worth paying depends on the use; for a photograph-centred task it is a bad trade, for anything that can move it is
+a good one. The next experiment asks whether capacity shrinks the price, because the same sweep found that width alone buys accuracy.
+
+## The GPU question, answered: on this engine the card never pays
+
+Same training, same seeds, only the array backend changed:
+
+| concept width | parameters | NumPy on 4 CPU threads | CuPy on the GPU | speed-up |
+|---|---|---|---|---|
+| 64 | 56,070 | 12.7 s | 39.0 s | **0.33x** |
+| 128 | 119,558 | 16.1 s | 35.5 s | **0.45x** |
+| 256 | 271,110 | 28.7 s | 35.8 s | **0.80x** |
+
+The GPU is **slower at every size measured**, closing from 0.33x to 0.80x as the model grows but never crossing. The cost is kernel launch and
+transfer overhead on a batch of 128 small matrices; there is no size in this family where the card wins. Held-out accuracy tracks width instead:
+88.91% at 56,070 parameters, 89.15% at 119,558, 89.76% at 271,110 - so if more accuracy is wanted the lever is width, and it is cheaper on the CPU.
+This is why the card belongs to the large-model track and not to this one, and now it is a measurement rather than an opinion.
