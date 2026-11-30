@@ -8396,3 +8396,29 @@ Shipped as `GlassNet.faithfulness()` beside `honesty()`, with a runnable example
 concepts feed each cited rule, what each rule pushed the answer by, what the answer becomes when that rule is deleted, and then the audit above.
 `glassnet/choice_audit.py`, `tools/check_choice_audit.py`. Fairness note: perturbation-based faithfulness is an established field (surveys in
 Computational Linguistics 2024 and ICLR 2025), so this is a measurement on a model whose rules can be cut by hand, not a new method.
+
+## Cutting the wire that causes a wrong answer: measured, and it does not work in this architecture yet
+
+The capability asked for is the good one: see the wire inside the model that causes a wrong answer, cut it, add a missing one, and be right afterwards
+without retraining. I built it (`glassnet/surgery.py`: cut a rule->class wire, cut a concept->rule wire, add a wire, snapshot/restore, and a report that
+compares every cut against random wires of the same size) and then measured it on held-out images, choosing wires on a search split and reporting on a
+split the choice never saw.
+
+**Result: it does not repair the model.** Cutting the wires that push the most weight onto wrong answers gives **89.08% -> 67.60%** at four cuts
+(-21.48 points) against **62.14%** for random matched wires (-26.94). So the blame table finds wires that are less load-bearing, not wires that cause
+errors, and the model gets much worse either way.
+
+The reason is structural, and I built a second instrument to prove it: a wire is only a repair target if its positive votes come from images that are
+WRONG. Selectivity = wrong-image votes / (wrong + right votes). Measured over the search split, the number of wires with selectivity at or above
+**0.40 is ZERO of 300**. Every wire that votes for a wrong class is also, by a wide margin, voting for right answers, because one weight serves all
+10,000 images. Cutting it takes the correct answers with it. Adding a wire fails the same way: +1.0 on the best rule for the class it loses most gives
+**88.78%** (-0.30) and +3.0 gives **86.52%** (-2.56).
+
+What this means for the design, in one sentence: **a surgically repairable model needs rules that fire rarely and specifically**, because only a wire
+whose votes are concentrated on mistakes can be removed without collateral damage. That is now the next experiment rather than a wish - report the
+selectivity distribution as a headline number (today: zero wires above 0.40) and push the architecture until that is not zero.
+
+Method note kept on purpose: my first verdict labels printed "the chosen wires were worse than random" for a comparison that showed the opposite, and
+the first instrument had no selectivity term at all. Both are fixed here rather than quietly overwritten. Prior art exists and is named in README:
+targeted weight repair and neuron pruning in a small language model (arXiv:2611.33426) - which reports the trap directly, its BLEU gains reflecting
+notation alignment rather than correctness - and steering-vector-to-weight-edit conversion (Steer2Edit, arXiv:2602.09870).
