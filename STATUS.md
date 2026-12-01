@@ -8854,3 +8854,35 @@ finding of the arm, and it argues for spending effort on the trainer rather than
 That closes the accuracy ledger. Every lever is now measured: more rules nothing, depth beyond two layers nothing, six extra concept labels worse,
 position augmentation a trade, width flat past 256k parameters, and the rules themselves adding nothing over the concepts. At 28x28 grey input this
 architecture sits near 89-90%, and the remaining value is in transparency, honesty reporting and the trainer.
+
+## Our own training method was never switched on, and when it is, it learns much slower
+
+The trainer's own source states the fault: `--opt` defaulted to `sgd` and `--gates` defaulted to `off`, so **every number on this page so far is the
+standard loop with our method switched off.** The method - our relative-gradient step rule, our memorisation gate and our agreement gate - has a single
+switch (`--method ours`) that had never been the thing doing the training. It was turned on properly: identical model, corpus, seed, batch, epochs and
+window count, and the ONLY difference is that switch. Three seeds, paired by seed.
+
+| seed | arm | train loss, epochs 1-4 | final held-out ppl | assistant-token acc |
+|---|---|---|---|---|
+| 0 | standard | 6.245 / 5.443 / 4.953 / 4.475 | 303.24 | 23.28% |
+| 0 | ours | 7.135 / 6.577 / 6.447 / 6.371 | 657.98 | 11.76% |
+| 1 | standard | 6.252 / 5.454 / 4.956 / 4.486 | 291.14 | 23.83% |
+| 1 | ours | 8.631 / 8.072 / 7.544 / 7.100 | 1138.53 | 8.60% |
+| 2 | standard | 6.255 / 5.448 / 4.947 / 4.472 | 302.72 | 23.67% |
+| 2 | ours | 7.041 / 6.486 / 6.358 / 6.293 | 620.97 | 12.63% |
+
+| arm | final train loss | final held-out perplexity |
+|---|---|---|
+| standard | **4.478 (+-0.007)** | **299.03** |
+| ours | 6.588 (+-0.445) | 805.83 |
+
+The bars were that our method reaches the standard arm's final training loss in at most 90% of the epochs, in 3 of 3 seeds. It **does not reach it at
+all in 4 epochs**: the standard arm is already below our arm's final loss after **one** epoch (6.25 against 6.29-7.10 at epoch four). Held-out perplexity
+is **2.7 times worse** and assistant-token accuracy **half**. The pre-registered falsifier fires on 3 of 3 seeds, so the honest public statement is that at
+this size our one training method does not learn faster - it learns far slower than the plain loop.
+
+That is not the end of the question, and it would be dishonest to present it as the whole answer: the method is three things in one switch, and this arm
+cannot say which of them costs the speed. The step rule's step size was calibrated to reproduce plain SGD **at a different width** (the recorded run used
+d512, this one d256), and the two gates are designed to withhold updates, which is exactly the shape of a slowdown. The isolating run is launched now: the
+step rule alone with the gates off, and the gates alone with plain SGD, one seed each, same everything else. Only after that will this page say which
+part is at fault. `tools/run_method_ab.sh`.
