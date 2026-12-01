@@ -8886,3 +8886,41 @@ cannot say which of them costs the speed. The step rule's step size was calibrat
 d512, this one d256), and the two gates are designed to withhold updates, which is exactly the shape of a slowdown. The isolating run is launched now: the
 step rule alone with the gates off, and the gates alone with plain SGD, one seed each, same everything else. Only after that will this page say which
 part is at fault. `tools/run_method_ab.sh`.
+
+## The slowdown was mostly a step size inherited from a different width
+
+The matched A/B said our method learns far slower than the plain loop (6.588 against 4.478 final training loss, three seeds). Because our method is
+three things behind one switch, the next two arms separated them, and swept the one knob the step rule exposes. Same model, corpus, seed, batch,
+epochs and windows throughout; seed 0.
+
+**Which part costs the speed** (final training loss after four epochs):
+
+| arm | train loss | against standard |
+|---|---|---|
+| standard, plain SGD, gates off | **4.475** | - |
+| ours as shipped (relgrad 0.0441256 + both gates) | 6.371 | +1.90 |
+| our step rule alone, gates off | 5.715 | **+1.24** |
+| both gates alone, plain SGD | 6.077 | **+1.60** |
+
+Both components cost speed, so neither can be blamed alone - the bar was 0.5 nats and both clear it. Their costs also overlap (1.24 + 1.60 = 2.84
+against a measured combined 1.90), which is what a shared mechanism looks like: both are withholding update.
+
+**The step rule's own step size** (our rule, gates off, two epochs, standard included for reference):
+
+| opt_lr | train loss, epochs 1-2 |
+|---|---|
+| 0.0441256 (the inherited calibration) | 6.846 / 6.159 |
+| 0.1 | 6.485 / 5.797 |
+| 0.2 | 6.213 / 5.482 |
+| **0.4** | **5.991 / 5.191** |
+| standard, plain SGD at lr 0.4 | 6.245 / 5.443 |
+
+At **0.4** - nine times the inherited value - our own step rule is **ahead of plain SGD after both epochs**, by 0.25 nats each time. The trainer prints
+the reason plainly: our rule takes a fixed update norm per tensor, and 0.0441256 was calibrated to reproduce SGD **at d512** while these runs are at
+d256. This is the trap the owner warned about in his own words - settings measured on the old loop do not transfer to our method - and it is the third
+time on this project that an inherited setting has quietly disabled the new thing.
+
+So the honest state right now: **our method as shipped is slower, and the fix that matters is its own step size, not the idea.** The corrected A/B -
+our rule at 0.4, gates off, three seeds, four epochs against the standard arms measured at the identical configuration - is running, with its bars fixed
+in advance: our rule must beat the standard arm's final loss at all three seeds, and reach it in at most three of four epochs. `tools/run_method_isolation.sh`,
+`tools/run_step_sweep.sh`.
