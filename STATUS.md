@@ -8985,3 +8985,30 @@ training loss, 297.01 against 299.03 held-out perplexity, 24.47% against 23.59% 
 
 Two limits stated rather than glossed: this is **training loss** on one configuration (d256, window 64, 2.2M parameters, 120k windows, four epochs), not
 held-out quality on a benchmark, and three seeds at one size is not a scaling law. The gates question is still open and its arm is running.
+
+## The two safety gates are dropped: they cost 2.2 nats and 12.6 accuracy points, and buy nothing here
+
+The gates exist to catch memorisation. At the corrected step, three seeds, everything else identical to the arm that wins:
+
+| arm | train loss | held-out ppl | assistant acc | steps refused |
+|---|---|---|---|---|
+| our step rule, gates OFF (shipped) | **4.142 (+-0.005)** | **297.01** | **24.47%** | 0 |
+| our step rule + both gates | 6.347 (+-0.047) | 652.15 | 11.89% | 80% of updates |
+| plain SGD | 4.478 (+-0.007) | 299.03 | 23.59% | 0 |
+
+The pre-written bar said drop them if they worsen the loss by at least 0.10 nats at two of three seeds; they worsen it by **2.205 nats at three of
+three**, so they are **out of the shipped method**. The mechanism is not a mystery: the agreement gate refused **9,761 of 12,175 updates (80%)**, so the
+model was taught with a fifth of its lessons.
+
+Their own purpose was tested directly rather than assumed. Train perplexity is exp(train loss), so the held-out gap is val ppl / train ppl: plain SGD
+**3.46**, our step rule gates-off **4.78**, gates-on **1.15**. The gates arm has the smallest gap because it barely learned, not because memorising was
+traded for generalising - its held-out accuracy is **11.89% against 24.47%**. So at this budget the gates buy no generalisation at all. Stated limit: all
+three arms sit at a train-to-held-out ratio above 3, which is a budget too small to test generalisation properly, so the claim is \"the gates bought
+nothing here\", not \"gates never work\". A gate that survives this test needs to refuse far less than 80% of updates, which is the next thing to try.
+
+## The public numbers are now machine-checked
+
+`tools/verify_headline.py` takes the figures this page quotes, recomputes every one of them from the run histories, and exits non-zero on any mismatch -
+because this page has already carried two numbers that disagreed with their own computation. It currently checks **14 figures, 0 mismatched**: both arms'
+final training losses and spreads, both held-out perplexities, both assistant accuracies, the three paired per-seed differences, all five steps-to-target
+ratios, and the cost of the gates. It refuses to run with fewer than three paired seeds. Anyone can run it: `python3 tools/verify_headline.py`.

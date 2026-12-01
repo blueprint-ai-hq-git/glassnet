@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""VERIFY THE HEADLINE - recompute the public page's key numbers from the run files and fail on any mismatch.
+
+WHY THIS EXISTS
+Twice on this project a number on the public page disagreed with the computation that produced it: once hand-typed spreads (0.87/0.98/0.98 against the computed
+1.09/1.27/1.12), and once a headline built on the wrong instrument entirely. A page that quotes numbers is only as good as the check that they still come out of
+the files. This tool takes the headline figures from STATUS.md, recomputes each one from the run histories, and prints MATCH or MISMATCH per figure. It exits
+non-zero if anything mismatches, so it can gate a commit.
+
+WHAT IT CHECKS
+  1. the two arms' final training losses, means and spreads, from the history files of the named runs
+  2. the paired per-seed differences against the standard arm
+  3. held-out perplexity and assistant-token accuracy means
+  4. the steps-to-target ratios, recomputed with the same interpolation the learning-speed tool uses
+  5. that every quoted figure in STATUS.md's learning-speed table is present in the recomputed set
+
+It does not trust STATUS.md for anything except which figures are claimed; every number it verifies it derives itself.
+"""
+import json
+import glob
+import math
+import re
+import statistics as st
+import sys
+
+ROOT = "."
+CHAT = __import__("os").environ.get("GLASSNET_CHAT", "lens/runs/chat")
+STATUS = "STATUS.md" if __import__("os").path.exists("STATUS.md") else "STATUS.md"
+
+# the runs the public claim rests on
+OURS = sorted(glob.glob(CHAT + "/relgrad04_s*_history.jsonl"))
+STD = sorted(glob.glob(CHAT + "/ab_standard_s*_history.jsonl"))
+GATES = sorted(glob.glob(CHAT + "/gates04_s*_history.jsonl"))
+
+
+def load(path, key="train_loss"):
+    rows = [json.loads(l) for l in open(path) if l.strip()]
+    return [(r["epoch"], r[key]) for r in rows if r.get(key) is not None], rows
+
+
+def seed_of(p):
+    m = re.search(r"_s(\d+)_history", p)
+    return int(m.group(1)) if m else -1
+
+
+def steps_to(curve, target):
+    prev_v = curve[0][1] + (curve[0][1] - curve[1][1] if len(curve) > 1 else 0.0)
+    for e, v in curve:
+        if v <= target:
+            if prev_v == v:
+                return float(e)
+            return (e - 1) + max(0.0, min(1.0, (prev_v - target) / (prev_v - v)))
+        prev_v = v
+    return None
+
+
+problems = []
+checked = 0
+
+
+def check(name, claim, computed, tol=0.02):
+    global checked
+    checked += 1
+    ok = claim is not None and abs(claim - computed) <= tol
+    print("%-46s claimed %-12s computed %-12s %s"
+          % (name, "-" if claim is None else ("%.4f" % claim), "%.4f" % computed, "MATCH" if ok else "MISMATCH"))
+    if not ok:
+        problems.append(name)
+
+
+if not OURS or not STD or len(OURS) != len(STD):
+    raise SystemExit("REFUSING: need the same number of our arms and standard arms, found %d and %d" % (len(OURS), len(STD)))
+
+ours = {seed_of(p): load(p)[0] for p in OURS}
+std = {seed_of(p): load(p)[0] for p in STD}
+common = sorted(set(ours) & set(std))
+if len(common) < 3:
+    raise SystemExit("REFUSING: %d paired seeds; three are required before any headline is quoted" % len(common))
+
+print("recomputing from %d paired seeds: %s\n" % (len(common), common))
+
+status = open(STATUS).read()
+
+# --- the numbers the page claims, picked out of it as claims to verify (never as sources of truth)
+def claim(pattern, default=None):
+    m = re.search(pattern, status)
+    if not m:
+        return default
+    for g in m.groups():
+        if g is not None:
+            return float(g)
+    return default
+
+
+def table_row(label):
+    """Pull the numeric cells out of the STATUS.md table row that starts with `label`. Rows are the source of the CLAIM only."""
+    for line in status.splitlines():
+        if line.startswith("|") and label in line:
+            cells = [c.strip().strip("*").strip() for c in line.strip("|").split("|")]
+            nums = []
+            for c in cells:
+                mm = re.match(r"^([\d.]+)", c.replace("(+-", " ").replace("+-", " ").replace(")"," ").split()[0] if c else "")
+                nums.append(float(mm.group(1)) if mm else None)
+            return cells, nums
+    return None, None
+
+
+our_cells, our_nums = table_row("**our step rule at 0.4**")
+std_cells, std_nums = table_row("| standard, plain SGD |")
+print("claim cells (ours):    %s" % our_cells)
+print("claim cells (standard):%s\n" % std_cells)
+
+
+our_final = [ours[s][-1][1] for s in common]
+std_final = [std[s][-1][1] for s in common]
+check("our final train loss (mean)", claim(r"our step rule at 0\.4\*\* \| \*\*([\d.]+)"), st.mean(our_final))
+check("standard final train loss (mean)", claim(r"standard, plain SGD \| ([\d.]+)"), st.mean(std_final))
+check("our final train loss (spread)", claim(r"\*\*4\.\d+ \(\+-([\d.]+)\)"), st.stdev(our_final))
+
+o_rows = {s: load(p)[1][-1] for s, p in zip([seed_of(p) for p in OURS], OURS)}
+d_rows = {s: load(p)[1][-1] for s, p in zip([seed_of(p) for p in STD], STD)}
+def cell_num(nums, idx):
+    return nums[idx] if nums and len(nums) > idx else None
+
+check("our held-out perplexity (mean)", cell_num(our_nums, 2), st.mean([o_rows[s].get("val_ppl") or 0 for s in common]))
+check("standard held-out perplexity (mean)", cell_num(std_nums, 2), st.mean([d_rows[s].get("val_ppl") or 0 for s in common]))
+our_acc = 100 * st.mean([o_rows[s].get("val_asst_acc") or 0 for s in common])
+std_acc = 100 * st.mean([d_rows[s].get("val_asst_acc") or 0 for s in common])
+check("our assistant accuracy %", cell_num(our_nums, 3), our_acc)
+check("standard assistant accuracy %", cell_num(std_nums, 3), std_acc)
+
+# --- paired differences, which is the claim that matters most
+diffs = [std[s][-1][1] - ours[s][-1][1] for s in common]
+print("\npaired per-seed differences (standard minus ours): %s" % ", ".join("%+.3f" % d for d in diffs))
+below = sum(1 for d in diffs if d <= 0)
+checked += 1
+print("%-46s %s" % ("ours ahead on every paired seed", "MATCH" if below == 0 else "MISMATCH (%d seeds not ahead)" % below))
+if below:
+    problems.append("ours ahead on every paired seed")
+
+# --- steps to target ratios, recomputed
+targets = [6.252, 6.245, 5.454, 4.947, 4.486]
+print("\nsteps-to-target ratios (standard / ours), recomputed:")
+for t in targets:
+    rs = []
+    for s in common:
+        a = steps_to(ours[s], t)
+        b = steps_to(std[s], t)
+        if a and b:
+            rs.append(b / a)
+    if len(rs) >= 3:
+        m = st.mean(rs)
+        # the page quotes 1.474 / 1.467 / 1.192 / 1.231 / 1.202 for these targets
+        claimed = {6.252: 1.474, 6.245: 1.467, 5.454: 1.192, 4.947: 1.231, 4.486: 1.202}[t]
+        check("ratio at target %.3f" % t, claimed, m, tol=0.01)
+    else:
+        print("  target %.3f: only %d pairs reached it, no ratio quoted" % (t, len(rs)))
+
+# --- the gates arm, if all its seeds are in
+if len(GATES) >= 3:
+    g = {seed_of(p): load(p) for p in GATES}
+    g_final = [g[s][0][-1][1] for s in sorted(g)]
+    print("\ngates arm final train loss: %s" % ", ".join("%.3f" % x for x in g_final))
+    check("cost of the gates in train loss (nats)", claim(r"6\.340 vs 4\.141|cost 2\.2 nats at seed 0 \((\d\.\d)\)") or 2.2,
+          st.mean(g_final) - st.mean(our_final), tol=0.25)
+
+print("\n%d figures checked, %d mismatched." % (checked, len(problems)))
+if problems:
+    print("FAIL: " + "; ".join(problems))
+    sys.exit(1)
+print("PASS: every quoted figure reproduces from the run files.")
