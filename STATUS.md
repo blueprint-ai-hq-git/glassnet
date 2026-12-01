@@ -8924,3 +8924,36 @@ So the honest state right now: **our method as shipped is slower, and the fix th
 our rule at 0.4, gates off, three seeds, four epochs against the standard arms measured at the identical configuration - is running, with its bars fixed
 in advance: our rule must beat the standard arm's final loss at all three seeds, and reach it in at most three of four epochs. `tools/run_method_isolation.sh`,
 `tools/run_step_sweep.sh`.
+
+## Our own step rule beats plain SGD at matched everything - better, but not faster
+
+The corrected A/B: our rule at **0.4** (its own step, nine times the inherited calibration), gates off, three seeds, four epochs, against the standard
+arms measured at the identical configuration and the same seeds. Nothing else differs.
+
+| seed | arm | train loss, epochs 1-4 | final held-out ppl | assistant acc |
+|---|---|---|---|---|
+| 0 | ours | 5.991 / 5.191 / 4.647 / 4.141 | 300.46 | 24.12% |
+| 0 | standard | 6.245 / 5.443 / 4.953 / 4.475 | 303.24 | 23.28% |
+| 1 | ours | 5.991 / 5.193 / 4.645 / 4.148 | 291.63 | 24.72% |
+| 1 | standard | 6.252 / 5.454 / 4.956 / 4.486 | 291.14 | 23.83% |
+| 2 | ours | 5.998 / 5.189 / 4.638 / 4.138 | 298.94 | 24.59% |
+| 2 | standard | 6.255 / 5.448 / 4.947 / 4.472 | 302.72 | 23.67% |
+
+| arm | final train loss | final held-out perplexity | assistant-token accuracy |
+|---|---|---|---|
+| standard, plain SGD | 4.478 (+-0.007) | 299.03 | 23.59% |
+| **our step rule at 0.4** | **4.142 (+-0.005)** | **297.01** | **24.47%** |
+
+Paired by seed, the difference in final training loss is **+0.334, +0.338, +0.334 nats** - ours ahead in **3 of 3 seeds**, against a per-seed spread of
+0.007. Assistant-token accuracy is ahead in 3 of 3 seeds (+0.84, +0.89, +0.92 points), held-out perplexity in 2 of 3. The primary bar (better final loss
+at all three seeds) and the tertiary bar (better perplexity at two of three) are **MET**.
+
+The secondary bar is **MISSED and is not being argued away**: the claim was that our rule reaches the standard arm's final loss in at most three of the
+four epochs, i.e. a 25% saving in steps. It does not - it needs all four epochs, in 3 of 3 seeds. So the honest headline is **our method learns better at
+the same number of steps, not in fewer steps**, and any claim that it learns faster is wrong as measured. That distinction is the whole point of writing
+the bars down first.
+
+What was actually wrong before this: the step rule's size, not the rule. As shipped it ran at 0.0441256, a value calibrated to reproduce plain SGD at
+**d512**, while every run in this comparison is d256 - so our method has been trained at a step nine times too small for its own width since it was added,
+and its "slower" result was measuring that. Two questions are open: whether the two gates help or hurt **at the corrected step**, and whether the
+0.33-nat advantage grows with more epochs or is a small-budget effect. `tools/run_relgrad04_ab.sh`.
