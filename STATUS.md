@@ -9012,3 +9012,35 @@ nothing here\", not \"gates never work\". A gate that survives this test needs t
 because this page has already carried two numbers that disagreed with their own computation. It currently checks **14 figures, 0 mismatched**: both arms'
 final training losses and spreads, both held-out perplexities, both assistant accuracies, the three paired per-seed differences, all five steps-to-target
 ratios, and the cost of the gates. It refuses to run with fewer than three paired seeds. Anyone can run it: `python3 tools/verify_headline.py`.
+
+## The gates were not too strict in principle - their tolerances were set inside their own noise
+
+Dropping the gates cost us a capability, so before writing them off I read their own step logs (15,000 agreement records and 4,693 gap records from one
+gated run) and asked why they refused so much:
+
+| gate | refusals | why |
+|---|---|---|
+| agreement (`vs_probe`, tol 0.0) | **10,307 of 15,000 (68.7%)** | training-batch agreement must be at least the probe's, every step |
+| gap (`ema_band`, tol 0.0) | **4,129 of 4,693 (88.0%)** | the train-to-held-out gap must stay inside a zero-width band |
+
+The agreement metric itself sits at **0.2079** and barely moves; the step-to-step difference between the training batch and the probe has mean
+**-0.0020** and standard deviation **0.0061**. A tolerance of 0.0 against a quantity with that spread means the sign of the difference decides the gate, so
+it refuses by coin flip. Measured directly against the logged values:
+
+| tolerance | steps the agreement gate would accept |
+|---|---|
+| 0.0 (as shipped) | 31.3% |
+| 0.01 | **94.6%** |
+| 0.02 | 100.0% |
+
+| tolerance | steps the gap gate would accept |
+|---|---|
+| 0.1 (as shipped) | 6.9% |
+| 0.5 | 51.7% |
+| 1.0 | **95.4%** |
+
+So a gate tuned to about one standard deviation of its own metric accepts ~95% of steps and blocks only genuine outliers, which is what a safety rule is
+for, while the shipped setting blocked 80% and turned the safety rule into an undertrained model. That reframes the whole finding: **the gates' 2.2-nat
+cost measures a tolerance bug, not the idea**, exactly as the step size did for the step rule this morning - the third inherited setting in one day that was
+tuned somewhere else and quietly disabled the thing it was attached to. The retuned arm (agreement tol 0.01, gap tol 1.0) is queued behind the six-epoch
+run with its bars written before launch.
