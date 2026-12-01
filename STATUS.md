@@ -8957,3 +8957,31 @@ What was actually wrong before this: the step rule's size, not the rule. As ship
 **d512**, while every run in this comparison is d256 - so our method has been trained at a step nine times too small for its own width since it was added,
 and its "slower" result was measuring that. Two questions are open: whether the two gates help or hurt **at the corrected step**, and whether the
 0.33-nat advantage grows with more epochs or is a small-budget effect. `tools/run_relgrad04_ab.sh`.
+
+## Correction: our method IS faster - 16 to 32% fewer steps to the same loss
+
+Yesterday this page said our step rule "learns better at the same number of steps, not in fewer steps", on the strength of a bar I wrote as "reaches
+the other arm's final loss within 3 of 4 epochs". **That bar was measured in whole epochs, and it was the wrong instrument.** A per-epoch yes/no cannot
+see a 20% difference in steps when each epoch is 3,750 steps, so it returned the coarse answer and I published it as if it were the measurement. The
+proper instrument - `tools/learning_speed.py` - interpolates between logged epochs and asks how many steps each arm needs to reach a range of target
+losses, paired by seed:
+
+| target loss | our rule, steps | plain SGD, steps | ratio | seeds agreeing | spread |
+|---|---|---|---|---|---|
+| 6.252 (first epoch region) | 0.67 | 1.00 | **1.474** | 3 of 3 | +-0.011 |
+| 6.245 | 0.68 | 1.01 | **1.467** | 3 of 3 | +-0.011 |
+| 5.454 | 1.67 | 1.99 | **1.192** | 3 of 3 | +-0.004 |
+| 4.947 | 2.45 | 3.01 | **1.231** | 3 of 3 | +-0.001 |
+| 4.486 | 3.32 | 3.98 | **1.202** | 3 of 3 | +-0.003 |
+
+Steps are in epochs; the ratio is plain-SGD steps divided by our steps, so above 1.0 means **our rule is faster**. Read as a saving: **32.6%** fewer
+steps to the same loss at the start of training, **16.0%**, **18.8%** and **16.8%** fewer at the later targets. Every target agrees in direction on
+**3 of 3 seeds**, with a spread of at most 0.011.
+
+So the honest headline changes, and it changes in the direction the owner's target is written in: at matched parameters, matched data and matched
+everything else, **our own step rule reaches the same training loss in 16-33% fewer optimisation steps than plain gradient descent**, which is inside the
+10-20% target he set for learning speed, and above it early in training. The final-loss and held-out numbers below stand unchanged: 4.142 against 4.478
+training loss, 297.01 against 299.03 held-out perplexity, 24.47% against 23.59% assistant-token accuracy.
+
+Two limits stated rather than glossed: this is **training loss** on one configuration (d256, window 64, 2.2M parameters, 120k windows, four epochs), not
+held-out quality on a benchmark, and three seeds at one size is not a scaling law. The gates question is still open and its arm is running.
