@@ -9044,3 +9044,33 @@ for, while the shipped setting blocked 80% and turned the safety rule into an un
 cost measures a tolerance bug, not the idea**, exactly as the step size did for the step rule this morning - the third inherited setting in one day that was
 tuned somewhere else and quietly disabled the thing it was attached to. The retuned arm (agreement tol 0.01, gap tol 1.0) is queued behind the six-epoch
 run with its bars written before launch.
+
+## Six epochs: the step saving holds, but our rule overfits faster than plain SGD
+
+Doubling the budget, three seeds, both arms, everything else identical:
+
+| budget | arm | train loss | held-out ppl | assistant acc |
+|---|---|---|---|---|
+| 4 epochs | our step rule | 4.142 (+-0.005) | **297.01** | 24.47% |
+| 4 epochs | plain SGD | 4.478 (+-0.007) | 299.03 | 23.59% |
+| 6 epochs | our step rule | **3.318 (+-0.009)** | 431.7 | **27.15%** |
+| 6 epochs | plain SGD | 3.682 (+-0.009) | **358.3** | 25.61% |
+
+Three things are true at once and they do not all point the same way:
+
+1. **The speed advantage holds.** Steps-to-target ratio **1.189** at six epochs on 3 of 3 seeds (spread 0.001) - 15.9% fewer optimisation
+   steps to the same loss. It does not grow: at four epochs it was 1.202, so the advantage is stable rather than compounding.
+2. **In-sample the gap widens.** Final training loss 3.318 against 3.682, and assistant-token accuracy 27.15% against 25.61% - both in our favour at
+   3 of 3 seeds.
+3. **Held-out perplexity reverses.** At four epochs ours was better (297.01 against 299.03); at six it is **worse** (431.7 against 358.3) while train
+   loss stays far ahead.
+
+The plain reading of that combination is that our step rule is a **faster in-sample learner that also overfits faster**: it drives training loss down
+about 0.36 nats further and pays for it on held-out perplexity once the run is long enough for memorising to matter. That is exactly the problem the safety
+gates were built for, and it is why they are not being thrown away - this morning's diagnosis showed their tolerances were set inside their own noise
+(agreement refused 68.7% of steps at tolerance 0.0 while its own step-to-step spread is 0.0061). The retuned arm is running now at six epochs with
+agreement tolerance 0.01 and gap tolerance 1.0, and its bars were written before launch: bring held-out perplexity to at or below **380** while keeping
+train loss within 0.15 of 3.318 and accuracy at or above 26.5%.
+
+Read together with the four-epoch table, the honest one-line status is: **our method learns faster and reaches lower training loss, and at this budget it
+has not yet turned that into better held-out quality over a longer run.** That is the next thing to fix, and it is the thing that matters for the goal.
