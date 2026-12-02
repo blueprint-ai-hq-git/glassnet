@@ -231,9 +231,7 @@ welcome as a fix. Bug reports, corrections and replications are all useful; ever
 
 ## Licence
 
-MIT. Datasets are licensed individually and listed with their provenance in [`LICENSING.md`](LICENSING.md). No pretrained weights are
-included or used. Built and measured on a single consumer GPU with 6 GB of memory.
+**AGPL-3.0** - free to use, study, modify and share, including commercially, provided you keep the attribution and, if you run a modified version as a
+network service, offer its source. A **commercial licence** is available for closed-source use and for organisations that cannot accept the AGPL: see
+[COMMERCIAL.md](COMMERCIAL.md). The project's previous licence text is kept at `LICENSE-BAL-1.0` for reference.
 
-<p align="center"><i>This repository is updated continuously. <code>STATUS.md</code> is the current state; this page is the summary.</i></p>
-
-| [`examples/example_honesty.py`](examples/example_honesty.py) | asks the model which of its own 14 names are true |
