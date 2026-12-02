@@ -9230,3 +9230,36 @@ other two **missed**. So the honest verdict is **PARTIAL**, which is the branch 
 of its own metric is no longer destructive, but at this budget it still trades accuracy for perplexity and adds seed variance. It stays **off** in the
 shipped configuration, and the finding worth keeping is that the tolerance diagnosis was right - the same gate that cost 2.2 nats costs 0.27 when its
 threshold is set in the metric's own units.
+
+## Ten epochs at the bigger budget: accuracy keeps climbing, and our rule's lead widens to 9.1 points
+
+Same two arms on 356,940 windows, carried to ten epochs (one seed each):
+
+| epoch | our rule: ppl / accuracy | plain SGD: ppl / accuracy | accuracy gap |
+|---|---|---|---|
+| 1 | 229.9 / 22.06% | 259.4 / 22.63% | -0.57 |
+| 2 | 172.0 / 28.10% | 197.7 / 26.86% | +1.24 |
+| 3 | 148.0 / 32.28% | 171.6 / 29.59% | +2.69 |
+| 4 | **141.6** / 35.19% | 168.8 / 31.91% | +3.28 |
+| 5 | 145.4 / 37.56% | **159.7** / 33.35% | +4.21 |
+| 6 | 150.4 / 40.12% | 164.1 / 34.97% | +5.15 |
+| 7 | 154.9 / 41.95% | 163.3 / 35.81% | +6.14 |
+| 8 | 167.1 / 43.52% | 167.1 / 36.80% | +6.72 |
+| 9 | 180.0 / 45.22% | 169.5 / 37.28% | +7.94 |
+| 10 | 192.7 / **46.78%** | 179.8 / 37.72% | **+9.06** |
+
+Two curves, two different optima, and the difference matters:
+
+1. **Held-out perplexity peaks early and then degrades** - ours at epoch 4 (141.6), plain SGD at epoch 5 (159.7) - and by epoch 10 both are worse than
+   they were at epoch 3.
+2. **Assistant-token accuracy never stops climbing** - ours reaches **46.78%** at epoch 10 against plain SGD's **37.72%**, and the gap grows at every single
+   epoch from 2 onward: +1.24, +2.69, +3.28, +4.21, +5.15, +6.14, +6.72, +7.94, **+9.06 points**. In relative terms our rule is **24.0% more accurate** than
+   plain gradient descent at equal parameters, equal data and equal steps.
+
+That is the largest advantage measured anywhere in this project, and it is on the metric that a person reading the model's output actually experiences, not
+on the smoothness of a loss curve. It also means the two numbers this page reports point at different epochs: epoch 4 for perplexity, epoch 10 (or later) for
+accuracy, and quoting either one alone would misdescribe the model.
+
+**The bar for this arm was to find the accuracy peak and it is NOT found** - both arms are still improving at epoch 10, so the honest statement is that the
+ceiling has not been reached at 356,940 windows and ten epochs. And the single most important qualification: this is **one seed per arm**. A 9-point gap on one
+seed is a strong signal, not a result, and the replication at seeds 1 and 2 is running now with its bars fixed in advance.
