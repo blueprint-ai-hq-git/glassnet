@@ -9074,3 +9074,33 @@ train loss within 0.15 of 3.318 and accuracy at or above 26.5%.
 
 Read together with the four-epoch table, the honest one-line status is: **our method learns faster and reaches lower training loss, and at this budget it
 has not yet turned that into better held-out quality over a longer run.** That is the next thing to fix, and it is the thing that matters for the goal.
+
+## The advantage holds at double width - and at d512 it also wins on held-out quality
+
+Everything above was measured at d256 (2.2M parameters). The width replication doubles it to d512 (8.6M), three epochs, both arms, two seeds, everything
+else identical:
+
+| seed | arm | train loss, epochs 1-3 | held-out ppl | assistant acc |
+|---|---|---|---|---|
+| 0 | our step rule | 5.996 / 5.158 / **4.563** | **265.5** | **23.53%** |
+| 0 | plain SGD | 6.260 / 5.419 / 4.879 | 286.2 | 22.75% |
+| 1 | our step rule | 5.986 / 5.167 / **4.576** | **268.8** | **23.73%** |
+| 1 | plain SGD | 6.240 / 5.422 / 4.887 | 282.0 | 23.25% |
+
+| measurement | ours | plain SGD | advantage |
+|---|---|---|---|
+| final training loss | 4.570 (+-0.010) | 4.883 (+-0.006) | **0.31 nats lower** |
+| held-out perplexity | 267.2 | 284.1 | **6.0% better** |
+| assistant-token accuracy | 23.63% | 23.00% | **+0.63 points** |
+| steps to the same loss | - | - | ratio **1.185 / 1.184** early, **1.212 / 1.216** late |
+
+The bar was that the steps-to-target ratio stays at or above 1.10 on both seeds; the measured ratios are **1.184-1.216**, so it is met - **15.5% to 17.7%
+fewer optimisation steps at double width**, the same size of advantage as at d256 (16.0-18.8% at four epochs). Two seeds only, so per-seed figures are quoted
+and no mean is claimed; the two agree to within 0.004.
+
+The part that matters more: at d512 our rule is **better on held-out quality as well** (267.2 against 284.1 perplexity, 23.63% against 23.00% accuracy),
+whereas at d256 with six epochs it was worse on held-out perplexity (431.7 against 358.3). So the overfitting penalty is not a property of the rule - it is a
+property of the budget: same rule, same data, and going from three to six epochs at the smaller width is what turns the advantage into memorisation. That makes
+the ten-epoch arm the decisive one, and its first paired seed is already ugly for us: **903.1 held-out perplexity against 512.7** for plain SGD at the same
+budget, +76%, with training loss still far ahead (2.164 against 2.650). One seed is not a result, so that last figure is a flag, not a finding, and the second
+seed is still training. `tools/run_width_replication.sh`, `tools/run_ep10.sh`.
