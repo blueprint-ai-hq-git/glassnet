@@ -9289,3 +9289,27 @@ And the honest limit on the comparison to the front page: those runs used **conc
 trainer default 0.3 with 26 concepts and 357k windows. The matched run at lam 1.0 is in flight and its ninth epoch reads **39.25%** for our rule, against
 **46.78%** at lam 0.3 - so the supervision weight does cost accuracy, and the front-page figure is **not** the same measurement as this one. No progress claim
 gets made across those two configurations.
+
+## The concept weight costs 6 points of accuracy, and it does NOT explain the front-page figure
+
+The front page quotes 24.58% next-token accuracy from a run at 4M windows, 12 epochs, 53 concepts and concept weight lam 1.0. Today's runs use 26
+concepts and the default lam 0.3, so before any progress could be claimed the same ten-epoch comparison was repeated at **lam 1.0**, one seed:
+
+| supervision | arm | overall next-token acc | assistant acc (by position) | held-out ppl |
+|---|---|---|---|---|
+| lam 0.3 | our rule | 39.85% | **46.78%** | 192.7 |
+| lam 0.3 | plain SGD | - | 37.72% | 179.8 |
+| lam 1.0 | our rule | **34.68%** | **40.78%** | 189.4 |
+| lam 1.0 | plain SGD | - | 31.71% | 209.9 |
+
+Two results, one clean and one not:
+
+1. **The ordering survives the heavier supervision**: at lam 1.0 our rule reaches 40.78% assistant accuracy against plain SGD's 31.71%, a gap of
+   **+9.07 points**, essentially the same as the +8.68 (+-0.93) measured at lam 0.3 across three seeds. That bar is met.
+2. **The concept weight does not explain the front-page number.** Heavy supervision costs **6.00 points** of assistant accuracy and **5.17 points** of
+   overall next-token accuracy - a real cost, and worth knowing - but our rule at lam 1.0 still sits at **34.68%** overall, far above the page's **24.58%**.
+   So the remaining difference has another cause, and the candidates are the ones that differ: 53 concepts instead of 26, 12 epochs instead of 10, 4M windows
+   instead of 357k, and whatever answer path the shipped configuration used. **I am not claiming progress across those configurations until each is isolated.**
+
+The consequence for the page is a correction to how its own headline should be read: 24.58% is **not** the number this architecture gets at this budget, and
+the difference is a configuration question that is now on the list rather than a mystery in a footnote.
