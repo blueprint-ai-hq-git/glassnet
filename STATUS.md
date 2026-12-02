@@ -9077,7 +9077,7 @@ has not yet turned that into better held-out quality over a longer run.** That i
 
 ## The advantage holds at double width - and at d512 it also wins on held-out quality
 
-Everything above was measured at d256 (2.2M parameters). The width replication doubles it to d512 (8.6M), three epochs, both arms, two seeds, everything
+Everything above was measured at d256 (**2,196,458 parameters**). The width replication doubles it to d512 (**4,223,978 parameters**, as logged by the trainer), three epochs, both arms, two seeds, everything
 else identical:
 
 | seed | arm | train loss, epochs 1-3 | held-out ppl | assistant acc |
@@ -9128,7 +9128,28 @@ So two earlier sentences on this page need correcting, and both were mine:
 2. "10 epochs makes the penalty structural" - the 903.1 against 512.7 figure is real, but both numbers are 3-4 times past either arm's best, so it says nothing
    about which rule learns better. It says training this long memorises.
 
-**The honest headline now, for the whole day's work:** at 2.2M and 8.6M parameters, at every measured width, our step rule reaches a given training loss in
+**The honest headline now, for the whole day's work:** at 2,196,458 and 4,223,978 parameters, at every measured width, our step rule reaches a given training loss in
 15-18% fewer optimisation steps than plain gradient descent, peaks on held-out quality **at or before** the epoch plain SGD needs, and peaks **14.7-23 points
 lower perplexity**. Its one real weakness is that after the peak it degrades faster, which is a property worth fixing and is not the same thing as learning
 less well. The shipped configuration this page should quote is **three epochs**: our rule 265.5-275.0 held-out perplexity against plain SGD 282.0-291.5.
+
+## Third width point, and a correction: I typed a parameter count instead of reading it
+
+**Correction first.** The d512 row above said 8.6M parameters. The trainer's own log says **4,223,978** (`gn-w512b`, `model: 4,223,978 params (d=512,
+K=26)`). I typed that number from expectation instead of reading it, which is the exact fault this page has a rule against, so the figure is corrected
+where it appears and every width figure below is quoted from the trainer's header line.
+
+| width | parameters (logged) | our rule, best held-out ppl | plain SGD, best held-out ppl | steps ratio |
+|---|---|---|---|---|
+| d256 | 2,196,458 | **275.0 / 271.7** | 291.5 / 286.4 | 1.19-1.23 |
+| d512 | 4,223,978 | **265.5 / 268.8** | 286.2 / 282.0 | 1.184 / 1.212 |
+| d1024 | 8,279,018 | **261.8 / 267.2** | 282.8 / 285.2 | 1.185 / 1.212 |
+
+The new row: at 8,279,018 parameters our rule's best held-out perplexity is **261.8** (seed 0, epoch 3) and **267.2** (seed 1, epoch 2), against plain
+SGD's **282.8** and **285.2** - so **15-21 points better** - with training loss 4.525 against 4.846 and steps-to-target ratios **1.443 / 1.453** in the
+first epoch and **1.211 / 1.206** at the late target, i.e. **17%-18% fewer steps** there.
+
+Caveats stated rather than smoothed: the peak held-out perplexity improves only slightly across the three widths (275.0 -> 265.5 -> 261.8) while
+parameters go up 3.8x, so width is buying a few points, not a step change - the same saturation the image line found; and these are **two seeds per width**,
+below the three-seed rule this project set, so per-seed figures are quoted and no means are claimed. What is consistent across all three widths is the
+ordering and the step saving, not the absolute level.
