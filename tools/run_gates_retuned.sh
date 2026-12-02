@@ -12,6 +12,10 @@
 # agreement tolerance 0.01 would accept 94.6% of steps and gap tolerance 1.0 would accept 95.4%.
 #
 # This arm runs exactly that, at six epochs, against the gates-off six-epoch arm already measured.
+#
+# PROVENANCE FIX (2026-12-02): the first attempt at this arm was interrupted at seed 0 epoch 3 and its history is kept as gatesT_s0_*. A relaunch that reuses the
+# same tag APPENDS into that same history file, which silently merges two different runs into one curve. The tag is now gatesT2_s*, so a re-run writes beside the
+# old artefact instead of into it. The interrupted run is not deleted: gatesT_s0_history.jsonl stands as the record of a run that was stopped.
 # BARS, written before any number exists (gates-off six-epoch reference: train loss 3.318, ppl 431.7, acc 27.15%):
 #   WIN      retuned gates bring held-out ppl at or below 380 (within 6% of plain SGD's 358.3) while keeping train loss within 0.15 of 3.318 and
 #            accuracy at or above 26.5%.
@@ -32,7 +36,7 @@ TR="${GLASSNET_TRAINER:-$ROOT/tools/train_chat_prefix3.py}"
 [ -f "$TR" ] || { echo "REFUSING: trainer missing" >&2; exit 2; }
 echo "=== RETUNED GATES, SIX EPOCHS ==="; date '+%Y-%m-%d %H:%M:%S'
 for SEED in 0 1 2; do
-  TAG="gatesT_s${SEED}"
+  TAG="gatesT2_s${SEED}"
   echo "--- $TAG  relgrad 0.4, agreement tol 0.01, gap tol 1.0  seed=$SEED  $(date '+%H:%M:%S')"
   nice -n 19 ionice -c3 "$PY" -u "$TR"     --d 256 --window 64 --epochs 6 --batch 32 --device gpu --assistant-only     --seed "$SEED" --max-windows 120000 --out "$TAG"     --opt relgrad --opt-lr 0.4 --gates gap+agreement --gate-variant ema_band --gate-tol 1.0     --agree-variant vs_probe --agree-tol 0.01
   echo "  EXIT=$? $TAG"
