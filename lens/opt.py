@@ -64,12 +64,17 @@ class RelativeGrad:
     nothing while claiming to make the rate transferable across widths.
     """
 
-    def __init__(self, params, lr=0.02, eps=1e-8, mode="relgrad", momentum=0.0, scale=True, decay=1.0):
+    def __init__(self, params, lr=0.02, eps=1e-8, mode="relgrad", momentum=0.0, scale=True, decay=1.0,
+                 device_native=False):
         self.params = list(params)
         self.lr = float(lr)
         self.eps = float(eps)
         self.mode = mode
         self.momentum = float(momentum)
+        # device_native=False keeps the host-side norm and scaling every run before 2026-12-02 used, so
+        # old results are reproduced bit for bit. True keeps the same arithmetic on the array library and does
+        # no host round trip, which is what the two million PCIe transfers per epoch were costing.
+        self.device_native = bool(device_native)
         self.scale = bool(scale)
         self.decay = float(decay)
         self._ema = {}
@@ -98,6 +103,30 @@ class RelativeGrad:
             # gradient is brought to the host for the norm/scale arithmetic and the finished update is put
             # back on the device; on CPU to_cpu/to_dev are pass-throughs, so the numbers are unchanged
             # (re-verified by the P40h regression: numeric_path_opt_test.py --regress).
+            if self.device_native:
+                # The same rule, computed where the data already is. The norm is still accumulated in float64, and the
+                # finished update is cast back to the parameter's own dtype exactly as the host path does.
+                xp = getattr(B, "xp", np)
+                gd = p.grad
+                if self.momentum:
+                    md = self._mom.get(p.name)
+                    md = xp.zeros_like(gd) if md is None else md
+                    md = self.momentum * md + (1.0 - self.momentum) * gd
+                    self._mom[p.name] = md
+                    gd = md
+                if self.mode == "relgrad":
+                    denom_d = xp.sqrt((gd.astype(xp.float64) ** 2).sum()) + self.eps
+                else:
+                    ed = self._ema.get(p.name)
+                    ed = xp.zeros_like(gd) if ed is None else ed
+                    ed = 0.9 * ed + 0.1 * gd * gd
+                    self._ema[p.name] = ed
+                    denom_d = xp.sqrt(ed) + self.eps
+                step_d = lr_now * gd / denom_d
+                if self.scale and self.mode != "relgrad":
+                    step_d = step_d / max(np.sqrt(gd.size), 1.0)
+                p.data = p.data - step_d.astype(getattr(p.data, "dtype", step_d.dtype))
+                continue
             g = np.asarray(B.to_cpu(p.grad), dtype=np.float64)
             if self.momentum:
                 m = self._mom.get(p.name, np.zeros_like(g))
