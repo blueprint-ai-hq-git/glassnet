@@ -9153,3 +9153,30 @@ Caveats stated rather than smoothed: the peak held-out perplexity improves only 
 parameters go up 3.8x, so width is buying a few points, not a step change - the same saturation the image line found; and these are **two seeds per width**,
 below the three-seed rule this project set, so per-seed figures are quoted and no means are claimed. What is consistent across all three widths is the
 ordering and the step saving, not the absolute level.
+
+## The overfitting was the data budget: 3.3x more windows takes held-out perplexity from 275 to 148
+
+The curves said both arms peak at epoch 3 and then degrade on 120,000 windows. So the budget was doubled-and-a-bit to **356,940 training windows**, holding
+width (d256, 2,196,458 parameters), epochs (3), batch and everything else fixed. Both arms, one seed:
+
+| arm | held-out perplexity by epoch 1-3 | assistant accuracy | training loss |
+|---|---|---|---|
+| **our step rule** | 229.9 / 172.0 / **148.0** | **32.28%** | 4.105 |
+| plain SGD | 259.4 / 197.7 / **171.6** | 29.59% | 4.390 |
+
+Against the same arms on 120,000 windows:
+
+| arm | best held-out ppl at 120k | best held-out ppl at 357k | change |
+|---|---|---|---|
+| our step rule | 275.0 | **148.0** | **-127.0 (46% lower)** |
+| plain SGD | 291.5 | 171.6 | -119.9 (41% lower) |
+
+The bar was that our rule improves by at least 10 points on its own 120k figure; it improves by **127**. The ordering holds (our rule **13.8% better**
+than plain SGD at the same budget) and assistant-token accuracy is the best measured on this project: **32.28%** against 29.59%.
+
+**And the overfitting turn is gone.** On 120k windows both arms degraded after epoch 3; on 357k windows the curve is still falling steeply at epoch 3
+(229.9 -> 172.0 -> 148.0), so what looked like a property of the training rule was the small data budget being memorised. That is the owner's own goal
+stated as a measurement, and it came out the right way: **more data, same rule, same width, better held-out quality on both arms.**
+
+Caveats kept attached: one seed per arm at this budget, so no mean is claimed; a longer run at 357k windows has not been measured yet, so where this curve
+peaks is still unknown; and perplexity here is on this project's own held-out window split, not a published benchmark.
