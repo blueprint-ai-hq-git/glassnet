@@ -30,3 +30,40 @@ conversational ability, and we do not report it as such.
 Training-ladder checkpoints from the data-scale experiments (500k / 2M / 4M / 8M windows) stay local.
 Their numbers are in `docs/history/NOGATE-*-RESULT.md`, and the best d256 rung reached 24.51% held-out
 at 3,811,534 parameters. They will be uploaded only if a person can do something useful with them.
+
+## The two files in this directory, and what each one can prove
+
+Both files carry their own configuration inside a `__meta__` string: architecture width, patch size or window, seed, and every concept's name and formula. So the
+weights are self-describing and nothing in the table below has to be taken on trust.
+
+| file | parameters | what it is |
+|---|---|---|
+| `readable_image_relu6_s0_ep24.npz` | 15,977 | the readable image model, 21 named concept neurons between the patch front-end and the answer layer, one ReLU added between the patch projection and the concept layer |
+| `chat_d256_ours_s0_best.npz` | 2,196,458 | the chat model at width 256 with 26 named concepts, best checkpoint of the seed-0 data-budget arm |
+
+## Re-measured here, not copied from a log
+
+`tools/verify_published_models.py` reads each file, rebuilds the network from the declaration inside the file, loads the weights and measures again. Its output on
+2026-12-02:
+
+```
+readable_image_relu6_s0_ep24.npz
+  parameters in the file: 15977
+  declared: width D=56, patch=14, image=28, seed=0, 21 named concepts
+  RE-MEASURED on the 10,000-image held-out split: 86.43%
+  published figure: 86.43%   difference: -0.00 points
+
+chat_d256_ours_s0_best.npz
+  parameters in the file: 2196458
+  rebuilt from the declaration alone: 2196458 parameters
+  agreement: EXACT
+  NOT RE-MEASURED: the training corpus is not published, so the 46.78 percent accuracy cannot be re-derived here.
+```
+
+So the image model's published accuracy **is** reproducible from the weights in this repository, on the real held-out split, and the chat file is provably the
+architecture it claims to be. What the chat model's 46.78 percent needs is the training corpus, which is not published: that figure is labelled as not re-measured
+rather than presented as if the weights alone reproduced it.
+
+Two bugs were found in this verifier while writing it, both in the checker rather than in the files: it first computed the chat parameter count with width instead of
+window x width (which reported a false mismatch of 419,328 parameters), and it first rebuilt the image concepts with a support threshold that dropped five of the 21
+the run kept. Both are fixed, and the corrected output is the block above.

@@ -216,6 +216,12 @@ def main():
                          "failure signal instead of progress. 0 disables the gate.")
     ap.add_argument("--lr-decay", type=float, default=0.0,
                     help="0 = constant lr. Otherwise multiply lr by (1 - decay*progress).")
+    ap.add_argument("--opt-device-native", action="store_true",
+                    help="compute the relgrad step on the array library instead of pulling every gradient to the "
+                         "host and pushing the update back. PARITY MEASURED 2026-12-02: worst |difference| 4.470e-07 "
+                         "and worst relative 1.918e-06 over 30 steps on 60 tensors of 512x512, and the step itself "
+                         "costs 8.38 ms against 157.19 ms (18.77x) on the GPU. OFF by default so every run before "
+                         "today is reproduced exactly.")
     ap.add_argument("--opt", choices=["sgd", "relgrad"], default="sgd",
                     help="THE STEP RULE. sgd = the hand-rolled rule this file has always used "
                          "(p.data = p.data - lr_now*p.grad), bit-identical to before this flag existed. "
@@ -729,7 +735,9 @@ def main():
             raise SystemExit("--opt-decay-final must be in (0, 1]")
         if a.opt_decay_final != 1.0:
             opt_decay_step = float(a.opt_decay_final) ** (1.0 / total_steps)
-        opt = RelativeGrad(net.parameters(), lr=opt_lr, mode="relgrad",
+        opt = RelativeGrad(net.parameters(),
+                           device_native=getattr(a, "opt_device_native", False),
+                           lr=opt_lr, mode="relgrad",
                            momentum=a.opt_momentum, decay=opt_decay_step)
         log(f"  STEP RULE: relgrad (OUR rule, lens/opt.py)   opt_lr {opt_lr:g}  "
             f"momentum {a.opt_momentum:g}")
