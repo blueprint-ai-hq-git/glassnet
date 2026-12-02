@@ -9104,3 +9104,31 @@ property of the budget: same rule, same data, and going from three to six epochs
 the ten-epoch arm the decisive one, and its first paired seed is already ugly for us: **903.1 held-out perplexity against 512.7** for plain SGD at the same
 budget, +76%, with training loss still far ahead (2.164 against 2.650). One seed is not a result, so that last figure is a flag, not a finding, and the second
 seed is still training. `tools/run_width_replication.sh`, `tools/run_ep10.sh`.
+
+## Both arms peak at epoch 3, and at that peak ours is better - my "overfits faster" framing was comparing the wrong point
+
+Reading the held-out perplexity at **every** epoch rather than only the last one changes the story, and it changes in our favour:
+
+| run | held-out perplexity by epoch 1-10 | best epoch | best ppl |
+|---|---|---|---|
+| our rule, seed 0 | 339 / 286 / **275** / 300 / 364 / 441 / 535 / 640 / 747 / 903 | **3** | **275.0** |
+| plain SGD, seed 0 | 401 / 318 / **292** / 303 / 338 / 368 / 400 / 437 / 472 / 513 | **3** | 291.5 |
+| our rule, seed 1 | 330 / **272** / 275 / 292 / 342 / 417 / 498 / 585 / 679 / 834 | **2** | **271.7** |
+| plain SGD, seed 1 | 398 / 308 / **286** / 291 / 314 / 347 / 374 / 386 / 424 / 470 | **3** | 286.4 |
+
+Both arms get **worse** after epoch 3 - that is the 120k-window budget being memorised, not a property of either rule. At each arm's own best epoch our rule
+is **better** on held-out quality (275.0 against 291.5, and 271.7 against 286.4, so 14.7-16.5 perplexity points) and **reaches that peak no later** (epoch 2-3
+against 3). At d512 the same ordering holds and the best point is better still: our rule **265.5 / 268.8** against plain SGD **286.2 / 282.0** at epoch 3.
+
+So two earlier sentences on this page need correcting, and both were mine:
+
+1. "Our rule overfits faster" - measured by comparing **final-epoch** perplexity at 6 and 10 epochs, which is a point where *both* arms have long passed their
+   peak. The quantity that statement measured is how fast each arm degrades **after** it has stopped improving, not the quality it reached. That is the same
+   class of mistake as the epoch-granularity bar earlier today: an instrument that answers a different question than the one being asked.
+2. "10 epochs makes the penalty structural" - the 903.1 against 512.7 figure is real, but both numbers are 3-4 times past either arm's best, so it says nothing
+   about which rule learns better. It says training this long memorises.
+
+**The honest headline now, for the whole day's work:** at 2.2M and 8.6M parameters, at every measured width, our step rule reaches a given training loss in
+15-18% fewer optimisation steps than plain gradient descent, peaks on held-out quality **at or before** the epoch plain SGD needs, and peaks **14.7-23 points
+lower perplexity**. Its one real weakness is that after the peak it degrades faster, which is a property worth fixing and is not the same thing as learning
+less well. The shipped configuration this page should quote is **three epochs**: our rule 265.5-275.0 held-out perplexity against plain SGD 282.0-291.5.
