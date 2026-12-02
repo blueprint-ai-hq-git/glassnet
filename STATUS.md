@@ -9180,3 +9180,32 @@ stated as a measurement, and it came out the right way: **more data, same rule, 
 
 Caveats kept attached: one seed per arm at this budget, so no mean is claimed; a longer run at 357k windows has not been measured yet, so where this curve
 peaks is still unknown; and perplexity here is on this project's own held-out window split, not a published benchmark.
+
+## At the bigger budget the perplexity peak is epoch 4, but accuracy is still climbing at epoch 6
+
+The three-epoch run at 356,940 windows was still falling, so the same two arms were carried to six epochs:
+
+| epoch | our rule: held-out ppl / accuracy | plain SGD: held-out ppl / accuracy |
+|---|---|---|
+| 1 | 229.9 / 22.06% | 259.4 / 22.63% |
+| 2 | 172.0 / 28.10% | 197.7 / 26.86% |
+| 3 | 148.0 / 32.28% | 171.6 / 29.59% |
+| 4 | **141.6 / 35.19%** | 168.7 / 31.90% |
+| 5 | 145.4 / 37.56% | **159.8 / 33.48%** |
+| 6 | 150.4 / **40.12%** | 163.6 / 35.31% |
+
+Three readings, all from the same table:
+
+1. **The ordering holds at every single epoch** - our rule's held-out perplexity is lower than plain SGD's at epochs 1 through 6, by 29.5, 25.7, 23.6,
+   27.1, 14.5 and 13.2 points. That bar is met without qualification.
+2. **The peak is found, and ours is earlier and higher**: our rule bottoms out at **epoch 4 with 141.6** perplexity, plain SGD at **epoch 5 with 159.8**.
+   Ours reaches its best point one epoch sooner and 18.2 points lower.
+3. **Perplexity and accuracy disagree after the peak, and the disagreement is worth stating instead of hiding.** Both arms get *worse* on held-out perplexity
+   after their peak while both keep getting *better* on assistant-token accuracy through epoch 6 - our rule ends at **40.12%**, the best accuracy measured on
+   this project, against plain SGD's 35.31%. So "the best model" depends on which of the two numbers you optimise: epoch 4 for perplexity, epoch 6 or later
+   for accuracy. This page reports both and names the epoch, because quoting "the best" without the epoch and the metric would be a choice made for the
+   reader.
+
+The bar for the arm was that our rule's epoch-6 perplexity would be at least 5 points better than epoch 3; it is **worse by 2.4**, so that specific bar is
+**missed** and its honest consequence is that training past epoch 4 costs held-out perplexity at this budget. What the arm did establish is the peak location,
+the ordering at every epoch, and a new accuracy ceiling.
