@@ -9209,3 +9209,24 @@ Three readings, all from the same table:
 The bar for the arm was that our rule's epoch-6 perplexity would be at least 5 points better than epoch 3; it is **worse by 2.4**, so that specific bar is
 **missed** and its honest consequence is that training past epoch 4 costs held-out perplexity at this budget. What the arm did establish is the peak location,
 the ordering at every epoch, and a new accuracy ceiling.
+
+## Retuned gates: a partial - held-out perplexity better, accuracy and training loss worse
+
+The gates' tolerances were the fault (agreement refused 68.7% of steps at tolerance 0.0 while its own step-to-step spread is 0.0061). Retuned to
+agreement 0.01 and gap 1.0, three seeds, six epochs, everything else identical to the gates-off arm:
+
+| arm | train loss | held-out ppl | assistant acc |
+|---|---|---|---|
+| our rule, gates OFF | **3.318 (+-0.009)** | 432.3 | **27.15%** |
+| our rule, retuned gates | 3.589 (+-0.235) | **378.1** | 25.66% |
+| gates at the old tolerance (for reference) | 6.347 (+-0.047) | 652.2 | 11.89% |
+
+The retune did what it was meant to do - refusals fell from 80% to about 4% of steps, and the damage fell from **2.2 nats to 0.27** - and it buys
+**12.5% lower held-out perplexity** (378.1 against 432.3). But it costs **1.49 points of assistant accuracy** and 0.27 nats of training loss, with a
+seed spread of 0.235 nats that the gates-off arm does not have (0.009).
+
+My pre-written bars were: perplexity at or below 380, training loss within 0.15 of 3.318, accuracy at or above 26.5%. Perplexity **met** (378.1), the
+other two **missed**. So the honest verdict is **PARTIAL**, which is the branch I wrote for exactly this case: a gate tuned to about one standard deviation
+of its own metric is no longer destructive, but at this budget it still trades accuracy for perplexity and adds seed variance. It stays **off** in the
+shipped configuration, and the finding worth keeping is that the tolerance diagnosis was right - the same gate that cost 2.2 nats costs 0.27 when its
+threshold is set in the metric's own units.
