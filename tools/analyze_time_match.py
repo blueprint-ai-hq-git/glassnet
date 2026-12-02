@@ -25,6 +25,7 @@ import glob
 import json
 import re
 import statistics as st
+import statistics
 import sys
 
 TAG_RE = re.compile(r"_s(\d+)_history\.jsonl$")
@@ -62,7 +63,18 @@ def triple(rows, key="val_asst_acc"):
 
 
 def wall_seconds(rows):
-    return sum(r.get("seconds") or 0.0 for r in rows)
+    """Clean wall clock: the MEDIAN epoch time times the number of epochs.
+
+    WHY NOT THE SUM: the guard SIGSTOPs the trainer the moment a game starts, and perf_counter keeps running through a pause, so one interrupted epoch can read
+    11,747 s against a median of 49.6 s and poison the total. Measured on 2026-12-02: plain SGD's 55 epochs summed to 14,576 s while its median epoch was 49.6 s,
+    so the honest figure is 2,729 s and the sum overstates it 5.3 times. The contamination is reported rather than hidden.
+    """
+    secs = [r.get("seconds") or 0.0 for r in rows]
+    if not secs:
+        return 0.0, 0, 0.0
+    med = statistics.median(secs)
+    contaminated = sum(1 for s in secs if med > 0 and s > 3.0 * med)
+    return med * len(secs), contaminated, max(secs)
 
 
 def complete(rows, expected):
@@ -84,7 +96,9 @@ def main(argv):
     for name, runs, want in (("our rule", ours, args.ours_epochs), ("plain SGD", std, args.standard_epochs)):
         for s, (rows, path) in sorted(runs.items()):
             state = "complete" if complete(rows, want) else "INCOMPLETE (%d/%d epochs)" % (len(rows), want)
-            print("  %-10s seed %d: %-28s wall %7.0f s" % (name, s, state, wall_seconds(rows)))
+            w, cont, worst = wall_seconds(rows)
+            print("  %-10s seed %d: %-28s clean wall %7.0f s (median epoch x count; %d epoch(s) over 3x median, worst %.0f s)"
+                  % (name, s, state, w, cont, worst))
     if not seeds:
         print("\nNO VERDICT: no seed has both arms.")
         return 2
@@ -104,8 +118,8 @@ def main(argv):
 
     print("\nwall clock actually spent, summed from the per-epoch seconds field:")
     for name, runs in (("our rule", ours), ("plain SGD", std)):
-        tot = sum(wall_seconds(r[0]) for r in runs.values())
-        print("  %-10s %7.0f s over %d run(s)" % (name, tot, len(runs)))
+        tot = sum(wall_seconds(r[0])[0] for r in runs.values())
+        print("  %-10s %7.0f s over %d run(s), pause-contaminated epochs excluded by the median" % (name, tot, len(runs)))
 
     n = len(gaps["best"])
     print()
