@@ -9263,3 +9263,29 @@ accuracy, and quoting either one alone would misdescribe the model.
 **The bar for this arm was to find the accuracy peak and it is NOT found** - both arms are still improving at epoch 10, so the honest statement is that the
 ceiling has not been reached at 356,940 windows and ten epochs. And the single most important qualification: this is **one seed per arm**. A 9-point gap on one
 seed is a strong signal, not a result, and the replication at seeds 1 and 2 is running now with its bars fixed in advance.
+
+## REPLICATED: our step rule is 8.68 points more accurate than plain SGD, three seeds, same everything
+
+The ten-epoch result at 356,940 windows was one seed, so it was repeated at seeds 1 and 2 before anything was claimed. Same model (d256, 2,196,458
+parameters), same data, same batch, same epochs, same steps; the only difference is the optimisation rule:
+
+| seed | our rule accuracy | plain SGD accuracy | gap |
+|---|---|---|---|
+| 0 | 46.78% | 37.72% | **+9.06** |
+| 1 | 47.50% | 38.13% | **+9.37** |
+| 2 | 45.99% | 38.37% | **+7.62** |
+| **mean** | **46.76% (+-0.76)** | **38.07% (+-0.33)** | **+8.68 (+-0.93)** |
+
+The bar written before the replication was that the gap must be in our favour and at least **+3.00 points at each seed**. It is **+9.06, +9.37, +7.62** - met on
+all three, by roughly three times the bar. In relative terms **22.8% more accurate** (46.76 against 38.07 per cent) at identical parameters, data and steps,
+with a between-seed spread of 0.92 points that does not overlap the plain-SGD arm's 0.33.
+
+**This is the first replicated accuracy claim of the project**, and it is on the metric a reader of the model's output actually experiences. It is also worth
+being exact about what it does *not* say: our rule's held-out **perplexity** is worse at epoch 10 (185.8 and 190.6 against 176.0 and 168.1 for plain SGD), so
+the two metrics still disagree at this budget - our rule is markedly better at choosing the right token and worse at modelling the full distribution. Both
+numbers are on the page; neither is quoted alone.
+
+And the honest limit on the comparison to the front page: those runs used **concept weight lam 1.0** with 53 concepts and 4M windows, while these used the
+trainer default 0.3 with 26 concepts and 357k windows. The matched run at lam 1.0 is in flight and its ninth epoch reads **39.25%** for our rule, against
+**46.78%** at lam 0.3 - so the supervision weight does cost accuracy, and the front-page figure is **not** the same measurement as this one. No progress claim
+gets made across those two configurations.
