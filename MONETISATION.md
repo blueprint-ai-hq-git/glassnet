@@ -186,3 +186,60 @@ goodwill. It is a decision to make once, with a reason, not a lever to pull when
 **And the part that is not a licence question at all:** you cannot buy a licence for code you already own. There is nothing to purchase from anyone. What money
 buys is a lawyer's time to draft the alternative terms and to confirm the CLA actually grants the relicensing right this page depends on.
 
+---
+
+## Using our own code closed, under another company, and moving the company to another country
+
+Two questions that come up together, and the first one has a cleaner answer than people expect.
+
+### 1. Can we build a closed product from our own open-source code, under a different name and a different company?
+
+**A licence binds the people you give it to, not you.** The copyright owner can do anything with their own work, including shipping it closed. So the short
+answer is yes: the same code can be the open project and the engine of a closed product, and no fee is owed to anyone, because the owner is not a licensee of
+themselves.
+
+Three conditions make the difference between "yes, cleanly" and "no, we have a problem":
+
+- **Every outside contribution must be under the CLA.** If a patch from another person is merged without it, that person owns their part, and shipping the
+  result closed becomes a copyright problem. This is not a technicality: it is the single most common way an open project loses the ability to do this.
+- **If a separate legal entity is involved, it needs paper.** A second company, even one owned by the same person, is a separate legal person. If the
+  intellectual property sits with the first company, the second one is a third party as far as the licence is concerned, and running it closed without a written
+  licence or an IP assignment would be a breach. The fix is a short written intra-group licence or assignment, not money.
+- **Third-party components keep their own obligations.** Anything MIT or Apache-2.0 inside the tree still requires its attribution and notice, in the closed
+  product too. That is easy to satisfy and impossible to ignore.
+
+**The naming part is separate from copyright.** Copyright governs the code; a trademark governs the name. Shipping the same engine under a different product name
+is exactly what trademarks are for, and it is perfectly normal. What is not permitted is publishing a *modified version of this project* under the name
+"GlassNet" without permission, because that misrepresents whose work it is.
+
+**The honest caveat is trust, not law.** If the open project looks like a funnel for a closed product that never gives anything back, the community reads it
+that way and leaves. That is why the usual shape is **open core**: the readable model and the training path stay open, and the closed layer sits beside them
+(hosting, dashboards, integrations). Legal permission and community permission are two different things, and only the first one can be signed.
+
+### 2. What happens if the company moves from India to the United States or Turkey?
+
+**What does not change:** the copyright, and the licence text. India, the US and Turkey are all Berne Convention countries, so a work created and owned in one is
+recognised in the others. The AGPL keeps meaning exactly what it means today, and the code does not need re-licensing because the owner changed address. Existing
+grants under the commercial licence also survive, because they are contracts with a named party.
+
+**What does change, and needs doing on paper:**
+
+- **The IP must be formally assigned or licensed to the new entity.** A company that is dissolved or left behind cannot own anything. Whether it is a US C-corp
+  or a Turkish company, the intellectual property has to move with a signed instrument, and the sooner that document exists the cheaper it is.
+- **Tax on the transfer.** Moving valuable IP between countries is a transfer of an asset, and tax authorities treat it that way: an exit charge may apply in
+  India, and related-party transfers must be at arm's length. This is the item that surprises people, and the one worth professional advice on before moving
+  rather than after.
+- **Contractor and contributor paperwork.** CLAs and contracts signed with the old entity need re-papering to the new one, or the new entity cannot rely on them.
+- **The trademark is territorial.** The name has to be registered in each market it is used in; a registration in India does nothing in the US or Turkey.
+- **Which privacy law applies changes.** India's DPDP Act, Turkey's KVKK and the EU GDPR all attach to where users are and where the operator is. A move changes
+  the obligations, not just the paperwork.
+- **Export rules follow the technology, not the office.** The US treats advanced AI models and their weights as controlled technology in some cases, so a US
+  entity, or a US-origin component, can bring rules with it. Turkey is not a sanctioned jurisdiction, but the rules travel with the technology rather than with
+  the address.
+
+**The practical sequence, if a move is ever likely:** keep the intellectual property in the entity that is going to survive, licence it in writing to whatever
+entity operates the product, register the name where users are, and make the move **before** there are paying customers and outside contributors. After that,
+every migration costs more and risks the one thing that cannot be bought back: the contributors' trust.
+
+**None of this is legal advice.** It is the general mechanics, written down so the decisions are made once and on purpose. A lawyer in the jurisdiction of the
+moving entity, engaged before the move, is cheaper than any of the mistakes described above.
