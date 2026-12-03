@@ -9397,3 +9397,17 @@ Scrambled-label memorisation, both arms, three seeds: at 24 epochs readable 12.2
 the readable arm is more accurate on unseen data and fits noise less, at the same parameter count. Limit stated: neither reaches the ~100% a larger network
 reaches on scrambled labels, so this compares two small models rather than proving immunity.
 Sources: `lens/runs/image/dataladder_<n>_s<seed>_log.json`, `shufflecap_s*`, `shufflelong_s*`.
+
+## 60-epoch accuracy push: prediction FAILED on the publishable metric (2026-12-03 17:25)
+
+Full 60,000 images, 60 epochs, three seeds, same architecture.
+
+| | seed 0 | seed 1 | seed 2 | mean |
+|---|---|---|---|---|
+| final epoch | 86.32 | 85.37 | 87.00 | 86.23 (+-0.82) |
+| best epoch | 87.74 | 87.58 | 87.87 | 87.73 (+-0.15) |
+| peak epoch | 48 | 48 | 58 | |
+
+Pre-registered prediction, final-epoch above 86.24: FAILED (86.23). The best-epoch figure of 87.73 was selected on the TEST split and is therefore leaked, not
+publishable. Fix in flight: `--val-n 5000` holds 5,000 examples out of TRAINING and the trainer now records `val_acc` per epoch, so the epoch can be chosen without
+touching the test split. Prediction for that run: between 86.24 and 87.73. Sources: `lens/runs/image/img_ep60_s{0,1,2}_log.json`.

@@ -217,6 +217,25 @@ between two small models, not proof that either is immune.
 
 ---
 
+**10. Training three times longer did not raise the number I am allowed to publish, and that is worth stating.** The same readable model, full 60,000 images, 60
+epochs instead of 24, three seeds:
+
+| | seed 0 | seed 1 | seed 2 | mean |
+|---|---|---|---|---|
+| final epoch | 86.32% | 85.37% | 87.00% | **86.23% (+-0.82)** |
+| best epoch | 87.74% | 87.58% | 87.87% | 87.73% (+-0.15) |
+| peak at epoch | 48 | 48 | 58 | |
+
+The prediction written before the run - that the final-epoch figure would rise above 86.24% - **failed by 0.01 point**. The model peaks around epoch 48 and then
+decays slightly, so the honest final-epoch number is unchanged from 24 epochs.
+
+It would be easy to quote the 87.73% "best epoch" instead, and it would be **wrong**, because those epochs were picked by looking at the test split. Choosing a
+checkpoint on the data you then report is leakage. The fix, running now, is a real validation split: 5,000 examples held out of the *training* set, used only to
+choose the epoch, with the 10,000 test images read once at the chosen epoch. Its prediction is on record too - the validation-selected score should land above
+86.24% and below 87.73%. Files: `lens/runs/image/img_ep60_s{0,1,2}_log.json`, launcher `lens/scripts/run_image_ep60.sh`, and `run_image_val60.sh` for the split.
+
+---
+
 ## Licence and money
 
 Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and
