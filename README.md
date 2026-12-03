@@ -54,17 +54,22 @@ same 356,940 training windows, same batch, same 10 epochs, same steps; the only 
 That is **22.8% more accurate** at equal parameters, data and steps. The bar written before the replication was +3.00 points at each seed; it cleared by roughly
 three times on all three. Files: `lens/runs/chat/data400k10_ours_s0_history.jsonl`, `rep10_ours_s1`, `rep10_ours_s2`, and the three matching `*_standard_*` files.
 
-**2. Given the same wall clock, our rule is still ahead, and the opponent gets worse with more epochs.** Plain SGD was given 55 epochs (2,729 s) against our
-rule's 10 epochs (1,828 s), measured from the median epoch time rather than a sum, because a paused job inflates a wall clock. Seed 0:
+**2. Given the same wall clock, our rule is still ahead, and the opponent gets worse with more epochs.** Plain SGD was given 55 epochs against our rule's
+10, and the two arms finish within about 4% of the same clock. Each arm's time is its median epoch time multiplied by its epoch count, never a sum, because a
+paused job inflates a wall clock. Three seeds:
 
-| arm | wall clock | best | final epoch | last-3 mean |
-|---|---|---|---|---|
-| our rule, 10 epochs | **1,828 s** | 46.78% | 46.78% | 45.17% |
-| plain SGD, 55 epochs | 2,729 s | 39.29% | 35.02% | 35.02% |
+| seed | our rule: wall / best / final / last-3 | plain SGD: wall / best / final / last-3 | gap best / final / last-3 |
+|---|---|---|---|
+| 0 | 1,828 s / 46.78% / 46.78% / 45.17% | 2,729 s / 39.29% / 35.02% / 35.02% | +7.49 / +11.76 / +10.15 |
+| 1 | 2,708 s / 47.50% / 47.50% / 45.87% | 2,380 s / 39.30% / 35.36% / 34.99% | +8.20 / +12.14 / +10.88 |
+| 2 | 2,720 s / 45.99% / 45.99% / 45.26% | 2,392 s / 39.62% / 35.79% / 35.31% | +6.37 / +10.20 / +9.95 |
+| **paired mean** | | | **+7.35 (+-0.92) / +11.37 (+-1.03) / +10.33 (+-0.49)** |
 
-Plain SGD peaks at epoch 15 and then decays, so the extra forty epochs actively hurt it. **One seed only** at the time of writing; seeds 1 and 2 were still
-running, so this row is labelled provisional and the accuracy table above is the replicated claim. Files: `lens/runs/chat/tmatch_standard_s0_history.jsonl`,
-`data400k10_ours_s0_history.jsonl`, analysed by `tools/analyze_time_match.py`.
+The bar was written before the run: our rule is better per second if plain SGD at 55 epochs stays below 46.76% on all three seeds. It stays below on all
+three, on every endpoint. Plain SGD also peaks and then decays, so the extra forty-odd epochs actively hurt it. Files: the three `lens/runs/chat/tmatch_standard_s*`
+histories and the three 10-epoch `*_ours_s*` histories, analysed by `tools/analyze_time_match.py`. One caveat carries forward: seed 1's history file contains
+both the night run that died at 53 epochs and the resumed 55-epoch run, so the verdict reads the resumed epochs from a separate artefact rather than splicing
+two runs together.
 
 **3. One ReLU in the image front-end is worth two accuracy points, on all three seeds.** The image model is 15,977 parameters with 21 named concept neurons
 between the patch front-end and the answer layer. Adding a single ReLU between the patch projection and the concept layer:

@@ -9313,3 +9313,18 @@ Two results, one clean and one not:
 
 The consequence for the page is a correction to how its own headline should be read: 24.58% is **not** the number this architecture gets at this budget, and
 the difference is a configuration question that is now on the list rather than a mystery in a footnote.
+
+## Time-matched arm, three seeds (2026-12-03)
+
+Our rule at 10 epochs against plain SGD at 55 epochs, same clock within ~4%, each arm's time being median epoch time x epoch count.
+
+| seed | our rule wall | ours best/final/last-3 | plain wall | plain best/final/last-3 | gap best/final/last-3 |
+|---|---|---|---|---|---|
+| 0 | 1,828 s | 46.78 / 46.78 / 45.17 | 2,729 s | 39.29 / 35.02 / 35.02 | +7.49 / +11.76 / +10.15 |
+| 1 | 2,708 s | 47.50 / 47.50 / 45.87 | 2,380 s | 39.30 / 35.36 / 34.99 | +8.20 / +12.14 / +10.88 |
+| 2 | 2,720 s | 45.99 / 45.99 / 45.26 | 2,392 s | 39.62 / 35.79 / 35.31 | +6.37 / +10.20 / +9.95 |
+| paired mean | | | | | +7.35 (+-0.92) / +11.37 (+-1.03) / +10.33 (+-0.49) |
+
+Pre-registered bar: plain SGD must stay below 46.76% on all three seeds for our rule to count as better per second. It does, on every endpoint. Source:
+`tools/analyze_time_match.py` over `lens/runs/chat/tmatch_standard_s{0,1,2}_history.jsonl` (seed 1 read from `tmatch_standard_s1_resumed55.jsonl`, because its
+first history file holds the night run that died at 53 epochs). Plain SGD peaks at epoch 15 and decays, so the extra epochs hurt it.
