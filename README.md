@@ -168,6 +168,27 @@ came from a different measurement and is not the same quantity. Files: `lens/run
 
 ---
 
+**8. It cannot memorise even when asked to.** The ladder above shows the model does not *need* to memorise. This control asks whether it *can*: take the same 7,500
+images, randomly permute the labels so no learnable rule survives, and train the same architecture for the same 24 epochs. Chance is 10%. A standard network with
+15,977 parameters and 7,500 examples will drive training accuracy towards 100% on random labels - that is the classic demonstration that neural networks can
+memorise. This one does not:
+
+| labels | training accuracy | held-out |
+|---|---|---|
+| **shuffled** (no rule to learn) | **12.20% (+-0.07)**, chance is 10% | 8.34% |
+| real, same 7,500 images | 81.51% | 78.97% |
+
+Per seed on shuffled labels: 12.12 / 12.24 / 12.25. Structurally, the middle layer cannot store an example: every one of the 21 neurons is named and has a formula
+in terms of pixel measurements, and a shuffled label has no relation to brightness, symmetry or edges, so there is nothing for those neurons to carry. A model
+that cannot fit random labels has nowhere to hide an example.
+
+Three limits, stated because they bound what this shows: it is 24 epochs, so a much longer run is not ruled out and this is not a proof of impossibility; the
+test measures capacity under the named-concept constraint specifically, which is the whole design, not a general claim about all readable models; and a
+shuffled-label run is a control, never an accuracy result, which is why its held-out figure appears here and nowhere else on this page. Files:
+`lens/runs/image/shufflecap_s{0,1,2}_log.json`, launcher `lens/scripts/run_shuffle_capacity.sh`.
+
+---
+
 ## Licence and money
 
 Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and

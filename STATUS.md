@@ -9345,3 +9345,20 @@ Verdict: the gap is flat (2.50-2.71) across an eight-fold data change while accu
 outnumber training examples, the regime where memorising shows up. No threshold was pre-registered; the evidence is the shape of the curve. A 12-run launcher
 whose first version wrote 4 log files for 12 runs (the trainer's artefact name carries no seed) was fixed by putting the seed in the tag; no number from the
 first launch is used. Sources: `lens/runs/image/dataladder_<n>_s<seed>_log.json`, `lens/runs/image/DATALADDER-ANALYSIS.json`.
+
+## Memorisation-capacity control: shuffled labels (2026-12-03)
+
+Same readable model, same 7,500 images (12.5% budget), 24 epochs, seeds 0-2, training labels randomly permuted so no learnable rule survives. Chance is 10%.
+
+| run | train acc | test acc |
+|---|---|---|
+| shuffled labels, seed 0 | 12.12% | 6.94% |
+| shuffled labels, seed 1 | 12.24% | 9.52% |
+| shuffled labels, seed 2 | 12.25% | 8.57% |
+| **mean** | **12.20% (+-0.07)** | 8.34% |
+| real labels, same 7,500 images (seed 0) | 81.51% | 78.97% |
+
+Verdict: the architecture does not fit random labels, so it has no capacity to store examples even when the labels demand it. Limits: 24 epochs only, so
+impossibility is not proven; the constraint measured is the named-concept middle layer, which is the design itself; and a shuffled-label run is a control, never an
+accuracy result. Prediction written before the run: if the architecture had capacity to store examples, train accuracy would climb well above 10% chance. It did
+not. Sources: `lens/runs/image/shufflecap_s{0,1,2}_log.json`, launcher `lens/scripts/run_shuffle_capacity.sh`, flag `--shuffle-labels` (default off).
