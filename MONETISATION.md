@@ -165,3 +165,24 @@ advantage of. That is a real reason. "We would like more money" is not, because 
 "GlassNet" is used as the project's identity rather than handed out freely; and each release records which licence it shipped under, in this file, so the
 history cannot be rewritten later by accident.
 
+### If it is ever tightened, use a known licence rather than a custom one
+
+A custom licence is the most expensive option available, and not in money. GitHub cannot identify it, so the repository is labelled **NOASSERTION**, which reads
+to a reader as "legally unclear, do not touch": individuals stay away, and a company's legal team will not approve a bespoke contract it has never seen. This
+project already made that mistake once with the licence that is kept, unedited, as `LICENSE-BAL-1.0`.
+
+If the decision is ever to tighten, the versions used by projects that did it are the ones to copy, because lawyers already have opinions about them:
+
+| licence | what it does | who used it | what happened next |
+|---|---|---|---|
+| **BSL 1.1** | source-available; each release converts to a real open-source licence after a stated number of years, with one named "additional use" restriction (usually "you may not offer it as a competing hosted service") | HashiCorp (Terraform), MariaDB, CockroachDB | OpenTofu forked Terraform from the last open version; the BSL version kept the enterprise customers |
+| **Elastic License 2.0** | source-available; no offering it as a managed service, no circumventing the licence keys | Elasticsearch, Kibana | AWS forked OpenSearch; Elastic later added AGPL back as an option |
+| **AGPL + commercial** (current) | open source, with the section-13 obligation that companies pay to avoid | Grafana, Nextcloud, this project | forks are legally possible but rarely worth it, because the free version is already complete |
+
+**The pattern nobody escapes:** every project that tightened got forked from its last open release, and the fork took the community while the original kept the
+brand and the paying customers. That is a survivable outcome for a company with revenue and support, and a fatal one for a project whose only asset is
+goodwill. It is a decision to make once, with a reason, not a lever to pull whenever revenue is disappointing.
+
+**And the part that is not a licence question at all:** you cannot buy a licence for code you already own. There is nothing to purchase from anyone. What money
+buys is a lawyer's time to draft the alternative terms and to confirm the CLA actually grants the relicensing right this page depends on.
+
