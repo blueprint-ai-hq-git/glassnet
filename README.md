@@ -259,27 +259,28 @@ broken, which is why they now have to be shown failing before they are trusted.
 
 ---
 
-**12. Can it decide for itself what to memorise? Yes - but only if the memory lives in the right place.** The model keeps a small memory and consults it when
-it doubts itself. Two things were varied, one at a time: *where* the memory stores things, and *how* the decision threshold is chosen.
+**12. Can it decide for itself what to memorise? Yes, and it replicates.** The model keeps a small memory and consults it only when it doubts itself. Where the
+memory stores things turned out to be the whole question: in **concept space** (the 21 named activations) the same experiment changes nothing, in **patch space**
+(the 224 front-end patch features) it wins. A five-number logistic gate, fitted on 5,000 examples held aside, predicts from the model's confidence, its margin,
+the distance to the nearest remembered example and whether that example agrees, whether the model is about to be wrong; where it fires, the memory's answer wins.
+The threshold is chosen on those 5,000 validation examples and the 10,000 test images are read **once**.
 
-The memory holds one entry per training example. In **concept space** that entry is the 21 named activations; in **patch space** it is the 224 front-end patch
-features. A five-number logistic gate, fitted on a separate 5,000 examples, predicts from the model's confidence, its margin, the distance to the nearest
-remembered example and whether that example agrees, whether the model is about to be wrong. Where the gate fires, the answer comes from the memory instead. The
-threshold is chosen **on those 5,000 validation examples**, and the 10,000 test images are read **once** at that threshold:
-
-| memory space | accuracy at the chosen threshold | change vs 87.43 | share of test images consulting memory | verdict |
+| seed | model alone | with the gate | change | share of images consulting memory |
 |---|---|---|---|---|
-| concept (21 values) | 87.40% | -0.03 | 6.6% | **no gain** |
-| **patch (224 values)** | **88.17%** | **+0.74** | 6.8% | **wins** |
-| memory alone, patch space | 85.82% | -1.61 | 100% | memory is worse than the model |
+| 0 | 87.43% | 88.17% | +0.74 | 6.8% |
+| 1 | 87.14% | 88.34% | +1.20 | 6.5% |
+| 2 | 87.66% | 88.52% | +0.86 | 7.1% |
+| **mean** | **87.41% (+-0.26)** | **88.34% (+-0.18)** | **+0.93 (+-0.24)** | 6.8% |
 
-The pre-registered bars for patch space - beat the baseline by 0.50 while consulting on at most 10% of images, and improve monotonically through at least three
-threshold settings - are all **met**. In concept space the same experiment fails, so the difference is the space, not the idea: the 21 named concepts are too
-coarse to say "this particular example is an exception", while the patch features are.
+All three seeds clear the pre-registered bar of +0.50, all three consult memory on under 10% of images, and in all three the improvement is monotone through at
+least three threshold settings. Memory on its own, always trusted, scores 85.82%: 1.6 points **worse** than the model, so the gain comes from the gate choosing
+well rather than from memorising everything.
 
-Two limits, stated because otherwise this is the easiest number on the page to over-read. The gate is fitted on examples the model also trained on, which
-flatters its calibration, and the threshold is chosen there; the 0.74 is a single checkpoint and a single seed, so it is a promising result and not yet a
-replicated one. Files: `lens/scripts/gate_memory.py`, `lens/runs/image/GATE-MEMORY-PATCH.json` and `GATE-MEMORY.json`.
+Two limits stay attached to the number. The gate and its threshold are fitted on examples the model also trained on, which flatters its calibration - a jointly
+trained gate is the next test. And 0.93 points is a real but modest gain on an image task; the claim is that a small gated memory beats a pure-pattern model, not
+that it transforms it. Files: `lens/scripts/gate_memory.py`, `lens/runs/image/GATE-MEMORY-PATCH-s{0,1,2}.json`.
+
+---
 
 ---
 
