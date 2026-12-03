@@ -35,3 +35,10 @@ every commercial licence.
 
 This file is a plain-language summary written by the project, not legal advice, and it does not change the terms of `LICENSE`. The previous project licence
 is kept in the tree as `LICENSE-BAL-1.0` for reference and is no longer the licence in force.
+
+---
+
+## How the money actually works, with the arithmetic
+
+This page says what the licence permits. `MONETISATION.md` says who pays, what triggers a payment, what the million-user case looks like with the
+arithmetic shown, why a modified MIT licence was rejected, and what the CLA is for. Read that one if the question is commercial rather than legal.

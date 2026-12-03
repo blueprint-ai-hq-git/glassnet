@@ -142,6 +142,15 @@ output" had twice been mistaken for "still running".
 
 ---
 
+## Licence and money
+
+Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and
+internal use; a paid licence is needed to take the source obligations off, in a closed product or a hosted service. `MONETISATION.md` sets out who pays,
+what triggers a payment, the million-user arithmetic, and why a modified MIT licence was rejected; `COMMERCIAL.md` sets out the terms, and `CLA.md` is what
+keeps the commercial option intact when outside patches are merged.
+
+---
+
 ## Models
 
 Trained weights, with held-out scores recorded in the files themselves:
