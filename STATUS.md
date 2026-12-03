@@ -9462,3 +9462,18 @@ the threshold chosen on 5,000 validation examples with the test set read once:
 So the space, not the idea, was wrong: 21 named concepts are too coarse to express "this example is an exception", the patch features are not. Caveats: the gate
 is fitted and its threshold chosen on examples the model also trained on, and this is one checkpoint and one seed - promising, not replicated. Sources:
 `lens/runs/image/GATE-MEMORY-PATCH.json`, `GATE-MEMORY.json`, `lens/scripts/gate_memory.py`.
+
+## REPLICATED: the gated memory beats the pure-pattern model, 3 seeds (2026-12-03 20:04)
+
+Patch-space memory, threshold chosen on 5,000 held-aside examples, test set read once.
+
+| seed | model alone | with gate | delta | consulted |
+|---|---|---|---|---|
+| 0 | 87.43% | 88.17% | +0.74 | 6.8% |
+| 1 | 87.14% | 88.34% | +1.20 | 6.5% |
+| 2 | 87.66% | 88.52% | +0.86 | 7.1% |
+| mean | 87.41% (+-0.26) | 88.34% (+-0.18) | +0.93 (+-0.24) | 6.8% |
+
+All three seeds clear +0.50; all consult on under 10%. Memory always trusted scores 85.82% (-1.61), so the gain is the gate's choice rather than bulk memorising.
+Concept space gives -0.03, making the space the deciding variable. Limits: gate and threshold fitted on examples the model trained on; a jointly trained gate is the
+next test. Sources: `lens/runs/image/GATE-MEMORY-PATCH-s{0,1,2}.json`, `lens/scripts/gate_memory.py`.
