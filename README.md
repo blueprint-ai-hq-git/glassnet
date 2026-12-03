@@ -11,10 +11,10 @@ Every middle neuron has a human name. <code>explain()</code> returns the exact a
 Built from scratch in NumPy - own tensors, own backward pass, own optimiser, own KV cache. No PyTorch, no autograd library, no pretrained weights.</p>
 
 <p align="center">
-  <img alt="licence" src="https://img.shields.io/badge/licence-MIT-blue">
+  <img alt="licence" src="https://img.shields.io/badge/licence-AGPL--3.0%20%2B%20commercial-blue">
   <img alt="from scratch" src="https://img.shields.io/badge/built%20from-scratch%20in%20NumPy-informational">
-  <img alt="params" src="https://img.shields.io/badge/parameters-14.7M-informational">
-  <img alt="accuracy" src="https://img.shields.io/badge/next--token%20accuracy-24.58%25%20%C2%B1%200.055-success">
+  <img alt="params" src="https://img.shields.io/badge/parameters-2.2M%20chat%20%2F%2016k%20image-informational">
+  <img alt="accuracy" src="https://img.shields.io/badge/assistant%20accuracy-46.76%25%20%C2%B1%200.75%20(3%20seeds)-success">
   <img alt="explain" src="https://img.shields.io/badge/explain()%20residual-2.4e--06-brightgreen">
 </p>
 
@@ -36,6 +36,63 @@ can check to six decimal places. This repository is the honest record of what th
 
 
 
+
+## What was measured on 2026-12-02 and 2026-12-03, in plain words
+
+Every figure below was recomputed from the run files while writing this section. Each row names the file it came from. Nothing here is estimated, and the
+qualifications travel with the numbers rather than sitting in a footnote.
+
+**1. Our own step rule beats plain gradient descent on accuracy, three seeds, identical everything else.** Same model (2,196,458 parameters, width 256),
+same 356,940 training windows, same batch, same 10 epochs, same steps; the only difference is the optimisation rule. Assistant-token accuracy on held-out data:
+
+| arm | seed 0 | seed 1 | seed 2 | mean |
+|---|---|---|---|---|
+| our rule | 46.78% | 47.50% | 45.99% | **46.76% (+-0.75)** |
+| plain SGD | 37.72% | 38.13% | 38.37% | **38.07% (+-0.33)** |
+| gap | +9.07 | +9.37 | +7.63 | **+8.69 (+-0.93)** |
+
+That is **22.8% more accurate** at equal parameters, data and steps. The bar written before the replication was +3.00 points at each seed; it cleared by roughly
+three times on all three. Files: `lens/runs/chat/data400k10_ours_s0_history.jsonl`, `rep10_ours_s1`, `rep10_ours_s2`, and the three matching `*_standard_*` files.
+
+**2. Given the same wall clock, our rule is still ahead, and the opponent gets worse with more epochs.** Plain SGD was given 55 epochs (2,729 s) against our
+rule's 10 epochs (1,828 s), measured from the median epoch time rather than a sum, because a paused job inflates a wall clock. Seed 0:
+
+| arm | wall clock | best | final epoch | last-3 mean |
+|---|---|---|---|---|
+| our rule, 10 epochs | **1,828 s** | 46.78% | 46.78% | 45.17% |
+| plain SGD, 55 epochs | 2,729 s | 39.29% | 35.02% | 35.02% |
+
+Plain SGD peaks at epoch 15 and then decays, so the extra forty epochs actively hurt it. **One seed only** at the time of writing; seeds 1 and 2 were still
+running, so this row is labelled provisional and the accuracy table above is the replicated claim. Files: `lens/runs/chat/tmatch_standard_s0_history.jsonl`,
+`data400k10_ours_s0_history.jsonl`, analysed by `tools/analyze_time_match.py`.
+
+**3. One ReLU in the image front-end is worth two accuracy points, on all three seeds.** The image model is 15,977 parameters with 21 named concept neurons
+between the patch front-end and the answer layer. Adding a single ReLU between the patch projection and the concept layer:
+
+| arm | seed 0 | seed 1 | seed 2 | mean |
+|---|---|---|---|---|
+| with the ReLU | 86.43% | 86.73% | 86.72% | **86.63%** |
+| without it (control) | 84.72% | 84.70% | 84.43% | **84.62%** |
+
+The front-end was linear, so every concept neuron was seeing a linear function of the pixels and two concepts whose real formulas overlap could not be told
+apart. Files: `lens/runs/image/relu6_s{0,1,2}_log.json` against `fixc3_s{0,1,2}_log.json`.
+
+**4. A published model, re-measured from its own file.** `models/readable_image_relu6_s0_ep24.npz` carries its architecture, seed and all 21 concept names and
+formulas inside the file. `tools/verify_published_models.py` rebuilds the network from that declaration alone, loads the weights and re-measures the 10,000-image
+held-out split: **86.43% against the published 86.43%, difference -0.00 points.** The chat checkpoint cannot be re-measured from this repository because the
+training corpus is not published, and that is stated where the figure appears rather than glossed over.
+
+**5. The tuning that does not work is published too.** A concept-loss weight of 1.0 instead of 0.3 costs **6.00 points** of assistant accuracy (40.78% against
+46.78%) while leaving the rule's advantage intact (+9.07 against plain SGD's 31.71%). The safety gates, retuned to sit outside their own noise, buy **12.5% lower
+held-out perplexity** but cost **1.49 points of accuracy** and triple the seed spread, so they ship **off**. Files: `lens/runs/chat/lam1_*`, `gatesT2_s*`.
+
+**6. The cost of our rule is in the transfers, not the arithmetic.** The step rule itself is a norm and a divide; the host path was pulling every gradient to
+the CPU and pushing every update back, twice per tensor per step. A device-native path computes the same step to **4.470e-07** absolute and **1.918e-06**
+relative, and costs 8.38 ms against 157.19 ms per step on a synthetic 60-tensor benchmark (**18.77x**). On the real model, which has five tensors rather than
+sixty, the honest expectation is single-digit percentage points off an epoch, not five times - the microbenchmark does not transfer and this page says so.
+Files: `tools/check_opt_device_parity.py`, `tools/analyze_faststep.py`.
+
+---
 
 ## What was measured on 2026-11-25, in plain words
 
