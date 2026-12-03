@@ -297,6 +297,27 @@ declaration alone. The original files stay in place and now show as REFUSED, whi
 
 ---
 
+**13. How much does it need to remember?** The gate decides *when* to consult the memory; that worked. This measures *how much* memory is worth keeping. Same seed, same
+patch-space memory, the kept examples drawn at random from the training set, the threshold chosen on validation:
+
+| examples kept | accuracy | change vs 87.43 | share of images consulting memory |
+|---|---|---|---|
+| 5,000 | 87.26% | -0.17 | 6.1% |
+| 10,000 | 87.50% | +0.07 | 9.2% |
+| 25,000 | 88.00% | +0.57 | 6.6% |
+| 55,000 | 88.17% | +0.74 | 6.8% |
+
+Most of the gain arrives by 25,000 examples; below 10,000 the memory is worse than useless. **The honest reading is that this is coverage, not cleverness**: the kept
+examples were chosen at random, and a random 25,000 gets 0.57 of the 0.74, so what matters is enough neighbours in the space, not a smart selection of which ones.
+That splits the original idea into two knobs, and only the first is solved:
+
+- **when to look** - yes, a five-number gate does this well, +0.93 (+-0.24) over three seeds;
+- **what to keep** - no, not yet: random selection is what is measured here, so a genuinely smart choice of which examples to store is still an open experiment.
+
+Files: `lens/scripts/gate_memory.py` (`--bank-n`), `lens/runs/image/GATE-MEMORY-PATCH-s0.json`.
+
+---
+
 ## Licence and money
 
 Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and

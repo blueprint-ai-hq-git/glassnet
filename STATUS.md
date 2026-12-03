@@ -9477,3 +9477,17 @@ Patch-space memory, threshold chosen on 5,000 held-aside examples, test set read
 All three seeds clear +0.50; all consult on under 10%. Memory always trusted scores 85.82% (-1.61), so the gain is the gate's choice rather than bulk memorising.
 Concept space gives -0.03, making the space the deciding variable. Limits: gate and threshold fitted on examples the model trained on; a jointly trained gate is the
 next test. Sources: `lens/runs/image/GATE-MEMORY-PATCH-s{0,1,2}.json`, `lens/scripts/gate_memory.py`.
+
+## Memory size sweep: the gain is coverage, not clever selection (2026-12-03 20:52)
+
+Patch-space memory, seed 0, kept examples drawn at RANDOM from the training set, threshold chosen on validation, test read once.
+
+| kept | accuracy | delta | consulted |
+|---|---|---|---|
+| 5,000 | 87.26% | -0.17 | 6.1% |
+| 10,000 | 87.50% | +0.07 | 9.2% |
+| 25,000 | 88.00% | +0.57 | 6.6% |
+| 55,000 | 88.17% | +0.74 | 6.8% |
+
+Most of the gain arrives by 25,000; below 10,000 it is negative. Because the kept set is random, this is coverage rather than a smart choice: the gate solves WHEN to
+consult (+0.93 +-0.24 over three seeds), not WHAT to keep, which stays open. Source: `lens/scripts/gate_memory.py --bank-n`, `GATE-MEMORY-PATCH-s0.json`.
