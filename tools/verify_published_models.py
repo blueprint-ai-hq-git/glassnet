@@ -44,9 +44,11 @@ def param_count(d):
     return sum(d[k].size for k in d.files if d[k].dtype.kind == "f")
 
 
-def check_image():
-    print("\n=== readable_image_relu6_s0_ep24.npz ===")
-    d, meta = load("readable_image_relu6_s0_ep24.npz")
+# FIXED 2026-12-03: this used to measure exactly one hardcoded filename, so a NEW model placed in models/ was listed in "files found" and then silently
+# skipped - the verifier appeared to pass while measuring nothing. It now takes the filename, and main() walks every .npz in the directory.
+def check_image(name="readable_image_relu6_s0_ep24.npz", published=None):
+    print("\n=== %s ===" % name)
+    d, meta = load(name)
     if d is None:
         print("  MISSING from models/ - nothing to verify")
         return None
@@ -89,9 +91,11 @@ def check_image():
 
     logits = np.asarray(net.forward(Xte)["logits"].data)
     acc = float((logits.argmax(axis=1) == yte).mean()) * 100.0
-    published = 86.43
+    if published is None:
+        print("  no published figure is claimed for this file; measuring it anyway")
     print("  RE-MEASURED on the 10,000-image held-out split: %.2f%%" % acc)
-    print("  published figure: %.2f%%   difference: %+.2f points" % (published, acc - published))
+    if published is not None:
+        print("  published figure: %.2f%%   difference: %+.2f points" % (published, acc - published))
     return acc
 
 
@@ -123,7 +127,14 @@ def main():
     print("data root:       %s" % ROOT)
     files = sorted(f for f in os.listdir(MODELS) if f.endswith(".npz")) if os.path.isdir(MODELS) else []
     print("model files found: %d (%s)" % (len(files), ", ".join(files) or "none"))
-    check_image()
+    CLAIMS = {"readable_image_relu6_s0_ep24.npz": 86.43,
+              "readable_image_val60_s0_ep46.npz": 87.43}
+    measured = set()
+    for f in files:
+        if "chat" in f:
+            continue                      # handled by check_chat, which explains why it cannot be re-measured here
+        check_image(f, CLAIMS.get(f))
+        measured.add(f)
     check_chat()
     print("\nEvery figure marked RE-MEASURED was produced by this script on this machine, from the weights in models/. Every figure marked NOT RE-MEASURED is")
     print("declared as such, with the reason, and no number is invented to stand in for it.")

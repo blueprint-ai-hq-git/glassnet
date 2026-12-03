@@ -9411,3 +9411,19 @@ Full 60,000 images, 60 epochs, three seeds, same architecture.
 Pre-registered prediction, final-epoch above 86.24: FAILED (86.23). The best-epoch figure of 87.73 was selected on the TEST split and is therefore leaked, not
 publishable. Fix in flight: `--val-n 5000` holds 5,000 examples out of TRAINING and the trainer now records `val_acc` per epoch, so the epoch can be chosen without
 touching the test split. Prediction for that run: between 86.24 and 87.73. Sources: `lens/runs/image/img_ep60_s{0,1,2}_log.json`.
+
+## Image accuracy: validation-split selection, 87.41% (2026-12-03 17:50)
+
+5,000 examples held out of TRAINING purely to choose the checkpoint epoch; test split read once at that epoch.
+
+| seed | chosen epoch | val acc | test acc |
+|---|---|---|---|
+| 0 | 46 | 88.76% | 87.43% |
+| 1 | 59 | 88.66% | 87.14% |
+| 2 | 56 | 88.64% | 87.66% |
+| mean | | 88.69% | 87.41% (+-0.26) |
+
+Prediction (between 86.24 and 87.73): HELD. Uses 5,000 fewer training images than the 86.24% run and still beats it by 1.17 points, so stopping-epoch selection is
+worth more than the extra data. Published model `models/readable_image_val60_s0_ep46.npz`, re-measured from its own file at 87.43% against 87.43%, difference
+-0.00. Verifier defect fixed: it measured one hardcoded filename and silently skipped new files; it now walks every .npz and says so when it finds no published
+claim. Sources: `lens/runs/image/img_val60_s{0,1,2}_log.json`, launcher `run_image_val60.sh`.

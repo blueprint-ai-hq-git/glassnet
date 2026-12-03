@@ -236,6 +236,29 @@ choose the epoch, with the 10,000 test images read once at the chosen epoch. Its
 
 ---
 
+**11. The honest way to get the extra point, and it worked: 87.41%.** The 60-epoch run peaked at epoch 48 on the *test* split, which can't be used to choose a
+checkpoint. So 5,000 examples were held out of the **training** set and used only to pick the epoch; the 10,000 test images are read once, at that epoch:
+
+| seed | epoch chosen on validation | validation accuracy | test accuracy there |
+|---|---|---|---|
+| 0 | 46 | 88.76% | 87.43% |
+| 1 | 59 | 88.66% | 87.14% |
+| 2 | 56 | 88.64% | 87.66% |
+| **mean** | | 88.69% | **87.41% (+-0.26)** |
+
+Prediction, written before the run: the validation-selected score lands between 86.24% and 87.73%. It did. Note this **uses 5,000 fewer training images** than the
+86.24% run and still beats it by 1.17 points, because choosing the stopping epoch is worth more than the extra data.
+
+The chosen model is published as `models/readable_image_val60_s0_ep46.npz` (15,977 parameters, its architecture and all 21 concept names inside the file), and
+`tools/verify_published_models.py` re-measures it from that file alone: **87.43% against the published 87.43%, difference -0.00**.
+
+**One defect found and fixed while doing this.** That verifier measured exactly one hardcoded filename, so when a new model appeared in `models/` it was listed
+under "files found" and then **silently skipped** — it looked like a pass while measuring nothing. It now walks every `.npz` in the directory, measures each, and
+prints "no published figure is claimed for this file" rather than passing quietly. That is the second time this week a checker of mine was the thing that was
+broken, which is why they now have to be shown failing before they are trusted.
+
+---
+
 ## Licence and money
 
 Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and
