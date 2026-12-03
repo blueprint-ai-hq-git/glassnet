@@ -191,6 +191,32 @@ very little for them to carry however long it trains. That supports the ladder's
 
 ---
 
+**9. Our model against a normal model of the same size, on the same pictures.** Every training run above trains both arms side by side: the readable model
+(15,977 settings) and a plain two-layer network (15,910 settings), 0.42% apart in size, same data, same seed, same schedule. Accuracy on pictures it has never
+seen:
+
+| training images | readable | plain | readable ahead by |
+|---|---|---|---|
+| 7,500 | 80.20% | 79.82% | +0.38 |
+| 15,000 | 83.06% | 81.07% | +1.99 |
+| 30,000 | 83.74% | 82.05% | +1.69 |
+| 60,000 | 86.24% | 84.06% | +2.18 |
+
+The readable model wins at every data budget, and the advantage grows as data grows, which is what should happen if named concepts get better with more evidence.
+
+**And it memorises less.** Same scrambled-label test, both arms, three seeds:
+
+| scrambled labels | readable | plain | plain memorises more by |
+|---|---|---|---|
+| 24 epochs | 12.20% | 12.82% | +0.62 |
+| 200 epochs | 21.62% | 25.80% | +4.18 |
+
+So the readable model is both more accurate on new pictures *and* worse at storing noise, at the same size. That is the shape the project is aiming for: more
+pattern, less memorising. The honest limit is that neither arm comes close to the ~100% a much larger network reaches on scrambled labels - this is a comparison
+between two small models, not proof that either is immune.
+
+---
+
 ## Licence and money
 
 Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and

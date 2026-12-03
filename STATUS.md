@@ -9381,3 +9381,19 @@ all three seeds at 23.73%. The curve was still rising at epoch 200, so a plateau
 Corrected claim: this architecture fits random labels only weakly, about a fifth of the way to memorisation, where a network of the same size reaches essentially
 100%. The 21 named concept neurons carry pixel formulas that a shuffled label does not address. Supports "does not need to memorise" without overstating it to
 "cannot memorise". Sources: `lens/runs/image/shufflelong_s{0,1,2}_log.json`, launcher `lens/scripts/run_shuffle_long.sh`.
+
+## Readable vs plain control: accuracy and memorisation, same size (2026-12-03)
+
+Both arms train inside every run: readable 15,977 params against a plain two-layer control at 15,910 (0.42% apart), same data, seed and schedule.
+
+| training images | readable held-out | plain held-out | gap |
+|---|---|---|---|
+| 7,500 | 80.20% | 79.82% | +0.38 |
+| 15,000 | 83.06% | 81.07% | +1.99 |
+| 30,000 | 83.74% | 82.05% | +1.69 |
+| 60,000 | 86.24% | 84.06% | +2.18 |
+
+Scrambled-label memorisation, both arms, three seeds: at 24 epochs readable 12.20% against plain 12.82%; at 200 epochs readable 21.62% against plain 25.80%. So
+the readable arm is more accurate on unseen data and fits noise less, at the same parameter count. Limit stated: neither reaches the ~100% a larger network
+reaches on scrambled labels, so this compares two small models rather than proving immunity.
+Sources: `lens/runs/image/dataladder_<n>_s<seed>_log.json`, `shufflecap_s*`, `shufflelong_s*`.
