@@ -64,6 +64,11 @@ def check_image(name="readable_image_relu6_s0_ep24.npz", published=None):
         print("  The weights are consistent with the declared architecture, but the 86.43 percent figure is taken from the run log, not re-derived here.")
         return None
 
+    if "patch_relu" not in meta:
+        # REFUSE rather than guess: this is exactly the failure that made an earlier version of this page claim a rebuild "from the declaration alone" while
+        # silently hardcoding the flag. A file that does not declare its architecture is not reproducible.
+        print("  REFUSING to measure: this checkpoint does not declare patch_relu, so its architecture cannot be rebuilt from the file. Re-save it with the flag.")
+        return None
     from lens.vision import VisionNet                      # noqa: E402
     sys.path.insert(0, os.path.join(ROOT, "lens", "scripts"))
     import image_concepts                                  # noqa: E402
@@ -82,7 +87,7 @@ def check_image(name="readable_image_relu6_s0_ep24.npz", published=None):
     concepts = [by_name[n] for n in names]
 
     net = VisionNet(concepts, n_classes=10, d=meta["D"], patch=meta["patch"], seed=meta["seed"],
-                    lam_concept=meta["lam_concept"], patch_relu=True)
+                    lam_concept=meta["lam_concept"], patch_relu=meta["patch_relu"])
     # weights are restored through the same names the trainer saved them under
     for key in ("patch_proj.W", "patch_proj.b", "concept.W", "concept.b", "answer.W", "answer.b"):
         layer, field = key.split(".")
@@ -127,8 +132,10 @@ def main():
     print("data root:       %s" % ROOT)
     files = sorted(f for f in os.listdir(MODELS) if f.endswith(".npz")) if os.path.isdir(MODELS) else []
     print("model files found: %d (%s)" % (len(files), ", ".join(files) or "none"))
-    CLAIMS = {"readable_image_relu6_s0_ep24.npz": 86.43,
-              "readable_image_val60_s0_ep46.npz": 87.43}
+    CLAIMS = {"readable_image_relu6_s0_ep24.npz": 86.43,          # original, refused: does not declare patch_relu
+              "readable_image_relu6_s0_ep24_v2.npz": 86.43,       # same weights, architecture now declared
+              "readable_image_val60_s0_ep46.npz": 87.43,          # original, refused
+              "readable_image_val60_s0_ep46_v2.npz": 87.43}       # same weights, architecture now declared
     measured = set()
     for f in files:
         if "chat" in f:

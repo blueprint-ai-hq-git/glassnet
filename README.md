@@ -259,6 +259,43 @@ broken, which is why they now have to be shown failing before they are trusted.
 
 ---
 
+**12. Could it decide for itself what to memorise? Measured answer: no, not this way.** The idea is to let the model keep a small memory of past examples and
+consult it only when it doubts itself. Built and tested: the memory holds the 21 concept values of 55,000 training examples; a five-number logistic gate, fitted
+on a separate 5,000, predicts from the model's own confidence, its margin, the distance to the nearest remembered example and whether that example agrees, whether
+the model is about to be wrong. Where the gate says "consult", the answer comes from the memory instead:
+
+| when the gate consults | share of test images | accuracy |
+|---|---|---|
+| never (the model alone) | 0% | **87.43%** |
+| 6.6% | 6.6% | 87.40% |
+| 9.5% | 9.5% | 87.31% |
+| 13.1% | 13.1% | 87.17% |
+| 17.8% | 17.8% | 86.75% |
+| 25.9% | 25.9% | 86.12% |
+| 38.5% | 38.5% | 85.64% |
+| always (memory alone) | 100% | 85.60% |
+
+**Every amount of memorising makes it worse**, monotonically, and the memory on its own is 1.83 points behind the concept model. The pre-registered bar - beat
+87.41 by 0.50 while consulting on at most 10% of images - was **missed on the gain and on the monotonicity**. So a confidence-based "smart choice" about what to
+store does not pay for itself here; the named concepts are already better than remembering examples, even the examples the model gets wrong. That is a negative
+result and it is published as one, because a negative that costs an afternoon is worth more than a hunch in a README.
+
+Worth stating what this does not rule out: a memory kept in a different space (pixels, or the patch features rather than the 21 concepts), a gate trained jointly
+with the model instead of fitted afterwards, or memorising only the examples the gate is certain about. Those are three separate experiments, not three tweaks of
+this one. Files: `lens/scripts/gate_memory.py`, `lens/runs/image/GATE-MEMORY.json`.
+
+---
+
+**Correction, same run: the "re-measured from its own file" claim was not fully true.** While building the experiment above I wrote a second loader for the published
+model and it scored **53.48%** where the verifier scored 87.43%. Cause: the checkpoint did **not** record the front-end ReLU flag, so the architecture could not be
+rebuilt from the file, and the verifier had that one setting **hardcoded**. A number that only reproduces when the checker already knows the answer is not a check.
+Fixed three ways: `save_vision` now writes `patch_relu` into every checkpoint; `load_vision` now reads it from the file instead of defaulting it off; and the
+verifier now **refuses** any checkpoint that does not declare its own architecture rather than guessing. Corrected copies of both published models were written
+(`readable_image_relu6_s0_ep24_v2.npz`, `readable_image_val60_s0_ep46_v2.npz`) and both re-measure at **86.43%** and **87.43%**, difference **-0.00**, from the
+declaration alone. The original files stay in place and now show as REFUSED, which is the honest state.
+
+---
+
 ## Licence and money
 
 Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and

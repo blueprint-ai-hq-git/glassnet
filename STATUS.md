@@ -9427,3 +9427,23 @@ Prediction (between 86.24 and 87.73): HELD. Uses 5,000 fewer training images tha
 worth more than the extra data. Published model `models/readable_image_val60_s0_ep46.npz`, re-measured from its own file at 87.43% against 87.43%, difference
 -0.00. Verifier defect fixed: it measured one hardcoded filename and silently skipped new files; it now walks every .npz and says so when it finds no published
 claim. Sources: `lens/runs/image/img_val60_s{0,1,2}_log.json`, launcher `run_image_val60.sh`.
+
+## Negative result: a confidence gate that decides what to memorise does not help (2026-12-03 18:36)
+
+Memory = 21 concept values per training example, 55,000 examples. Gate = 5-number logistic fit on a separate 5,000 (confidence, margin, distance to nearest
+remembered example, agreement), predicting imminent error; where it fires, the memory's label wins.
+
+| consulted share | 0% | 6.6% | 9.5% | 13.1% | 17.8% | 25.9% | 38.5% | 100% |
+|---|---|---|---|---|---|---|---|---|
+| accuracy | 87.43 | 87.40 | 87.31 | 87.17 | 86.75 | 86.12 | 85.64 | 85.60 |
+
+Monotone degradation; memory alone is 1.83 points behind the concept model. Pre-registered bars: gain >= +0.50 MISSED, consulted <= 10% MET, three rising settings
+MISSED -> verdict NO GAIN FROM MEMORY. Not ruled out: memory in pixel or patch space, a jointly trained gate, or memorising only the examples the gate is most
+certain about - three separate experiments. Sources: `lens/scripts/gate_memory.py`, `lens/runs/image/GATE-MEMORY.json`.
+
+## Correction: a published claim was not fully true (2026-12-03 18:36)
+
+Building a second loader for the published model produced 53.48% where the verifier produced 87.43%. The checkpoint did not record the front-end ReLU flag and the
+verifier hardcoded it. `save_vision` now writes `patch_relu`; `load_vision` reads it from the file; the verifier REFUSES checkpoints that do not declare their
+architecture. Corrected copies `*_v2.npz` for both published models re-measure at 86.43 and 87.43 with difference -0.00 from the declaration alone. First run of
+the gate experiment was void and its own instrument guard caught it (INVALID_INSTRUMENT at 53.48 vs 87.43).
