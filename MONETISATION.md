@@ -132,3 +132,36 @@ It is not legal advice, and it is not a contract. The AGPL-3.0 text in `LICENSE`
 this page that contradicts `LICENSE` is a drafting mistake in this page. Before signing a commercial agreement, or before relying on these terms for a
 company with a legal department, take advice from a lawyer in the relevant jurisdiction. The one thing worth paying a lawyer for first: confirming that
 the CLA actually gives the owner the relicensing rights this page assumes.
+
+---
+
+## Can the licence change later? Yes, but one thing can never be taken back
+
+The question that gets asked next is always: *once this is popular, can we tighten it and start charging?* The honest answer has three parts, and the middle
+one is the one that hurts.
+
+**1. Future versions can be licensed however we like.** Anyone who owns the copyright can publish the next release under a different licence. That is why
+`CLA.md` matters so much: if a contributor's patch is merged without a CLA, that contributor owns their part and the project can no longer be relicensed
+without their permission. With the CLA in place, relicensing stays possible for every future version.
+
+**2. A licence already granted cannot be revoked.** Everyone who received a copy under AGPL-3.0 keeps those rights to that copy, forever. Tightening the
+licence in version 2 does not take anything away from version 1: the last AGPL release stays free, and anyone can fork it and carry on building from it. This
+is not a technicality, it is the main reason companies think hard before tightening: Redis, Elastic and MongoDB all relicensed their popular projects, and all
+three were immediately forked by their own communities (Valkey, OpenSearch, FerretDB). The fork keeps the users and the goodwill, and the original keeps the
+name.
+
+**3. Charging users usually does not require changing the licence at all.** The realistic money path is not "make the free thing paid", it is:
+
+- **open core**: the readable model stays free; paid features sit beside it (hosting, dashboards, the training console, enterprise integrations);
+- **a hosted service**: people pay for convenience and for someone else to run it, while the code stays open;
+- **support and SLAs**: companies pay for a phone number and for security backports;
+- **commercial and OEM licences**: as described above, for companies that will not publish their source.
+
+All four of those can be built and priced without touching the licence, and each one keeps the adoption that makes the project worth paying for. Changing the
+licence is the tool for one specific case: someone is monetising the project heavily while refusing to contribute back, and the community is being taken
+advantage of. That is a real reason. "We would like more money" is not, because the fork is free and the goodwill is not recoverable.
+
+**What must be true now, so the option exists later:** every contribution passes through the CLA; the copyright in the project stays with its owner; the name
+"GlassNet" is used as the project's identity rather than handed out freely; and each release records which licence it shipped under, in this file, so the
+history cannot be rewritten later by accident.
+
