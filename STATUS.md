@@ -9362,3 +9362,22 @@ Verdict: the architecture does not fit random labels, so it has no capacity to s
 impossibility is not proven; the constraint measured is the named-concept middle layer, which is the design itself; and a shuffled-label run is a control, never an
 accuracy result. Prediction written before the run: if the architecture had capacity to store examples, train accuracy would climb well above 10% chance. It did
 not. Sources: `lens/runs/image/shufflecap_s{0,1,2}_log.json`, launcher `lens/scripts/run_shuffle_capacity.sh`, flag `--shuffle-labels` (default off).
+
+## CORRECTION: the 24-epoch memorisation claim was too strong (2026-12-03 14:50)
+
+At 13:20 this page recorded that the readable model "cannot memorise even when asked to", from shuffled-label training accuracy of 12.20% (+-0.07) at 24 epochs
+against a 10% chance floor. That run carried its own limit - 24 epochs only - so the control was rerun at 200 epochs and the limit closed properly.
+
+| shuffled labels, 7,500 images | final train | best train | held-out |
+|---|---|---|---|
+| seed 0, 200 epochs | 21.89% | 23.15% (ep 196) | 12.34% |
+| seed 1, 200 epochs | 23.73% | 23.73% (ep 200) | 12.54% |
+| seed 2, 200 epochs | 19.25% | 21.61% (ep 197) | 8.64% |
+| **mean** | **21.63% (+-2.25)** | 22.83% | 11.17% |
+
+Pre-registered prediction: "if capacity exists but needs time, training accuracy passes 25% by epoch 200". It FAILED at 21.63%, with the best single epoch across
+all three seeds at 23.73%. The curve was still rising at epoch 200, so a plateau is not established either.
+
+Corrected claim: this architecture fits random labels only weakly, about a fifth of the way to memorisation, where a network of the same size reaches essentially
+100%. The 21 named concept neurons carry pixel formulas that a shuffled label does not address. Supports "does not need to memorise" without overstating it to
+"cannot memorise". Sources: `lens/runs/image/shufflelong_s{0,1,2}_log.json`, launcher `lens/scripts/run_shuffle_long.sh`.

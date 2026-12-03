@@ -168,24 +168,26 @@ came from a different measurement and is not the same quantity. Files: `lens/run
 
 ---
 
-**8. It cannot memorise even when asked to.** The ladder above shows the model does not *need* to memorise. This control asks whether it *can*: take the same 7,500
-images, randomly permute the labels so no learnable rule survives, and train the same architecture for the same 24 epochs. Chance is 10%. A standard network with
-15,977 parameters and 7,500 examples will drive training accuracy towards 100% on random labels - that is the classic demonstration that neural networks can
-memorise. This one does not:
+**8. It fits random labels only weakly, and this section corrects what it said at 13:20.** The control asks whether the model *can* memorise: take the same
+7,500 images, randomly permute the labels so no learnable rule survives, and train. Chance is 10%. A standard network with 15,977 parameters and 7,500 examples
+drives random-label training accuracy towards 100%; that is the textbook demonstration of memorisation. Measured twice, at two budgets of training time:
 
-| labels | training accuracy | held-out |
+| shuffled labels, 7,500 images | training accuracy | held-out |
 |---|---|---|
-| **shuffled** (no rule to learn) | **12.20% (+-0.07)**, chance is 10% | 8.34% |
-| real, same 7,500 images | 81.51% | 78.97% |
+| 24 epochs, 3 seeds | 12.20% (+-0.07) | 8.34% |
+| **200 epochs, 3 seeds** | **21.63% (+-2.25)**, best epoch 23.15% | 11.17% |
+| real labels, same 7,500 images | 81.51% | 78.97% |
 
-Per seed on shuffled labels: 12.12 / 12.24 / 12.25. Structurally, the middle layer cannot store an example: every one of the 21 neurons is named and has a formula
-in terms of pixel measurements, and a shuffled label has no relation to brightness, symmetry or edges, so there is nothing for those neurons to carry. A model
-that cannot fit random labels has nowhere to hide an example.
+So the first version of this section, published at 13:20 as "it cannot memorise even when asked to", **was wrong and is kept here rather than overwritten**. With
+eight times the training time the model does climb off the chance floor: 12.20% becomes 21.63%, per seed 19.25 / 21.89 / 23.73, best single epoch 23.15%. The
+prediction written before that longer run - "if capacity exists but needs time, training accuracy passes 25% by epoch 200" - **failed**: 21.63%, and even the best
+per-seed figure (23.73%) stays under 25%. The curve was still creeping upward at epoch 200, so "plateau" is not established either.
 
-Three limits, stated because they bound what this shows: it is 24 epochs, so a much longer run is not ruled out and this is not a proof of impossibility; the
-test measures capacity under the named-concept constraint specifically, which is the whole design, not a general claim about all readable models; and a
-shuffled-label run is a control, never an accuracy result, which is why its held-out figure appears here and nowhere else on this page. Files:
-`lens/runs/image/shufflecap_s{0,1,2}_log.json`, launcher `lens/scripts/run_shuffle_capacity.sh`.
+The honest sentence is: **this architecture fits random labels only weakly - about a fifth of the way - where a normal network of the same size reaches essentially
+100%.** Its 21 concept neurons are defined as formulas over pixel measurements, and a shuffled label has no relation to brightness, symmetry or edges, so there is
+very little for them to carry however long it trains. That supports the ladder's conclusion (the model does not need to memorise) without overstating it into
+"cannot". Files: `lens/runs/image/shufflecap_s{0,1,2}_log.json` (24 epochs), `shufflelong_s{0,1,2}_log.json` (200 epochs), launchers
+`lens/scripts/run_shuffle_capacity.sh` and `run_shuffle_long.sh`.
 
 ---
 
