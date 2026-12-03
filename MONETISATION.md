@@ -1,5 +1,22 @@
 # How this project makes money
 
+## In plain words, first
+
+**We never pay anybody.** The licence is free for us and free for everyone who uses the project. There is no fee, no subscription, no royalty going out.
+
+**Money comes from one thing only:** a company wants to use this code but does **not** want to show its own source code to its users. The free licence says
+"yes, use it, but if you run it as a service your users may ask for the source". A company that refuses that has to buy a **permission slip** from us instead.
+
+Think of it like a free recipe. Anyone may cook it, change it, and even sell meals made from it. But if they sell it as a secret product, they must hand the
+recipe to their customers. Some companies would rather pay us than hand it over. That payment is the whole business.
+
+**Nobody else pays:** not students, not hobbyists, not researchers, not a company using it internally, not someone running it for their own users as long as
+they comply with the licence.
+
+**Nobody is forced to buy.** If no company ever wants the permission slip, we earn nothing from the licence, and that is the honest risk. The licence does not
+create money by itself; it creates the **right to sell** it later.
+
+
 This page exists because the licence alone does not answer the question a reader actually asks: *if a million people use this, who pays, how much, and
 what do they get?* Everything here is a **policy proposal by the project owner**, not a legal document and not legal advice. The binding terms are in
 `LICENSE` (AGPL-3.0) and, for anyone who needs different terms, in a signed commercial agreement.
