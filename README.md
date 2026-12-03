@@ -259,30 +259,30 @@ broken, which is why they now have to be shown failing before they are trusted.
 
 ---
 
-**12. Could it decide for itself what to memorise? Measured answer: no, not this way.** The idea is to let the model keep a small memory of past examples and
-consult it only when it doubts itself. Built and tested: the memory holds the 21 concept values of 55,000 training examples; a five-number logistic gate, fitted
-on a separate 5,000, predicts from the model's own confidence, its margin, the distance to the nearest remembered example and whether that example agrees, whether
-the model is about to be wrong. Where the gate says "consult", the answer comes from the memory instead:
+**12. Can it decide for itself what to memorise? Yes - but only if the memory lives in the right place.** The model keeps a small memory and consults it when
+it doubts itself. Two things were varied, one at a time: *where* the memory stores things, and *how* the decision threshold is chosen.
 
-| when the gate consults | share of test images | accuracy |
-|---|---|---|
-| never (the model alone) | 0% | **87.43%** |
-| 6.6% | 6.6% | 87.40% |
-| 9.5% | 9.5% | 87.31% |
-| 13.1% | 13.1% | 87.17% |
-| 17.8% | 17.8% | 86.75% |
-| 25.9% | 25.9% | 86.12% |
-| 38.5% | 38.5% | 85.64% |
-| always (memory alone) | 100% | 85.60% |
+The memory holds one entry per training example. In **concept space** that entry is the 21 named activations; in **patch space** it is the 224 front-end patch
+features. A five-number logistic gate, fitted on a separate 5,000 examples, predicts from the model's confidence, its margin, the distance to the nearest
+remembered example and whether that example agrees, whether the model is about to be wrong. Where the gate fires, the answer comes from the memory instead. The
+threshold is chosen **on those 5,000 validation examples**, and the 10,000 test images are read **once** at that threshold:
 
-**Every amount of memorising makes it worse**, monotonically, and the memory on its own is 1.83 points behind the concept model. The pre-registered bar - beat
-87.41 by 0.50 while consulting on at most 10% of images - was **missed on the gain and on the monotonicity**. So a confidence-based "smart choice" about what to
-store does not pay for itself here; the named concepts are already better than remembering examples, even the examples the model gets wrong. That is a negative
-result and it is published as one, because a negative that costs an afternoon is worth more than a hunch in a README.
+| memory space | accuracy at the chosen threshold | change vs 87.43 | share of test images consulting memory | verdict |
+|---|---|---|---|---|
+| concept (21 values) | 87.40% | -0.03 | 6.6% | **no gain** |
+| **patch (224 values)** | **88.17%** | **+0.74** | 6.8% | **wins** |
+| memory alone, patch space | 85.82% | -1.61 | 100% | memory is worse than the model |
 
-Worth stating what this does not rule out: a memory kept in a different space (pixels, or the patch features rather than the 21 concepts), a gate trained jointly
-with the model instead of fitted afterwards, or memorising only the examples the gate is certain about. Those are three separate experiments, not three tweaks of
-this one. Files: `lens/scripts/gate_memory.py`, `lens/runs/image/GATE-MEMORY.json`.
+The pre-registered bars for patch space - beat the baseline by 0.50 while consulting on at most 10% of images, and improve monotonically through at least three
+threshold settings - are all **met**. In concept space the same experiment fails, so the difference is the space, not the idea: the 21 named concepts are too
+coarse to say "this particular example is an exception", while the patch features are.
+
+Two limits, stated because otherwise this is the easiest number on the page to over-read. The gate is fitted on examples the model also trained on, which
+flatters its calibration, and the threshold is chosen there; the 0.74 is a single checkpoint and a single seed, so it is a promising result and not yet a
+replicated one. Files: `lens/scripts/gate_memory.py`, `lens/runs/image/GATE-MEMORY-PATCH.json` and `GATE-MEMORY.json`.
+
+---
+
 
 ---
 

@@ -9447,3 +9447,18 @@ Building a second loader for the published model produced 53.48% where the verif
 verifier hardcoded it. `save_vision` now writes `patch_relu`; `load_vision` reads it from the file; the verifier REFUSES checkpoints that do not declare their
 architecture. Corrected copies `*_v2.npz` for both published models re-measure at 86.43 and 87.43 with difference -0.00 from the declaration alone. First run of
 the gate experiment was void and its own instrument guard caught it (INVALID_INSTRUMENT at 53.48 vs 87.43).
+
+## UPDATE: the memorise-gate result reverses in patch space (2026-12-03 19:22)
+
+The negative result recorded an hour earlier was measured with the memory in CONCEPT space. Same experiment, memory holding the 224 front-end patch features, and
+the threshold chosen on 5,000 validation examples with the test set read once:
+
+| memory space | accuracy | delta | consulted share | verdict |
+|---|---|---|---|---|
+| concept (21) | 87.40% | -0.03 | 6.6% | no gain |
+| patch (224) | 88.17% | +0.74 | 6.8% | WINS (all three bars met) |
+| memory alone (patch) | 85.82% | -1.61 | 100% | worse than the model |
+
+So the space, not the idea, was wrong: 21 named concepts are too coarse to express "this example is an exception", the patch features are not. Caveats: the gate
+is fitted and its threshold chosen on examples the model also trained on, and this is one checkpoint and one seed - promising, not replicated. Sources:
+`lens/runs/image/GATE-MEMORY-PATCH.json`, `GATE-MEMORY.json`, `lens/scripts/gate_memory.py`.
