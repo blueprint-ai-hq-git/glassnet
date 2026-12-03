@@ -319,7 +319,10 @@ def save_vision(net, path, kind="vision", avocab=None, qvocab=None):
     """
     import json
     d = {p.name: backend.to_cpu(p.data) for p in net.parameters()}
+    # ADDED 2026-12-03: patch_relu changes the model's function. A checkpoint that omits it cannot be rebuilt by anyone, and a loader that guesses it wrongly
+    # scores 53.48 percent where the model really scores 87.43 - found by building a second loader and comparing.
     meta = {"kind": kind, "D": net.D, "seed": net.seed, "lam_concept": net.lam_concept,
+            "patch_relu": bool(getattr(net, "patch_relu", False)),
             "P": net.front.P, "patch": net.front.patch, "image": net.front.image,
             "channels": int(getattr(net.front, "channels", 1)),
             "concepts": [{"name": c.name, "support": c.support,
@@ -443,9 +446,12 @@ def load_vision(path, device="cpu"):
                     fn = _img_mean
             img_c.append(ImageConcept(c["name"], fn, support=c["support"], formula=c["formula"]))
     if meta["kind"] == "vision":
+        # patch_relu is read from the file, never assumed: an earlier version defaulted it off and produced a model scoring 53.48 percent when the real figure
+        # was 87.43. Files written before 2026-12-03 do not declare it, so the default stays False and the verifier refuses those files outright.
         net = VisionNet(img_c, n_classes=meta["C"], d=meta["D"], patch=meta["patch"],
                         image=meta["image"], channels=meta.get("channels", 1),
-                        seed=meta["seed"], lam_concept=meta["lam_concept"])
+                        seed=meta["seed"], lam_concept=meta["lam_concept"],
+                        patch_relu=bool(meta.get("patch_relu", False)))
     else:
         net = VLNet(img_c, txt_c, q_vocab_size=meta["QV"], answer_vocab_size=meta["V"],
                     caption_len=meta["L"], d=meta["D"], patch=meta["patch"],
