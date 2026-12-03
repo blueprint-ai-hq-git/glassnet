@@ -9328,3 +9328,20 @@ Our rule at 10 epochs against plain SGD at 55 epochs, same clock within ~4%, eac
 Pre-registered bar: plain SGD must stay below 46.76% on all three seeds for our rule to count as better per second. It does, on every endpoint. Source:
 `tools/analyze_time_match.py` over `lens/runs/chat/tmatch_standard_s{0,1,2}_history.jsonl` (seed 1 read from `tmatch_standard_s1_resumed55.jsonl`, because its
 first history file holds the night run that died at 53 epochs). Plain SGD peaks at epoch 15 and decays, so the extra epochs hurt it.
+
+## Generalise-vs-memorise data ladder (2026-12-03)
+
+Same readable model (15,977 params, patch front-end with ReLU, 21 named concepts), 24 epochs, seeds 0-2, nested data budgets so each smaller budget is a subset
+of the next. Held-out is the 10,000-image test split; "seen" is the training accuracy accumulated during the final epoch.
+
+| training images | held-out | gap |
+|---|---|---|
+| 7,500 | 80.20% | +2.52 (+-0.13) |
+| 15,000 | 83.06% | +2.61 (+-0.18) |
+| 30,000 | 83.74% | +2.71 (+-0.53) |
+| 60,000 | 86.24% | +2.50 (+-0.02) |
+
+Verdict: the gap is flat (2.50-2.71) across an eight-fold data change while accuracy rises 6.04 points, including at 7,500 images where parameters (15,977)
+outnumber training examples, the regime where memorising shows up. No threshold was pre-registered; the evidence is the shape of the curve. A 12-run launcher
+whose first version wrote 4 log files for 12 runs (the trainer's artefact name carries no seed) was fixed by putting the seed in the tag; no number from the
+first launch is used. Sources: `lens/runs/image/dataladder_<n>_s<seed>_log.json`, `lens/runs/image/DATALADDER-ANALYSIS.json`.

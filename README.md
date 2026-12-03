@@ -147,6 +147,27 @@ output" had twice been mistaken for "still running".
 
 ---
 
+**7. It is not memorising, and the data ladder is how we know.** Take the same 15,977-parameter readable model, same seed, same schedule, and give it 12.5%, 25%,
+50% and 100% of the training images, three seeds each. The budgets are **nested**: the 7,500 images are a subset of the 15,000, and so on. A model that memorises
+should show a large gap between the accuracy on what it saw and on the held-out split *when data is scarce*, because at 7,500 images it has more parameters than
+examples. It does not:
+
+| training images | held-out accuracy | seen-minus-unseen gap |
+|---|---|---|
+| 7,500 (12.5%) | 80.20% | +2.52 (+-0.13) |
+| 15,000 (25%) | 83.06% | +2.61 (+-0.18) |
+| 30,000 (50%) | 83.74% | +2.71 (+-0.53) |
+| 60,000 (100%) | 86.24% | +2.50 (+-0.02) |
+
+Accuracy moves **6.04 points** across an eight-fold change in data while the gap stays between 2.50 and 2.71 points. Whatever the model is doing at 7,500 images it
+is still doing at 60,000, which is what learning a rule looks like and what memorising does not. Two honest limits: no threshold was pre-registered for this gap, so
+the evidence is the *shape* of the curve rather than a bar being cleared; and "seen" here is the training accuracy accumulated during the final epoch, not a fresh
+pass over the frozen subset, so it is comparable across these four budgets and to nothing else. An earlier figure on this page, 91.20% seen against 87.95% unseen,
+came from a different measurement and is not the same quantity. Files: `lens/runs/image/dataladder_<n>_s<seed>_log.json`, analysis in
+`lens/runs/image/DATALADDER-ANALYSIS.json`, launcher `lens/scripts/run_data_ladder.sh`.
+
+---
+
 ## Licence and money
 
 Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and
