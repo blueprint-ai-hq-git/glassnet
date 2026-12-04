@@ -9605,3 +9605,12 @@ would not rescue the readable model. Sources: `lens/scripts/ctx_distance_plain.p
 seed 0 68.69 (ep20)/68.67 final; seed 1 68.67 (ep16)/68.64; seed 2 68.44 (ep14)/68.32. Mean 68.60 +-0.14. Seed 0 recomputed from its npz: 4106/5979 = 0.6867, exact.
 Our arm: 46.76 +-0.75 at 10 epochs, never run at 30. The ~22-point gap is therefore NOT yet like-for-like; matched run (30 epochs, 3 seeds, norm on) is training.
 Control overfits late (peaks ep14-20, then drifts down). Sources: `lens/runs/chat/plainchat30_s{0,1,2}_history.jsonl`.
+
+## Night close 2026-12-04 21:28 - text line stopped at epoch 22 of 30, everything saved
+
+Plain control, 30 epochs, 3 seeds: 68.69 / 68.67 / 68.44 = **68.60 +-0.14**, seed 0 recomputed from its npz to the digit.
+Our matched arm, 30 epochs, norm on: stopped for the night at **epoch 22 = 56.51% by-position** (still climbing), 22 per-epoch
+checkpoints on disk, resumable. RMS-norm measured NEUTRAL at epoch 10 (46.83 vs 46.78 without it).
+Context is not the gap: both arms read ~2 tokens (corruption cost 0.02-0.06 nats from 12 steps back to the far end), so a longer
+window would not rescue the readable model; the fix is sharper about the immediate two tokens.
+Full page: `docs/TEXT-2026-12-04-CONTROL-AND-CONTEXT.md`. Code: `lens/asst_mask.py`, `lens/scripts/{verify_chat,ctx_distance,ctx_distance_plain,train_chat_plain,run_chat30,run_norm30}.py|sh`, `lens/scripts/gradcheck_rmsnorm.py`.
