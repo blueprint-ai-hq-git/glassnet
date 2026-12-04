@@ -487,6 +487,33 @@ has not earned its keep in accuracy.
 
 ---
 
+**19. The plain network's win is precision on the last two tokens, not more context.** The same single-token corruption test on the plain control's 30-epoch checkpoint
+(2,000 held-out windows), beside our readable model's curve:
+
+| distance back | plain: loss increase | ours: loss increase | plain: accuracy drop | ours: accuracy drop |
+|---|---|---|---|---|
+| 1 | **+5.9289** | +4.2525 | -38.50 | -27.45 |
+| 2 | +0.9272 | +0.6123 | -10.45 | -7.20 |
+| 4 | +0.1740 | +0.1186 | -4.00 | -1.35 |
+| 8 | +0.0942 | +0.0360 | -1.35 | -0.55 |
+| 16 | +0.0242 | +0.0437 | -1.05 | -0.90 |
+| 32 | +0.0503 | +0.0492 | -0.95 | -0.60 |
+| 63 | -0.0533 | +0.0269 | -0.65 | -0.80 |
+| all 64 | +12.4086 | +9.5820 | -45.00 | -40.55 |
+
+**Both models read about two tokens.** From twelve steps back to the far end of the window the plain network's cost is 0.02-0.06 nats, the same nothing that ours pays,
+and at the oldest slot it is slightly negative (destroying that token *helps* by noise). What differs is how much each squeezes out of the tokens right before the
+target: the plain model pays **+5.93 nats** when the last token is destroyed against our **+4.25**, and its accuracy collapses 38.5 points against our 27.5.
+
+So the ~22-point accuracy gap at 30 epochs is **not a context deficit** - it is that the plain model extracts more from the same two tokens. That kills the idea that
+lengthening the window would rescue the readable model: both architectures are two-token predictors, and the concept bottleneck is costing precision on those two
+tokens, not reach into the window. The fix has to make the concept layer sharper about the immediate past, not longer.
+
+Clean baselines for the two curves differ in scope and are stated rather than compared: plain 0.5955 next-token accuracy over all positions, ours 0.4150 (ours at 10
+epochs, plain at 30). Files: `lens/scripts/ctx_distance_plain.py`, `CTX-DISTANCE-PLAIN.json` against `ctx_distance.py`, `CTX-DISTANCE.json`.
+
+---
+
 ## Licence and money
 
 Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and

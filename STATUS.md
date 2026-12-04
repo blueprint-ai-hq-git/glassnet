@@ -9593,3 +9593,9 @@ matched-epoch comparison is outstanding. Conclusion to carry: the readable claim
 epoch: 1 -0.72 | 2 +2.94 | 3 +6.23 | 4 +7.71 | 5 +7.57 | 6 +6.32 | 9 +2.17 (+-0.67, 3/3 seeds) | 10 +0.68 (+-0.83, 2/3).
 Ours still climbing at the end (44.24 -> 45.30 -> 46.76), so a 30-epoch run of both arms is the fair test. Current honest statement: plain learns faster and finishes at least level;
 the concept layer has not earned its keep in text accuracy.
+
+## Context is NOT the gap: both arms read ~2 tokens, plain extracts more from them (2026-12-04 18:52)
+
+Single-token corruption, 2,000 held-out windows. Plain (30-ep checkpoint) vs ours (10-ep): d=1 +5.9289 vs +4.2525; d=2 +0.9272 vs +0.6123; d=8 +0.0942 vs +0.0360;
+d=16..63 both 0.02-0.06 (nothing). All-64: +12.4086 vs +9.5820. So the 30-epoch gap is precision on the last two tokens, not window reach; lengthening the window
+would not rescue the readable model. Sources: `lens/scripts/ctx_distance_plain.py`, `CTX-DISTANCE-PLAIN.json`.
