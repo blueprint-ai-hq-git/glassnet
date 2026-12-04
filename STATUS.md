@@ -9587,3 +9587,9 @@ assistant mask, 10 epochs, 400k windows, 3 seeds.
 Plain recomputed independently from its npz: 0.4815 / 0.4727 / 0.4690, matching its history exactly. Plain overfits (train 61.83% vs val 40.06%, val_ce 4.8864 ep3 ->
 5.1676 ep8), so part of its edge may be memorisation; the data-budget ladder is the next test. Our figures are best-of-ten vs a still-climbing curve at ep9 = a
 matched-epoch comparison is outstanding. Conclusion to carry: the readable claim is an IMAGE claim and a READABILITY claim, not a text-accuracy claim.
+
+## Matched-epoch (2026-12-04 16:40): plain leads EVERY epoch from 2 onward, peak +7.71 at epoch 4
+
+epoch: 1 -0.72 | 2 +2.94 | 3 +6.23 | 4 +7.71 | 5 +7.57 | 6 +6.32 | 9 +2.17 (+-0.67, 3/3 seeds) | 10 +0.68 (+-0.83, 2/3).
+Ours still climbing at the end (44.24 -> 45.30 -> 46.76), so a 30-epoch run of both arms is the fair test. Current honest statement: plain learns faster and finishes at least level;
+the concept layer has not earned its keep in text accuracy.

@@ -467,6 +467,26 @@ yet done. Files: `lens/scripts/train_chat_plain.py`, `run_plain_control.sh`, `le
 
 ---
 
+**18. The matched-epoch comparison makes it worse, not better.** Epoch-by-epoch on both arms, same seeds, same data, same epochs:
+
+| epoch | ours | plain | plain ahead |
+|---|---|---|---|
+| 1 | 23.03% | 22.31% | -0.72 |
+| 2 | 28.13% | 31.06% | +2.94 |
+| 3 | 32.01% | 38.23% | +6.23 |
+| 4 | 35.24% | 42.95% | **+7.71** |
+| 5 | 37.96% | 45.53% | +7.57 |
+| 6 | 40.36% | 46.67% | +6.32 |
+| 9 | 45.30% | 47.47% | +2.17 (+-0.67, all three seeds) |
+| 10 | 46.76% | 47.44% | +0.68 (+-0.83, two of three) |
+
+So the plain network does not merely tie at the end: **it leads from epoch 2 onward and is up to 7.7 points ahead mid-training**, converging towards parity only by epoch 10. Our arm's curve
+is still climbing steeply at the end (44.24 -> 45.30 -> 46.76), which is the one thing in our favour and the reason the next run extends both arms to 30 epochs rather than declaring
+this settled. But the honest current statement is stronger than item 17: on text, at this size, **the plain network learns faster and finishes at least level**, and the concept layer
+has not earned its keep in accuracy.
+
+---
+
 ## Licence and money
 
 Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and
