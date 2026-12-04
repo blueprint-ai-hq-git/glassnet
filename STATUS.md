@@ -9537,3 +9537,17 @@ Now verified rather than quoted: `lens/scripts/verify_chat.py` rebuilds each mod
 windows with the mask in `lens/asst_mask.py` (which reproduces the trainer's count exactly, 250,076/300,000, difference 0.000000). Recomputed **0.4678 / 0.4750 /
 0.4599** against trainer **0.4678 / 0.4750 / 0.4599** - difference 0.0000 on all three seeds. Unmasked (`val_acc`) also reproduces exactly: 0.3985 / 0.4027 /
 0.3910. Plain arm unmasked: 0.3219 / 0.3247 / 0.3282.
+
+## Both arms of the headline now recompute from their files (2026-12-04 12:50)
+
+| arm | checkpoint | recomputed masked | trainer | difference |
+|---|---|---|---|---|
+| ours s0 | data400k10_ours_s0 | 0.4678 | 0.4678 | 0.0000 |
+| ours s1 | rep10_ours_s1 | 0.4750 | 0.4750 | 0.0000 |
+| ours s2 | rep10_ours_s2 | 0.4599 | 0.4599 | 0.0000 |
+| plain s0 | data400k10_standard_s0 | 0.3772 | 0.3772 | 0.0000 |
+| plain s1 | rep10_standard_s1 | 0.3813 | 0.3813 | 0.0000 |
+| plain s2 | rep10_standard_s2 | 0.3837 | 0.3837 | 0.0000 |
+
+Six checkpoints, 5,979 assistant positions each, all rebuilt from the `.npz` alone. The gap +8.69 +-0.93 is now a recomputation on both sides rather than a
+quote on either. Instrument: `lens/scripts/verify_chat.py` + `lens/asst_mask.py`.
