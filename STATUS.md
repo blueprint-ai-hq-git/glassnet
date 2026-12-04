@@ -9526,3 +9526,14 @@ quantity the trainer itself recorded. All six checkpoints behind the corrected t
 It scores every target position, which is the trainer's `val_acc`, not its `val_masked_acc` (assistant-only). The mask is built inside the trainer's `main()` from
 the raw text and is not yet shared code, so the script prints the masked figure and states plainly that it did **not** check it. That extraction is the next job;
 until then the assistant-accuracy figure (40.15% +-0.53) is a number with a named file but not yet a recomputation.
+
+## The chat numbers are restored AND recomputed: 46.76 +-0.75 vs 38.07 +-0.33 (2026-12-04 12:10)
+
+My morning "correction" was itself the error. The trainer stores two masked accuracies per epoch and the history labels them: `val_masked_acc` is the LEGACY
+by-token-id subset (the pre-fix mask bug) and `val_asst_acc` is the BY-POSITION figure. I published the legacy field. By-position is 46.78 / 47.50 / 45.99 (ours)
+and 37.72 / 38.13 / 38.37 (plain), gap +9.07 / +9.37 / +7.63 = **+8.69 +-0.93** - the figures the page originally carried.
+
+Now verified rather than quoted: `lens/scripts/verify_chat.py` rebuilds each model from its npz alone and computes assistant accuracy over the same held-out
+windows with the mask in `lens/asst_mask.py` (which reproduces the trainer's count exactly, 250,076/300,000, difference 0.000000). Recomputed **0.4678 / 0.4750 /
+0.4599** against trainer **0.4678 / 0.4750 / 0.4599** - difference 0.0000 on all three seeds. Unmasked (`val_acc`) also reproduces exactly: 0.3985 / 0.4027 /
+0.3910. Plain arm unmasked: 0.3219 / 0.3247 / 0.3282.
