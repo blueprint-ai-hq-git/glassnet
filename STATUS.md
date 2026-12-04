@@ -9571,3 +9571,19 @@ Clean: ours ce 5.0396 / acc 41.50%; SGD ce 5.0015 / acc 34.20%. Worst loss incre
 property of the architecture on this data, not of our step rule. Ours has worse average loss but better top-1 accuracy, which the page states rather than hides.
 GAP FOUND: the two chat arms differ only in the optimiser; there is no plain-architecture chat control, so the readable-vs-plain claim is proven only for images.
 Sources: `lens/runs/chat/CTX-DISTANCE.json`, `CTX-DISTANCE-SGD.json`.
+
+## TEXT: the plain control wins by +0.68 +-0.80, so the readable architecture's text advantage is NOT established (2026-12-04 16:35)
+
+Control: embedding(6256x32) -> flatten(2048) -> ReLU(240) -> logits(6256), plain SGD, 2,199,648 params vs readable 2,196,458 (0.15% apart), same corpus, windows,
+assistant mask, 10 epochs, 400k windows, 3 seeds.
+
+| seed | ours | plain | diff |
+|---|---|---|---|
+| 0 | 46.78% | 48.15% | plain +1.37 |
+| 1 | 47.50% | 47.27% | ours +0.23 |
+| 2 | 45.99% | 46.90% | plain +0.91 |
+| mean | 46.76% (+-0.75) | 47.44% (+-0.65) | plain +0.68 (+-0.80) |
+
+Plain recomputed independently from its npz: 0.4815 / 0.4727 / 0.4690, matching its history exactly. Plain overfits (train 61.83% vs val 40.06%, val_ce 4.8864 ep3 ->
+5.1676 ep8), so part of its edge may be memorisation; the data-budget ladder is the next test. Our figures are best-of-ten vs a still-climbing curve at ep9 = a
+matched-epoch comparison is outstanding. Conclusion to carry: the readable claim is an IMAGE claim and a READABILITY claim, not a text-accuracy claim.

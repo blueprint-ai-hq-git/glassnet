@@ -440,6 +440,33 @@ about either. That control is the next thing to build if text claims are to be m
 
 ---
 
+**17. On text, the readable architecture does not beat a plain network of the same size.** This is the control that never existed, and it does not flatter the project.
+A plain network - token embedding, flatten the whole 64-token window, one ReLU hidden layer, next-token logits, no concept layer, no rule layer, no explanation
+surface - was trained on the same corpus, the same windows, the same assistant-only masked loss, and the same 10 epochs and 400k windows, at **2,199,648 parameters
+against the readable model's 2,196,458** (0.15% apart), three seeds.
+
+| seed | readable (ours) | plain network | difference |
+|---|---|---|---|
+| 0 | 46.78% | 48.15% | **plain +1.37** |
+| 1 | 47.50% | 47.27% | ours +0.23 |
+| 2 | 45.99% | 46.90% | **plain +0.91** |
+| **mean** | **46.76% (+-0.75)** | **47.44% (+-0.65)** | **plain +0.68 (+-0.80)** |
+
+**The plain network is ahead on the average and wins two of three seeds**, and the difference is inside seed noise. So the honest reading is not "ours wins" and not
+"plain wins" - it is that **at this size, on this data, the concept layer buys nothing in accuracy on text.** Both numbers come from checkpoints rebuilt independently
+of the trainer: the plain arm recomputes to 0.4815 / 0.4727 / 0.4690 from its `.npz` alone, matching its training history exactly.
+
+What this does not touch: on the **image** model the readable architecture does win at matched size, measured four ways (accuracy at four data budgets, less
+memorisation at 24 and 200 epochs, and the gated memory on top). What it does say is that the readable claim is now an image claim and a readability claim - **not**
+a text-accuracy claim, and the page must not imply otherwise.
+
+Two further honest notes. The plain model overfits visibly: training accuracy 61.83% against 40.06% validation, with validation loss rising from 4.8864 nats at epoch 3
+to 5.1676 at epoch 8, so part of what it "wins" may be memorisation rather than learning - the data-budget ladder that exposed memorisation in the image line is the
+right next test here. And our arm's figures are best-of-ten while the plain arm's curve is still climbing at epoch 9, which is a matched-epoch comparison I have not
+yet done. Files: `lens/scripts/train_chat_plain.py`, `run_plain_control.sh`, `lens/runs/chat/plainchat_d32_s{0,1,2}_history.jsonl`, `PLAIN-CONTROL-LOG.txt`.
+
+---
+
 ## Licence and money
 
 Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and
