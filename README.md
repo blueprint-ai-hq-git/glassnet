@@ -382,6 +382,35 @@ not from the architecture alone. Files: `lens/scripts/run_param_sweep.sh`, `lens
 
 ---
 
+**15. How much of its 64-token window does it actually use? About two tokens.** Before building a longer context, the current capability had to be measured, in
+distribution, on the real corpus. The method destroys one token at a known distance back from the prediction target and measures what that costs: information the
+model uses produces a loss increase when it is destroyed, information it ignores produces nothing. 2,000 held-out windows, clean cross-entropy 5.0396 nats and
+41.50% next-token accuracy.
+
+| distance back | cross-entropy | increase over clean | accuracy | drop |
+|---|---|---|---|---|
+| 1 | 9.2922 | **+4.2525** | 14.05% | -27.45 |
+| 2 | 5.6520 | +0.6123 | 34.30% | -7.20 |
+| 4 | 5.1583 | +0.1186 | 40.15% | -1.35 |
+| 8 | 5.0756 | +0.0360 | 40.95% | -0.55 |
+| 12 | 5.0838 | +0.0441 | 40.65% | -0.85 |
+| 16 | 5.0834 | +0.0437 | 40.60% | -0.90 |
+| 24 | 5.0938 | +0.0541 | 40.80% | -0.70 |
+| 32 | 5.0889 | +0.0492 | 40.90% | -0.60 |
+| 48 | 5.0617 | +0.0221 | 40.85% | -0.65 |
+| 63 | 5.0665 | +0.0269 | 40.70% | -0.80 |
+| all 64 slots | 14.6217 | +9.5820 | 0.95% | -40.55 |
+
+The last token before the target carries almost all the usable information (+4.25 nats, 27 points of accuracy). By four tokens back it is +0.12, and from eight
+tokens back to the far end of the window the effect is a flat **0.02-0.05 nats** - under 1% of the damage at distance 1. **The model is, in practice, a two-token
+predictor wearing a 64-token window.** That is the honest starting point: the long-context claim is about work not yet done, not a capability already present.
+
+Two of my three written predictions held: distance 1 costs most and the cost collapses, and beyond 16 tokens back there is nothing. The third was **wrong** - I said
+corrupting all 64 slots would cost "several times" what distance 1 costs, and it costs 2.25x (9.58 vs 4.25 nats), because one token at distance 1 is already most
+of the damage. File: `lens/scripts/ctx_distance.py`, `lens/runs/chat/CTX-DISTANCE.json`.
+
+---
+
 ## Licence and money
 
 Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and

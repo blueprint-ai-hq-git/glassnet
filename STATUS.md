@@ -9551,3 +9551,16 @@ windows with the mask in `lens/asst_mask.py` (which reproduces the trainer's cou
 
 Six checkpoints, 5,979 assistant positions each, all rebuilt from the `.npz` alone. The gap +8.69 +-0.93 is now a recomputation on both sides rather than a
 quote on either. Instrument: `lens/scripts/verify_chat.py` + `lens/asst_mask.py`.
+
+## Long-context baseline: the model uses about two tokens of its 64-token window (2026-12-04 13:40)
+
+Single-token corruption at increasing distance back from the target, 2,000 held-out windows, clean ce 5.0396 / acc 41.50%.
+
+| d back | 1 | 2 | 4 | 8 | 16 | 32 | 63 | all |
+|---|---|---|---|---|---|---|---|---|
+| ce increase | +4.2525 | +0.6123 | +0.1186 | +0.0360 | +0.0437 | +0.0492 | +0.0269 | +9.5820 |
+| acc drop | -27.45 | -7.20 | -1.35 | -0.55 | -0.90 | -0.60 | -0.80 | -40.55 |
+
+All usable information is in the last 1-2 tokens; from 8 tokens back to 63 the effect is a flat 0.02-0.05 nats, under 1% of the distance-1 damage. This is the "before"
+for the long-context work. Predictions 1 and 2 held, prediction 3 (all-corrupt "several times" distance 1) was wrong at 2.25x. Sources: `lens/scripts/ctx_distance.py`,
+`lens/runs/chat/CTX-DISTANCE.json`.
