@@ -255,6 +255,8 @@ def save(net, path):
     """
     d = {p.name: backend.to_cpu(p.data) for p in net.parameters()}
     meta = {"V": net.V, "D": net.D, "W": net.W, "seed": net.seed,
+            # travels with the file so the model rebuilds from the checkpoint alone (2026-12-04)
+            "norm_input": bool(getattr(net, "norm_input", False)),
             "lam_concept": net.lam_concept, "lam_act": net.lam_act,
             # STRUCTURAL ANSWER ROWS (2026-11-16): the rows are built from the concept's own word embeddings plus a low-rank
             # correction, so a checkpoint in this mode has NO answer.W. Without these two flags in the meta, load() rebuilt a
@@ -323,6 +325,9 @@ def load(path, device="cpu"):
               amp_gate=bool(meta.get("amp_gate", False)),
               route=bool(meta.get("route", False)),
               idptr=bool(meta.get("idptr", False)))
+    # rebuild the opt-in RMS-norm BEFORE parameters are filled, so its gain comes from the file
+    if bool(meta.get("norm_input", False)):
+        net.enable_norm_input()
     for p in net.parameters():
         if p.name not in z:
             raise KeyError(f"{path} has no parameter {p.name!r}")

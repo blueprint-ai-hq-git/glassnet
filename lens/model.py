@@ -361,6 +361,18 @@ class LensNet:
             self.dout = None
 
     # ---------------------------------------------------------------- parameters
+    def enable_norm_input(self):
+        """Turn ON the RMS-norm on the concept layer's input, creating its gain.
+
+        Lazy on purpose: the op is verified (lens/scripts/gradcheck_rmsnorm.py, 2.567e-07 relative error
+        against a float64 reference) but the gain must not exist on models that were trained without it,
+        or their parameter count and checkpoints would change under them.
+        """
+        self.norm_input = True
+        self.norm_g = T.Tensor(backend.to_dev(np.ones(self.W * self.D, dtype=np.float32)),
+                               requires_grad=True, name="norm.g")
+        return self.norm_g
+
     def effective_answer_rows(self):
         """The (K, V) answer matrix that explain() and the diagnostics must use.
 
@@ -410,6 +422,8 @@ class LensNet:
             ps += [self.dmix]
         elif self.direct and self.dmode != "tied":
             ps += [self.dproj, self.dout]
+        if getattr(self, "norm_g", None) is not None:
+            ps += [self.norm_g]
         return ps
 
     def enable_private_pointer(self):
@@ -445,6 +459,12 @@ class LensNet:
         x = T.embedding(self.emb, E_ids, self.W, self.D)
         if self.attn is not None:
             x = self.attn(x)
+        if getattr(self, "norm_input", False):
+            # RMS-norm on the flattenembedding before the concept layer (opt-in, 2026-12-04). The concept
+            # layer's input scale varies window to window, so without this the first layer's effective
+            # learning rate wanders. Adds W*D gain parameters and nothing else; the concept layer and the
+            # answer layer are unchanged, so explain() still reads concepts only.
+            x = T.rmsnorm(x, self.norm_g)
         h = T.sigmoid(self.concept(x))
         if getattr(self, "structural_answer", False):
             # row_c = (mean E over own words) @ E^T / sqrt(D) + A_c B   (A zero-init, so step 0 is pure structural)

@@ -126,7 +126,16 @@ def main():
     ap.add_argument("--lr", type=float, default=0.3)
     ap.add_argument("--lr-decay", type=float, default=0.5)
     ap.add_argument("--lam-concept", type=float, default=0.3)
+    ap.add_argument("--patch-relu", action="store_true",
+                    help="one ReLU between the patch projection and the concept layer (default off: "
+                         "every checkpoint before 2026-12-02 was trained without it)")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--val-n", type=int, default=0,
+                    help="hold out this many examples from the TRAINING set as a validation split, used only to choose the checkpoint epoch. Without it "
+                         "the only way to pick a best epoch is the test set, which is leakage; 0 keeps every earlier run reproducible.")
+    ap.add_argument("--shuffle-labels", action="store_true",
+                    help="memorisation CAPACITY control: randomly permute the training labels so no rule can be learned. Default off, so every earlier "
+                         "checkpoint still reproduces. A run with this on is not a model result and its numbers must never be read as accuracy.")
     ap.add_argument("--device", default="gpu")
     ap.add_argument("--out", default="img1")
     ap.add_argument("--train-n", type=int, default=60000)
@@ -165,6 +174,19 @@ def main():
     if a.train_n < len(Xtr):
         sel = np.random.default_rng(0).permutation(len(Xtr))[:a.train_n]
         Xtr, ytr = Xtr[sel], ytr[sel]
+    val = None
+    if a.val_n and a.val_n < len(Xtr):
+        # VALIDATION SPLIT, added 2026-12-03. The 60-epoch run peaked at epoch 48 on the TEST set, which cannot be used to choose a checkpoint without
+        # leaking. This peels examples off the TRAINING set instead, so the test split stays untouched and is read once, at the chosen epoch.
+        n = a.val_n
+        Xtr, ytr, Xval, yval = Xtr[:-n], ytr[:-n], Xtr[-n:], ytr[-n:]
+        val = (Xval, yval)
+        log(f"  VALIDATION SPLIT: {n} examples held out of training for checkpoint selection (train now {len(Xtr)})")
+    if a.shuffle_labels:
+        # MEMORISATION CAPACITY TEST. The labels carry no learnable rule, so any training accuracy above chance is capacity to memorise. Zhang et al.
+        # established this control; it is the only direct way to ask whether this architecture is even ABLE to store examples.
+        ytr = np.random.default_rng(1234 + a.seed).permutation(ytr)
+        log("  *** SHUFFLED LABELS: a CAPACITY control, not a model result. Chance is 10 percent. ***")
     log(f"  Fashion-MNIST (MIT)  train {Xtr.shape}  test {Xte.shape}  "
         f"classes {len(np.unique(ytr))}  pixels in [{Xtr.min():.2f},{Xtr.max():.2f}]")
 
@@ -197,7 +219,7 @@ def main():
         cspec["extra_kept"] = len(concepts) - n0
         log(f"  EXTRA {a.extra}: +{len(concepts) - n0} concepts -> K={len(concepts)}")
 
-    net = VisionNet(concepts, n_classes=10, d=a.d, patch=a.patch, seed=a.seed,
+    net = VisionNet(concepts, n_classes=10, d=a.d, patch=a.patch, seed=a.seed, patch_relu=a.patch_relu,
                     lam_concept=a.lam_concept)
     npar = int(sum(p.data.size for p in net.parameters()))
     log("")
@@ -221,6 +243,7 @@ def main():
         log(f"  --- training {tag} ---")
         rng = np.random.default_rng(a.seed)
         hist = []
+        best_val = (0.0, 0)   # (accuracy, epoch) chosen on the VALIDATION split only
         for ep in range(1, a.epochs + 1):
             t0 = time.perf_counter()
             order = rng.permutation(len(Xtr))
@@ -256,8 +279,16 @@ def main():
                 return right / len(X)
             tra = acc(Xtr[:10000], ytr[:10000])
             tea = acc(Xte, yte)
+            # VALIDATION ACCURACY, added 2026-12-03: without it a "best epoch" can only be chosen on the test set, which is leakage. The test figure is
+            # recorded but selection reads val_acc only.
+            vaa = acc(val[0], val[1]) if val is not None else None
             rec = {"epoch": ep, "loss": tot / max(nb, 1), "train_acc": tra, "test_acc": tea,
                    "lr": lr_now, "seconds": time.perf_counter() - t0}
+            if vaa is not None:
+                rec["val_acc"] = vaa
+                if vaa > best_val[0]:
+                    best_val = (vaa, ep)
+                    rec["best_val"] = True
             hist.append(rec)
             log(f"    ep {ep:>2}/{a.epochs}  loss {rec['loss']:.4f}  train {tra*100:6.2f}%  "
                 f"TEST {tea*100:6.2f}%  lr {lr_now:.3f}  ({rec['seconds']:.0f}s)")

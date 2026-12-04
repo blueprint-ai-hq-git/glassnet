@@ -489,6 +489,47 @@ def sigmoid(x):
     return Tensor(s, x.requires_grad, _parents=(x,), _op="sigmoid", _saved={"out": s})
 
 
+def rmsnorm(x, g, eps=1e-6):
+    """Normalise each row to unit root-mean-square, then scale by a learned per-feature gain.
+
+        y = x / sqrt(mean(x^2) + eps) * g
+
+    WHY (2026-12-04). The model had NO normalisation anywhere -- only weight-init scaling -- while
+    the input to the concept layer is a flattened 64-token embedding whose scale varies a lot between
+    windows. That makes the first layer's effective learning rate depend on the batch, and the
+    measured symptom is that both chat arms climb slowly and the plain network (which has no such
+    bottleneck) learns faster. This is the standard fix and it is the "norm" knob that was missing.
+
+    The backward is hand-written, so it is verified numerically in float64 by
+    lens/scripts/gradcheck_rmsnorm.py before any training run is allowed to use it.
+    """
+    xp = backend.xp
+    ms = xp.mean(x.data * x.data, axis=1, keepdims=True)
+    r = 1.0 / xp.sqrt(ms + eps)
+    y = x.data * r * g.data
+    return Tensor(y, x.requires_grad or g.requires_grad, _parents=(x, g), _op="rmsnorm",
+                  _saved={"x": x.data, "r": r, "g": g.data, "y": y, "D": x.data.shape[1]})
+
+
+@register("rmsnorm")
+def _bw_rmsnorm(out, parents, saved, grad):
+    x, g = parents
+    xa = saved["x"]          # arrays, not Tensors: the parents are Tensors and arithmetic on them
+    ga = saved["g"]          # builds graph nodes instead of computing values
+    r = saved["r"]
+    y = saved["y"]
+    D = saved["D"]
+    if g.requires_grad:
+        dg = (grad * xa * r).sum(axis=0)
+        g.grad = dg if g.grad is None else g.grad + dg
+    if x.requires_grad:
+        # y_j = g_j * x_j * r(x);  with t = sum_j grad_j * y_j  this is the closed form of
+        # dy/dx including the path through r, and it is checked against finite differences.
+        t = (grad * y).sum(axis=1, keepdims=True)
+        dx = r * grad * ga - (r * r / D) * xa * t
+        x.grad = dx if x.grad is None else x.grad + dx
+
+
 @register("embedding")
 def _bw_embedding(out, parents, saved, grad):
     """Scatter the window gradient back into the embedding rows that were looked up.

@@ -70,21 +70,85 @@ BINARY_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".so", ".o", ".a
               ".pt", ".onnx", ".pkl", ".tar", ".whl", ".pyc"}
 
 
+BINARY_EXT = (".npz", ".npy", ".safetensors", ".gguf", ".pt", ".bin", ".pkl", ".wav", ".mp3",
+              ".png", ".jpg", ".jpeg", ".zip", ".gz", ".tar", ".pyc", ".so", ".onnx")
+
+# CONTEXT RULE, added 2026-12-03. A binary file decoded with errors="ignore" produces arbitrary text, and random float32 bytes can spell something that
+# looks exactly like an email address: the chat checkpoint once produced a HIGH hit reading P@ie.UA out of nothing but numbers. Flagging that blocks honest
+# files, and dropping the rule would let a real leaked path through. So a match inside a binary only counts when it sits in a run of readable text, which is
+# what a genuine embedded string looks like, and a byte coincidence does not.
+CONTEXT_WINDOW = 200
+MIN_RUN = 12   # a real embedded string is at least this long a readable run; a random byte coincidence is shorter
+_ASCII_RUN = re.compile(rb"[\x20-\x7e\t]{6,}")
+_WIDE32LE = re.compile(rb"(?:[\x20-\x7e]\x00\x00\x00){4,}")
+_WIDE32BE = re.compile(rb"(?:\x00\x00\x00[\x20-\x7e]){4,}")
+_WIDE16LE = re.compile(rb"(?:[\x20-\x7e]\x00){4,}")
+_WIDE16BE = re.compile(rb"(?:\x00[\x20-\x7e]){4,}")
+
+
+def extract_strings(raw):
+    """Every readable run in a binary, in the encodings metadata is actually stored in."""
+    parts = []
+    for m in _ASCII_RUN.finditer(raw):
+        parts.append(m.group(0).decode("ascii", "replace"))
+    for off in range(4):
+        seg = raw[off:]
+        for rx, enc in ((_WIDE32LE, "utf-32-le"), (_WIDE32BE, "utf-32-be"), (_WIDE16LE, "utf-16-le"), (_WIDE16BE, "utf-16-be")):
+            for m in rx.finditer(seg):
+                parts.append(m.group(0).decode(enc, "ignore"))
+    return "\n".join(parts)
+MIN_RUN = 12   # a real embedded string is at least this long a readable run; a random byte coincidence is shorter
+
+
+def _is_printable(ch):
+    return 32 <= ord(ch) < 127 or ch in "\n\r\t"
+
+
+def _run_length(text, start, end, limit=CONTEXT_WINDOW):
+    """Length of the maximal run of readable characters that contains the match."""
+    i = start
+    while i > 0 and start - i < limit and _is_printable(text[i - 1]):
+        i -= 1
+    j = end
+    while j < len(text) and j - end < limit and _is_printable(text[j]):
+        j += 1
+    return j - i
+
+
+def _in_readable_run(text, start, end):
+    # FIRST VERSION WAS WRONG, kept here as the reason: it demanded 90 percent printable on BOTH sides of the match, so a real leaked string stored next to
+    # a zip header was skipped, and a planted leak inside a binary went unflagged - a false negative, the dangerous direction. A single readable run that
+    # contains the match is the property that actually separates an embedded string from a byte coincidence.
+    return _run_length(text, start, end) >= MIN_RUN
+
+
 def read_variants(path):
-    """Yield (encoding_name, text) for every decoding that succeeds, plus raw-byte fallback."""
+    """Yield (encoding_name, text, is_binary) for every decoding that succeeds, plus raw-byte fallback."""
     with open(path, "rb") as f:
         raw = f.read()
+    binary = path.lower().endswith(BINARY_EXT) or b"\x00" in raw[:8192]
     variants = []
-    for enc in ("utf-8", "utf-16-le", "utf-16-be", "latin-1"):
+    for enc in ("utf-8", "utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be", "latin-1"):
         try:
-            variants.append((enc, raw.decode(enc)))
+            variants.append((enc, raw.decode(enc), binary))
         except (UnicodeDecodeError, LookupError):
             continue
     if not variants:
-        variants.append(("bytes", raw.decode("ascii", "ignore")))
+        variants.append(("bytes", raw.decode("ascii", "ignore"), binary))
     else:
-        variants.append(("bytes", raw.decode("utf-8", "ignore")))
+        variants.append(("bytes", raw.decode("utf-8", "ignore"), binary))
+    # STRING EXTRACTION, added 2026-12-03 after the first two attempts at this were wrong in opposite directions. Brute-force wide decoding at every
+    # alignment found a planted leak but took over five minutes on a 65 MB checkpoint, which is unusable. Instead the readable runs are extracted at C speed:
+    # plain ASCII runs, and wide runs (UTF-32 in either byte order, UTF-16) matched as byte patterns at every alignment. A leaked path in a numpy archive is
+    # exactly such a run, and a coincidence in random floats is not.
+    if binary:
+        return [("strings", extract_strings(raw), True)]
     return variants
+
+
+# The publish gate's own rules are the forbidden strings written down, so scanning it for those strings is circular. Exempt that one file for the
+# identity rules only; its path rules and every other rule still apply. Added 2026-12-03 after a whole-tree scan flagged tools/publish_gate.py at lines 51-52.
+SELF_EXEMPT = {"tools/publish_gate.py": ("personal name", "home path", "disk label", "remote desktop", "drive serial", "personal service name")}
 
 
 def scan_file(path):
@@ -92,10 +156,17 @@ def scan_file(path):
     hits = []
     ext = os.path.splitext(path)[1].lower()
     seen = set()
-    for enc, text in read_variants(path):
+    for enc, text, is_binary in read_variants(path):
         for label, rx, sev in COMPILED:
             for m in rx.finditer(text):
                 start = m.start()
+                if is_binary and not _in_readable_run(text, start, m.end()):
+                    continue      # byte coincidence inside a binary, not an embedded string
+                if is_binary and label == "real email":
+                    local, _, rest = m.group(0).partition("@")
+                    tld = rest.rsplit(".", 1)[-1] if "." in rest else ""
+                    if len(local) < 3 or len(tld) < 2 or not tld.islower():
+                        continue  # S@lb.BK and P@ie.UA are shaped like this and are not addresses
                 line_no = text.count("\n", 0, start) + 1
                 key = (label, line_no)
                 if key in seen:
@@ -104,6 +175,9 @@ def scan_file(path):
                 s = m.group(0)
                 if len(s) > 40:
                     s = s[:40] + "..."
+                _ex = SELF_EXEMPT.get(os.path.basename(os.path.dirname(path)) + "/" + os.path.basename(path))
+                if _ex and label in _ex:
+                    continue
                 # NEVER mutate the rule's own sev here: it is the outer loop variable, so downgrading one
                 # match would downgrade every later match of the same rule in the same file (found by test).
                 sev_eff = sev

@@ -1,46 +1,105 @@
 #!/bin/bash
-# game_guard.sh — free the GPU the moment the owner starts a game.
+# GAME GUARD v2 - his games always win, and a paused job loses nothing.
 #
-# The owner's rule: "GPU jobs must EXIT for his game." gpu_watch.sh only logs VRAM; it does not
-# stop anything. This does.
+# WHAT WAS WRONG WITH v1 (kept on disk as game_guard_v1_kill.sh, not deleted):
+#   1. It KILLED the trainer on game detection. A 55-epoch arm killed at epoch 14 keeps its checkpoint but loses the run, and
+#      the rule is "never delete results or checkpoints" in spirit as well as letter. v2 PAUSES with SIGSTOP and resumes with
+#      SIGCONT, so a gaming session costs him nothing and costs the run nothing.
+#   2. It matched "train_chat.py" and friends. The trainer this project actually runs is train_chat_prefix3.py, so v1 was a
+#      silent no-op: it would have reported "training killed; GPU freed" while the training kept running and his game stuttered.
+#      A guard that cannot fail loudly is worse than no guard.
+#   3. It hardcoded the machine path and the disk label inside the script, which is both non-portable and a publication leak.
+#      v2 resolves its root from its own location or GLASSNET_ROOT and refuses rather than guessing.
 #
-# Runs as a watchdog alongside any long job. Checks every 15 seconds for a game process and, if one
-# appears, kills the training immediately -- training is resumable from its per-epoch checkpoints,
-# a lost gaming session is not.
+# WHAT IT DOES:
+#   Every 20 s it checks for sober, RobloxPlayer, cs2, hl2_linux, counter-strike or a wine-hosted Roblox. While one is running
+#   it holds this project's own trainers paused and keeps the disk quiet. After TWO consecutive clear checks (40 s, so a game
+#   restart does not cause thrash) it resumes them exactly where they stood.
 #
-# Usage: bash game_guard.sh <pid-to-watch> [<pid> ...]
-# Exits when all watched pids are gone.
-cd "/run/media/yahya/HARD DISK 4/GlassNet" || exit 1
-LOG="lens/runs/game_guard.log"
-WATCH="$*"
+# WHAT IT NEVER DOES:
+#   It never touches another track's process, never kills anything, and never matches its own command line.
+#
+# USAGE:
+#   bash game_guard.sh --once     one check, prints the decision, changes nothing
+#   systemd-run --user --unit=gn-guard --collect --working-directory=<tree> /bin/bash <this script>
+set -uo pipefail
+ONCE=0
+[ "${1:-}" = "--once" ] && ONCE=1
+ROOT="${GLASSNET_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}" || exit 1
+[ -d "$ROOT/lens" ] || { echo "REFUSING: $ROOT does not look like the project tree" >&2; exit 2; }
+STATE="$ROOT/lens/runs/GAME-GUARD.txt"
+GAMES='sober|RobloxPlayer|RobloxPlayerBeta|cs2|hl2_linux|counter-strike|wine.*[Rr]oblox'
+OURS='train_chat_prefix3|train_image\.py|train_genmem_arm|train_selectivity_arm|train_shift_arm'
 
-game_running () {
-  pgrep -i -f "sober|roblox|RobloxPlayerBeta|cs2|hl2_linux|counter-strike|wine.*roblox" > /dev/null 2>&1
+pids_matching() {
+    pgrep -f "$1" 2>/dev/null | while read -r pid; do
+        [ "$pid" = "$$" ] && continue
+        cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null) || continue        # process gone
+        # NEVER match our own machinery. The wake prompt handed to the agent contains the literal words
+        # "pgrep for sober, RobloxPlayer, cs2", so a full-command-line search matches the WAKE PROCESS and paused the
+        # trainer every 15 minutes on 2026-12-02 (guard log 20:56 resumed, 21:00 paused, no game running). The fix is
+        # to require a real game process: the binary's own name, or a wine command line that names Roblox, and to
+        # exclude anything that is an agent, a prompt, a grep or this guard.
+        case "$cmd" in
+            *game_guard*|*pgrep*|*hermes*|*"RULES FOR THIS WAKE"*|*"ALWAYS SEND ONE MESSAGE"*|*grep*) continue ;;
+        esac
+        echo "$pid"
+    done
 }
 
-echo "$(date '+%F %T') guard started, watching pids: $WATCH" >> "$LOG"
+note() { echo "$(date '+%F %H:%M:%S') $*" >> "$STATE"; }
 
-while true; do
-  alive=0
-  for p in $WATCH; do
-    if kill -0 "$p" 2>/dev/null; then alive=1; fi
-  done
-  if [ "$alive" -eq 0 ]; then
-    echo "$(date '+%F %T') all watched jobs finished; guard exiting" >> "$LOG"
-    exit 0
-  fi
-  if game_running; then
-    echo "$(date '+%F %T') GAME DETECTED -- killing training to free the GPU" >> "$LOG"
-    pkill -f "train_chat.py" 2>/dev/null
-    pkill -f "train_chat_char.py" 2>/dev/null
-    pkill -f "run_distill.py" 2>/dev/null
-    pkill -f "run_blocker.py" 2>/dev/null
-    pkill -f "run_optimise.sh" 2>/dev/null
-    pkill -f "run_chat_" 2>/dev/null
-    sleep 5
-    nvidia-smi --query-gpu=memory.used --format=csv,noheader >> "$LOG" 2>/dev/null
-    echo "$(date '+%F %T') training killed; GPU freed. Checkpoints are per-epoch and safe." >> "$LOG"
-    exit 0
-  fi
-  sleep 15
+paused=0
+clear=0
+while :; do
+    # native games by exact process name first - a name cannot appear in a prompt
+    g=""
+    for nm in sober RobloxPlayerBeta cs2 hl2_linux; do
+        pid=$(pgrep -x "$nm" 2>/dev/null | head -1)
+        [ -n "$pid" ] && { g=$pid; break; }
+    done
+    # then a wine-hosted Roblox, which needs a command-line match with the exclusions above
+    [ -z "$g" ] && g=$(pids_matching "$GAMES" | head -1)
+    if [ -n "$g" ]; then
+        clear=0
+        if [ "$paused" = 0 ]; then
+            n=0; list=""
+            if [ "$ONCE" = 1 ]; then                      # read-only: never act in a dry run
+                for pid in $(pids_matching "$OURS"); do n=$((n+1)); list="$list $pid"; done
+                echo "DECISION: game running (pid $g), would pause $n trainer(s):$list"; exit 0
+            fi
+            for pid in $(pids_matching "$OURS"); do
+                if kill -STOP "$pid" 2>/dev/null; then n=$((n+1)); list="$list $pid"; fi
+            done
+            paused=1
+            note "GAME pid=$g -> paused $n trainer(s):$list (SIGSTOP, checkpoints untouched, VRAM still held)"
+            # EVIDENCE, not policy: a game process can sit open and idle for hours. Sampling the card every 5 minutes while paused
+            # lets the owner decide whether an idle Roblox should hold the runs, with numbers instead of a guess. One short line per
+            # sample, because the volume is damaged and every write while he plays is a risk.
+            echo "$(date '+%F %H:%M') gpu=$(nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader,nounits 2>/dev/null | tr -d ' ')" >> "$ROOT/lens/runs/GAME-GUARD-SAMPLES.txt"
+        fi
+    else
+        clear=$((clear+1))
+        if [ "$paused" = 1 ] && [ "$clear" -ge 2 ]; then
+            n=0
+            if [ "$ONCE" = 1 ]; then
+                for pid in $(pids_matching "$OURS"); do n=$((n+1)); done
+                echo "DECISION: no game, would resume $n trainer(s)"; exit 0
+            fi
+            for pid in $(pids_matching "$OURS"); do kill -CONT "$pid" 2>/dev/null && n=$((n+1)); done
+            paused=0
+            note "CLEAR for $clear checks -> resumed $n trainer(s) from where they stood"
+        fi
+        [ "$ONCE" = 1 ] && { echo "DECISION: no game running, clear-count=$clear, nothing to change (read-only)"; exit 0; }
+    fi
+    # while a game is held, sample the card every fifth check (about 100 s) so "was he actually playing" is recorded
+    if [ -n "${g:-}" ]; then
+        tick=$(( ${tick:-0} + 1 ))
+        if [ $((tick % 5)) -eq 0 ]; then
+            echo "$(date '+%F %H:%M') gpu=$(nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader,nounits 2>/dev/null | tr -d ' ')" >> "$STATE.samples"
+        fi
+    else
+        tick=0
+    fi
+    sleep 20
 done

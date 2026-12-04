@@ -94,7 +94,7 @@ class VisionNet:
     """
 
     def __init__(self, concepts, n_classes, d=64, patch=7, image=28, channels=1, seed=0,
-                 lam_concept=0.3, lam_act=0.0):
+                 lam_concept=0.3, lam_act=0.0, patch_relu=False):
         concepts = list(concepts)
         if not concepts:
             raise ValueError("VisionNet needs named concepts; the concept layer IS the architecture.")
@@ -109,6 +109,12 @@ class VisionNet:
 
         rng = np.random.default_rng(seed)
         self.front = PatchEmbed(patch=patch, d=d, rng=rng, image=image, channels=channels)
+        # patch_relu=False by DEFAULT so every checkpoint trained before 2026-12-02 is reproduced byte
+        # for byte. True puts ONE ReLU between the patch projection and the concept layer: the front-end
+        # is otherwise linear, so every concept neuron sees a linear function of the pixels, and two
+        # concepts whose real formulas overlap in pixels cannot be separated by the neuron that names
+        # only one of them. This is the cheapest test of whether the names failure is that linearity.
+        self.patch_relu = bool(patch_relu)
         self.P = self.front.P
         self.concept = Dense(self.P * self.D, self.K, rng, name="concept")
         self.answer = Dense(self.K, self.C, rng, name="answer")
@@ -124,6 +130,8 @@ class VisionNet:
 
     def forward(self, images):
         x = self.front(images)                     # (B, P, D) as one Tensor
+        if self.patch_relu:
+            x = T.relu(x)
         h = T.sigmoid(self.concept(x))
         logits = self.answer(h)
         return {"concepts": h, "logits": logits}
@@ -311,7 +319,10 @@ def save_vision(net, path, kind="vision", avocab=None, qvocab=None):
     """
     import json
     d = {p.name: backend.to_cpu(p.data) for p in net.parameters()}
+    # ADDED 2026-12-03: patch_relu changes the model's function. A checkpoint that omits it cannot be rebuilt by anyone, and a loader that guesses it wrongly
+    # scores 53.48 percent where the model really scores 87.43 - found by building a second loader and comparing.
     meta = {"kind": kind, "D": net.D, "seed": net.seed, "lam_concept": net.lam_concept,
+            "patch_relu": bool(getattr(net, "patch_relu", False)),
             "P": net.front.P, "patch": net.front.patch, "image": net.front.image,
             "channels": int(getattr(net.front, "channels", 1)),
             "concepts": [{"name": c.name, "support": c.support,
@@ -435,9 +446,12 @@ def load_vision(path, device="cpu"):
                     fn = _img_mean
             img_c.append(ImageConcept(c["name"], fn, support=c["support"], formula=c["formula"]))
     if meta["kind"] == "vision":
+        # patch_relu is read from the file, never assumed: an earlier version defaulted it off and produced a model scoring 53.48 percent when the real figure
+        # was 87.43. Files written before 2026-12-03 do not declare it, so the default stays False and the verifier refuses those files outright.
         net = VisionNet(img_c, n_classes=meta["C"], d=meta["D"], patch=meta["patch"],
                         image=meta["image"], channels=meta.get("channels", 1),
-                        seed=meta["seed"], lam_concept=meta["lam_concept"])
+                        seed=meta["seed"], lam_concept=meta["lam_concept"],
+                        patch_relu=bool(meta.get("patch_relu", False)))
     else:
         net = VLNet(img_c, txt_c, q_vocab_size=meta["QV"], answer_vocab_size=meta["V"],
                     caption_len=meta["L"], d=meta["D"], patch=meta["patch"],
