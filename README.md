@@ -514,6 +514,29 @@ epochs, plain at 30). Files: `lens/scripts/ctx_distance_plain.py`, `CTX-DISTANCE
 
 ---
 
+**20. The plain control at 30 epochs: 68.60% ±0.14, and our matched run is still training.** Three seeds, same corpus, same windows, same assistant-only mask, same
+2.2M parameters, 30 epochs with a 0.85 learning-rate decay:
+
+| seed | best | at epoch | final |
+|---|---|---|---|
+| 0 | 68.69% | 20 | 68.67% |
+| 1 | 68.67% | 16 | 68.64% |
+| 2 | 68.44% | 14 | 68.32% |
+| **mean** | **68.60% ±0.14** | | |
+
+Seed 0 verified independently from its checkpoint: 4,106 of 5,979 assistant positions = **0.6867**, matching its recorded final epoch exactly.
+
+For comparison, our readable arm's published figure is **46.76% ±0.75**, measured at **10 epochs** - it has never been trained for 30. That means the honest state of
+the text comparison right now is: **the control has a measured 30-epoch number and ours does not**, so the ~22-point gap is not yet a like-for-like result. The matched
+run (our arm, 30 epochs, three seeds, with the RMS-norm switch on) is training now; when it lands, either the gap is real and the concept layer costs accuracy on text,
+or a large part of it was training budget and a missing normalisation.
+
+Two notes that keep this number in its place. The plain control **overfits late**: its accuracy peaks between epoch 14 and 20 and then drifts down slightly to its
+final value, so "best" and "final" differ by 0.02-0.12 points. And a 68.6% next-token figure on 6,256 possible word pieces is not conversation - it is much better
+word prediction than we currently have, which is a low bar to clear and an honest one to state.
+
+---
+
 ## Licence and money
 
 Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and

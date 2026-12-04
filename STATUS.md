@@ -9599,3 +9599,9 @@ the concept layer has not earned its keep in text accuracy.
 Single-token corruption, 2,000 held-out windows. Plain (30-ep checkpoint) vs ours (10-ep): d=1 +5.9289 vs +4.2525; d=2 +0.9272 vs +0.6123; d=8 +0.0942 vs +0.0360;
 d=16..63 both 0.02-0.06 (nothing). All-64: +12.4086 vs +9.5820. So the 30-epoch gap is precision on the last two tokens, not window reach; lengthening the window
 would not rescue the readable model. Sources: `lens/scripts/ctx_distance_plain.py`, `CTX-DISTANCE-PLAIN.json`.
+
+## Plain control, 30 epochs, three seeds: 68.60% +-0.14 (verified); our matched run in flight (2026-12-04 19:38)
+
+seed 0 68.69 (ep20)/68.67 final; seed 1 68.67 (ep16)/68.64; seed 2 68.44 (ep14)/68.32. Mean 68.60 +-0.14. Seed 0 recomputed from its npz: 4106/5979 = 0.6867, exact.
+Our arm: 46.76 +-0.75 at 10 epochs, never run at 30. The ~22-point gap is therefore NOT yet like-for-like; matched run (30 epochs, 3 seeds, norm on) is training.
+Control overfits late (peaks ep14-20, then drifts down). Sources: `lens/runs/chat/plainchat30_s{0,1,2}_history.jsonl`.
