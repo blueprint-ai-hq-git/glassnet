@@ -9508,3 +9508,21 @@ consult (+0.93 +-0.24 over three seeds), not WHAT to keep, which stays open. Sou
 Ours ahead 17/18 runs. The +20 at 7k is mostly the plain arm falling over (seed 2: 35.13%) while ours stays at 83.78-84.39. By 16k the gap is under one point and
 stays there; ours saturates (84.05 -> 85.63 for 4.5x params). Narrow honest claim: dramatically better where a plain net is too small to train, roughly equal where
 it trains fine. Sources: `lens/scripts/run_param_sweep.sh`, `lens/runs/image/PARAM-SWEEP.json`.
+
+## The chat numbers are now re-measurable from the checkpoint files (2026-12-04 09:58)
+
+`lens/scripts/verify_chat.py` rebuilds a chat model from its `.npz` alone (`lens.load`) and recomputes held-out accuracy, then compares it against the
+quantity the trainer itself recorded. All six checkpoints behind the corrected table reproduce to **0.000000** difference:
+
+| checkpoint | recomputed | trainer history | difference |
+|---|---|---|---|
+| data400k10_ours_s0 | 0.3985 | 0.3985 | 0.000000 |
+| rep10_ours_s1 | 0.4027 | 0.4027 | 0.000000 |
+| rep10_ours_s2 | 0.3910 | 0.3910 | 0.000000 |
+| data400k10_standard_s0 | 0.3219 | 0.3219 | 0.000000 |
+| rep10_standard_s1 | 0.3247 | 0.3247 | 0.000000 |
+| rep10_standard_s2 | 0.3282 | 0.3282 | 0.000000 |
+
+It scores every target position, which is the trainer's `val_acc`, not its `val_masked_acc` (assistant-only). The mask is built inside the trainer's `main()` from
+the raw text and is not yet shared code, so the script prints the masked figure and states plainly that it did **not** check it. That extraction is the next job;
+until then the assistant-accuracy figure (40.15% +-0.53) is a number with a named file but not yet a recomputation.
