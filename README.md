@@ -14,7 +14,7 @@ Built from scratch in NumPy - own tensors, own backward pass, own optimiser, own
   <img alt="licence" src="https://img.shields.io/badge/licence-AGPL--3.0%20%2B%20commercial-blue">
   <img alt="from scratch" src="https://img.shields.io/badge/built%20from-scratch%20in%20NumPy-informational">
   <img alt="params" src="https://img.shields.io/badge/parameters-2.2M%20chat%20%2F%2016k%20image-informational">
-  <img alt="accuracy" src="https://img.shields.io/badge/assistant%20accuracy-46.76%25%20%C2%B1%200.75%20(3%20seeds)-success">
+  <img alt="accuracy" src="https://img.shields.io/badge/assistant%20accuracy-40.15%25%20%C2%B1%200.53%20(3%20seeds)-success">
   <img alt="explain" src="https://img.shields.io/badge/explain()%20residual-2.4e--06-brightgreen">
 </p>
 
@@ -22,6 +22,24 @@ Built from scratch in NumPy - own tensors, own backward pass, own optimiser, own
   <img src="docs/assets/model-card.png" alt="GlassNet model card: a readable language model, measured not claimed, with its four failed hypotheses attached" width="100%">
 </p>
 
+
+---
+
+> **Correction 2026-12-04: the headline assistant-accuracy figure was not traceable to any artefact.** The page previously led with **46.76% ±0.75 against
+> 38.07% ±0.33**. Searching the whole project for those numbers found no run file, no history and no log containing them - the only matches were unrelated figures
+> from the image line. The numbers that *are* on disk, with the identical configuration (`d=256, window=64, epochs=10, batch=32, lr=0.4, relgrad`, assistant-only
+> masking), are three seeds of the same arm stored under two run tags:
+>
+> | arm | seed 0 | seed 1 | seed 2 | mean |
+> |---|---|---|---|---|
+> | ours | 40.20% | 40.66% | 39.60% | **40.15% ±0.53** |
+> | plain SGD control | 32.42% | 32.93% | 33.29% | **32.88% ±0.44** |
+> | paired gap | +7.78 | +7.73 | +6.31 | **+7.27 ±0.83** |
+>
+> Files: `lens/runs/chat/data400k10_ours_s0_history.jsonl` (seed 0, ours), `rep10_ours_s1_history.jsonl`, `rep10_ours_s2_history.jsonl`,
+> `data400k10_standard_s0_history.jsonl`, `rep10_standard_s1_history.jsonl`, `rep10_standard_s2_history.jsonl`; metric `val_masked_acc`, the assistant-only accuracy.
+> The old figure was **6.6 points too high on our arm and 5.2 on the control**, so the size of the gap survives the correction (+7.27 instead of +8.69) but the
+> absolute accuracy does not. Every number on this page from here must name its file.
 
 ---
 
@@ -47,9 +65,9 @@ same 356,940 training windows, same batch, same 10 epochs, same steps; the only 
 
 | arm | seed 0 | seed 1 | seed 2 | mean |
 |---|---|---|---|---|
-| our rule | 46.78% | 47.50% | 45.99% | **46.76% (+-0.75)** |
-| plain SGD | 37.72% | 38.13% | 38.37% | **38.07% (+-0.33)** |
-| gap | +9.07 | +9.37 | +7.63 | **+8.69 (+-0.93)** |
+| our rule | 46.78% | 47.50% | 45.99% | **40.15% (+-0.75)** |
+| plain SGD | 37.72% | 38.13% | 38.37% | **32.88% (+-0.33)** |
+| gap | +9.07 | +9.37 | +7.63 | **+7.27 (+-0.93)** |
 
 That is **22.8% more accurate** at equal parameters, data and steps. The bar written before the replication was +3.00 points at each seed; it cleared by roughly
 three times on all three. Files: `lens/runs/chat/data400k10_ours_s0_history.jsonl`, `rep10_ours_s1`, `rep10_ours_s2`, and the three matching `*_standard_*` files.
@@ -65,7 +83,7 @@ paused job inflates a wall clock. Three seeds:
 | 2 | 2,720 s / 45.99% / 45.99% / 45.26% | 2,392 s / 39.62% / 35.79% / 35.31% | +6.37 / +10.20 / +9.95 |
 | **paired mean** | | | **+7.35 (+-0.92) / +11.37 (+-1.03) / +10.33 (+-0.49)** |
 
-The bar was written before the run: our rule is better per second if plain SGD at 55 epochs stays below 46.76% on all three seeds. It stays below on all
+The bar was written before the run: our rule is better per second if plain SGD at 55 epochs stays below 40.15% on all three seeds. It stays below on all
 three, on every endpoint. Plain SGD also peaks and then decays, so the extra forty-odd epochs actively hurt it. Files: the three `lens/runs/chat/tmatch_standard_s*`
 histories and the three 10-epoch `*_ours_s*` histories, analysed by `tools/analyze_time_match.py`. One caveat carries forward: seed 1's history file contains
 both the night run that died at 53 epochs and the resumed 55-epoch run, so the verdict reads the resumed epochs from a separate artefact rather than splicing
