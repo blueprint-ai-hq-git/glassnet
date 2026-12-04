@@ -9491,3 +9491,20 @@ Patch-space memory, seed 0, kept examples drawn at RANDOM from the training set,
 
 Most of the gain arrives by 25,000; below 10,000 it is negative. Because the kept set is random, this is coverage rather than a smart choice: the gate solves WHEN to
 consult (+0.93 +-0.24 over three seeds), not WHAT to keep, which stays open. Source: `lens/scripts/gate_memory.py --bank-n`, `GATE-MEMORY-PATCH-s0.json`.
+
+## Parameter-efficiency sweep: the win is at small sizes, not at every size (2026-12-04 08:20)
+
+6 widths x 3 seeds x 16 epochs, both arms trained inside every run (plain control matched to within 3% of params), 55,000 train / 5,000 held out.
+
+| params | ours | plain | ahead | sd ours | sd plain |
+|---|---|---|---|---|---|
+| 6,985 | 84.05% | 63.98% | +20.07 | 0.31 | 25.05 |
+| 9,233 | 84.63% | 74.75% | +9.88 | 0.32 | 5.33 |
+| 11,481 | 84.73% | 79.55% | +5.18 | 0.65 | 2.89 |
+| 15,977 | 84.49% | 83.54% | +0.95 | 0.66 | 0.90 |
+| 22,721 | 85.04% | 84.48% | +0.56 | 0.67 | 0.34 |
+| 31,713 | 85.63% | 84.71% | +0.92 | 0.46 | 0.52 |
+
+Ours ahead 17/18 runs. The +20 at 7k is mostly the plain arm falling over (seed 2: 35.13%) while ours stays at 83.78-84.39. By 16k the gap is under one point and
+stays there; ours saturates (84.05 -> 85.63 for 4.5x params). Narrow honest claim: dramatically better where a plain net is too small to train, roughly equal where
+it trains fine. Sources: `lens/scripts/run_param_sweep.sh`, `lens/runs/image/PARAM-SWEEP.json`.

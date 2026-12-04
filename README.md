@@ -318,6 +318,32 @@ Files: `lens/scripts/gate_memory.py` (`--bank-n`), `lens/runs/image/GATE-MEMORY-
 
 ---
 
+**14. Parameter efficiency: where the readable model actually wins, and where it stops winning.** Six widths, three seeds each, 16 epochs, same 55,000 training images
+and 5,000 held out, and **both arms trained inside every run** so they see the identical data order. The plain control is a 784 -> h -> 10 network sized to match the
+readable model's parameter count to within 3%.
+
+| readable params | ours | plain control | ours ahead | spread of ours | spread of plain |
+|---|---|---|---|---|---|
+| 6,985 | 84.05% | 63.98% | **+20.07** | 0.31 | **25.05** |
+| 9,233 | 84.63% | 74.75% | **+9.88** | 0.32 | 5.33 |
+| 11,481 | 84.73% | 79.55% | **+5.18** | 0.65 | 2.89 |
+| 15,977 | 84.49% | 83.54% | +0.95 | 0.66 | 0.90 |
+| 22,721 | 85.04% | 84.48% | +0.56 | 0.67 | 0.34 |
+| 31,713 | 85.63% | 84.71% | +0.92 | 0.46 | 0.52 |
+
+Ours is ahead in **17 of 18 runs**. But read the columns honestly, because they say something less flattering than "ours is better":
+
+**The advantage is a small-model advantage, and it is mostly an advantage in stability.** At 7,000 parameters the plain network fails to train on one seed in three - it
+collapses to **35.13%** while the readable model sits at 83.78-84.39% with a spread of 0.31. That catastrophic-failure gap is most of the +20. By 16,000 parameters
+the plain model trains reliably and the gap is **under one point**, and at 32,000 parameters it is still under one point. Ours also **saturates early**: 4.5x more
+parameters buys it only +1.58 points (84.05 -> 85.63), while the plain model gains 20 points by no longer falling over.
+
+So the honest claim is narrower than "more efficient at every size": *the readable architecture is dramatically better where a plain network is too small to train
+reliably, and roughly equal where a plain network trains fine.* Its real advantage at large sizes has to come from something else - data, epochs, or the gated memory -
+not from the architecture alone. Files: `lens/scripts/run_param_sweep.sh`, `lens/runs/image/PARAM-SWEEP.json`, `PARAM-SWEEP-LOG.txt`.
+
+---
+
 ## Licence and money
 
 Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and
