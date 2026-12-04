@@ -9564,3 +9564,10 @@ Single-token corruption at increasing distance back from the target, 2,000 held-
 All usable information is in the last 1-2 tokens; from 8 tokens back to 63 the effect is a flat 0.02-0.05 nats, under 1% of the distance-1 damage. This is the "before"
 for the long-context work. Predictions 1 and 2 held, prediction 3 (all-corrupt "several times" distance 1) was wrong at 2.25x. Sources: `lens/scripts/ctx_distance.py`,
 `lens/runs/chat/CTX-DISTANCE.json`.
+
+## Distance curve on the SGD arm: same two-token reading; and chat has no plain-architecture control (2026-12-04 14:22)
+
+Clean: ours ce 5.0396 / acc 41.50%; SGD ce 5.0015 / acc 34.20%. Worst loss increase beyond 16 tokens back: ours 0.0541, SGD 0.0505 - the two-token reading is a
+property of the architecture on this data, not of our step rule. Ours has worse average loss but better top-1 accuracy, which the page states rather than hides.
+GAP FOUND: the two chat arms differ only in the optimiser; there is no plain-architecture chat control, so the readable-vs-plain claim is proven only for images.
+Sources: `lens/runs/chat/CTX-DISTANCE.json`, `CTX-DISTANCE-SGD.json`.

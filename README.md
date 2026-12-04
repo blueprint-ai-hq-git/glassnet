@@ -411,6 +411,35 @@ of the damage. File: `lens/scripts/ctx_distance.py`, `lens/runs/chat/CTX-DISTANC
 
 ---
 
+**16. The two-token reading is not our training rule - and there is no plain-architecture chat control at all.** The same distance curve on the SGD arm (identical
+architecture, identical data, ordinary gradient descent instead of our step rule), 2,000 held-out windows:
+
+| distance back | ours: loss increase | SGD arm: loss increase | ours: accuracy | SGD: accuracy |
+|---|---|---|---|---|
+| 1 | +4.2525 | +2.8135 | 14.05% | 13.80% |
+| 2 | +0.6123 | +0.4497 | 34.30% | 30.25% |
+| 4 | +0.1186 | +0.0803 | 40.15% | 32.95% |
+| 8 | +0.0360 | +0.0245 | 40.95% | 33.65% |
+| 16 | +0.0437 | +0.0505 | 40.60% | 33.45% |
+| 32 | +0.0492 | +0.0313 | 40.90% | 33.90% |
+| 63 | +0.0269 | +0.0256 | 40.70% | 33.75% |
+| all 64 | +9.5820 | +6.5724 | 0.95% | 1.00% |
+
+Same shape, same collapse by eight tokens back. Worst effect beyond 16 tokens back: **0.0541 nats for ours, 0.0505 for SGD**. So reading about two tokens is not
+something our training rule does - it is what this architecture on this data does, and lengthening the window without changing anything else would very likely produce
+a longer window that is still ignored.
+
+One genuinely interesting difference, stated because it cuts both ways: the SGD arm has **better average loss** (5.0015 vs 5.0396 nats) but **worse top-1 accuracy**
+(34.20% vs 41.50%). Our step rule is not better at average surprise; it is better at picking the single most likely token, which is exactly the quantity the
+headline measures. A reader who prefers perplexity over accuracy would score that comparison the other way, and the page should not hide that.
+
+**And the gap this exposed:** these two arms differ only in the optimiser. There is **no plain-architecture chat control** in the project - no 2.2M-parameter ordinary
+network trained on the same corpus to compare the readable architecture against on text. Every "readable vs plain" claim on this page is about the image model, where
+that control exists and was measured. For chat, the architecture claim is currently unproven, and the two-token limit is a property of both arms rather than evidence
+about either. That control is the next thing to build if text claims are to be made honestly.
+
+---
+
 ## Licence and money
 
 Code, weights and documentation are **AGPL-3.0**, with a **commercial licence** available as an alternative. Free for individuals, students, research and
