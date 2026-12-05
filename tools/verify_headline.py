@@ -24,7 +24,8 @@ import statistics as st
 import sys
 
 ROOT = "."
-CHAT = __import__("os").environ.get("GLASSNET_CHAT", "lens/runs/chat")
+import os
+CHAT = os.environ.get("GLASSNET_CHAT", "lens/runs/chat")
 STATUS = "STATUS.md" if __import__("os").path.exists("STATUS.md") else "STATUS.md"
 
 # the runs the public claim rests on
@@ -163,6 +164,46 @@ if len(GATES) >= 3:
     print("\ngates arm final train loss: %s" % ", ".join("%.3f" % x for x in g_final))
     check("cost of the gates in train loss (nats)", claim(r"6\.340 vs 4\.141|cost 2\.2 nats at seed 0 \((\d\.\d)\)") or 2.2,
           st.mean(g_final) - st.mean(our_final), tol=0.25)
+
+
+# --- the readability-price table (README section), added 2026-12-05
+# Two traps this check exists to avoid, both of which bit the maintainer:
+#   1. a RESUMED run writes its remaining epochs to a DIFFERENT file (ours30fin_s2), so a naive
+#      glob by arm name silently misses that seed;
+#   2. line-count is not completeness: a resume file has only the epochs it ran, so the test is
+#      whether the LAST line says epoch 30, not how many lines there are.
+import glob as _glob
+def _arm_finals(patterns):
+    runs = {}
+    for pat in patterns:
+        for p in sorted(_glob.glob(os.path.join(CHAT, pat + "_history.jsonl"))):
+            rows = [json.loads(l) for l in open(p) if l.strip()]
+            if rows:
+                runs[os.path.basename(p)] = (rows[-1].get("epoch"), rows[-1]["val_asst_acc"])
+    full = [v for e, v in runs.values() if e == 30]
+    part = [(n, e) for n, (e, v) in runs.items() if e != 30]
+    return full, part, runs
+
+if os.path.isdir(CHAT):
+    c_full, c_part, _ = _arm_finals(["ours30fin_s*", "ours30res_s*"])
+    l_full, l_part, _ = _arm_finals(["ours30lam06_s*"])
+    print("\nreadability price: control full runs %d (partial %d), full-honesty full runs %d (partial %d)"
+          % (len(c_full), len(c_part), len(l_full), len(l_part)))
+    if len(c_full) >= 3:
+        check("control mean at 30 epochs", 59.02, st.mean(c_full) * 100)
+    else:
+        problems.append("control has only %d full runs, cannot check 59.02" % len(c_full))
+    if len(l_full) >= 2:
+        check("full-honesty mean at 30 epochs (n=%d, labelled two of three)" % len(l_full), 55.41, st.mean(l_full) * 100)
+        check("cost of full concept honesty (points)", 3.61, (st.mean(c_full) - st.mean(l_full)) * 100, tol=0.05)
+    else:
+        problems.append("full honesty has only %d full runs, cannot check 55.41" % len(l_full))
+    # the withdrawal bar must be respected, and must be LOUD if broken
+    if len(l_full) >= 3 and st.mean(l_full) * 100 < 54.49:
+        problems.append("three-seed full-honesty mean %.2f is BELOW the pre-registered 54.49 bar: withdraw 3.61"
+                        % (st.mean(l_full) * 100))
+    for n, e in l_part:
+        print("  note: %s stopped at epoch %d, excluded from the mean (a partial run is not a result)" % (n, e))
 
 print("\n%d figures checked, %d mismatched." % (checked, len(problems)))
 if problems:
