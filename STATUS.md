@@ -9993,3 +9993,26 @@ passes that do not survive: is_a_request
 
 Strongest: `mentions_body` 0.946 CI [0.909, 0.976]; `mentions_a_person` 0.945 CI [0.889, 0.982]. The one that fails is still the same one named before, and it is
 still reported as a failure rather than quietly dropped.
+
+## 2026-12-05 14:18 - measured: label honesty costs 7.19 accuracy points on the text model, and buys all 26 concepts
+
+The pre-registered experiment finished, and it failed its bar in the useful direction - it tells us the price.
+
+| `lam_concept` | by-position accuracy | concepts over the 0.55 bar | concepts that survive resampling | strongest concepts |
+|---|---|---|---|---|
+| **0.3 (control)** | **59.21%** | 26 of 26 | **25 of 26** (`is_a_request` fails) | 0.946 / 0.945 / 0.935 |
+| **1.0** | **52.02%** | 26 of 26 | **26 of 26** | 0.988 / 0.989 |
+| 0.6 | running now | | | |
+
+Pre-registered verdict, computed by the script from the history the run wrote - not adjusted afterwards:
+**"FAIL - honesty costs 7.19 accuracy points."**
+
+**What this establishes.** On this architecture at 2.2M parameters, making every named concept mean what its name says is **not free**: it costs **7.19 points** of
+next-word accuracy, and in exchange the concepts get both honest (26 of 26 robust, up from 25) and sharper (AUROCs clustering near 0.99 instead of 0.94). The
+control was not lying much - one concept out of 26 - but it was lying about that one, and this is what the correction costs.
+
+**Why this matters more than the number.** It is the first time this project has priced its own central claim. "Readable" is not a flag you turn on; it is a
+trade against accuracy, and the size of the trade at this scale is 7.19 points. Any future claim of "same numbers as a regular model *and* fully readable" has to
+beat that number, not wave at it.
+
+A knee search (`lam_concept` 0.6) is running now with its own pre-registered bar: **full honesty cheaply** if it lands at or above 55.0% with all 26 concepts robust.
