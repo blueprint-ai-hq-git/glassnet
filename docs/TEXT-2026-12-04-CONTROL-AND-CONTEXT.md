@@ -35,19 +35,23 @@ climbing), with the RMS-norm switch on.
 
 ---
 
-## 2. Normalisation was not the missing piece
+## 2. Normalisation: implemented and gradient-checked, but never measured in a training arm
 
-The model had no normalisation of any kind, which looked like the obvious defect. RMS-norm was added
-to `lens/tensor.py` with a hand-written backward, gated on a float64 numerical check that passes at
-**2.567e-07**.
+The model had no normalisation of any kind, which looked like the obvious defect. RMS-norm was added to
+`lens/tensor.py` with a hand-written backward, gated on a float64 numerical check that passes at **2.567e-07**.
 
-* our arm without norm, epoch 10: **46.78%**
-* our arm with norm, epoch 10: **46.83%**
+**Correction, 2026-12-05.** An earlier version of this page claimed the norm was "measured neutral", quoting
+46.83% with it against 46.78% without at epoch 10. **That comparison was wrong.** Both of those numbers come
+from runs recorded with `norm_input: false`: the 30-epoch arm and the 10-epoch arm are the *same configuration*,
+so the 0.05-point difference is not a norm effect at all - it is a **reproduction** of the seed-0 figure by a
+separate run, which is a useful result in its own right (two independent runs agree to 0.05 points).
 
-0.05 points. It stays in because it costs nothing and stabilises training, but **it is not the fix**
-and the hope that it was is now spent.
+The norm arm never trained. Its unit (`run_norm30.sh`) waited for a `CHAT30-DONE` marker that the stopped run
+never wrote, consuming **2.356 s of CPU across 3 h 20 min** before it was stopped, so it produced no accuracy
+number at all.
 
----
+Honest state: normalisation is implemented and gradient-checked, and **has not been tested in a training arm**.
+If it is to be claimed either way, it needs the matched arm run: same 30 epochs, same seeds, `norm_input: true`.
 
 ## 3. The window is not the gap either — both models read about two tokens
 

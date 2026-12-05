@@ -9610,7 +9610,10 @@ Control overfits late (peaks ep14-20, then drifts down). Sources: `lens/runs/cha
 
 Plain control, 30 epochs, 3 seeds: 68.69 / 68.67 / 68.44 = **68.60 +-0.14**, seed 0 recomputed from its npz to the digit.
 Our matched arm, 30 epochs, norm on: stopped for the night at **epoch 22 = 56.51% by-position** (still climbing), 22 per-epoch
-checkpoints on disk, resumable. RMS-norm measured NEUTRAL at epoch 10 (46.83 vs 46.78 without it).
+checkpoints on disk, resumable. CORRECTION 2026-12-05: an earlier line here said RMS-norm was measured neutral (46.83 vs 46.78). Both of those runs have `norm_input: false`,
+so that comparison was the same configuration twice; the 0.05 difference is a reproduction of the seed-0 figure, not a norm effect. The norm arm
+never trained (its unit waited for a CHAT30-DONE marker across 3h20m and used 2.356 s of CPU). Normalisation is implemented and gradient-checked at
+2.567e-07 and has NOT been measured in a training arm.
 Context is not the gap: both arms read ~2 tokens (corruption cost 0.02-0.06 nats from 12 steps back to the far end), so a longer
 window would not rescue the readable model; the fix is sharper about the immediate two tokens.
 Full page: `docs/TEXT-2026-12-04-CONTROL-AND-CONTEXT.md`. Code: `lens/asst_mask.py`, `lens/scripts/{verify_chat,ctx_distance,ctx_distance_plain,train_chat_plain,run_chat30,run_norm30}.py|sh`, `lens/scripts/gradcheck_rmsnorm.py`.
