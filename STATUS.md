@@ -9644,3 +9644,26 @@ It also prints the two asymmetries a summary table hides: concepts that fired ab
 wire into the answer that never fired. And it **refuses** (`exit 4`) when a checkpoint declares attention, a structural answer layer, a pointer, RMS-norm
 input or numeric mode, because then this arithmetic is not the whole story - verified by planting a checkpoint that claims attention and norm and watching
 it refuse rather than print a partial explanation that would look complete.
+
+## 2026-12-05 09:58 - the x-ray now reads pixels too, and it is checked against the model itself
+
+`lens/xray.py` handles image checkpoints. On the published 87.41% model and a real Fashion-MNIST test image it prints, and proves, the whole path from
+pixels to answer:
+
+```
+class 1 (Trouser)  logit +7.910010  probability 0.996868   TRUE LABEL: Trouser
+  k   concept                    z       h       wire   contribution
+  9   top_bottom_symmetric   0.1979  0.5493   2.961226      1.626609
+  20  has_diagonal_structure 0.5211  0.6274   2.533910      1.589761
+  17  is_thin_structure      5.1967  0.9945   1.358921      1.351440
+      sum of contributions                  7.788587
+      answer bias                           0.121423
+      = logit                               7.910010      residual 8.882e-16
+```
+
+Concept 9 traces to grid patch (1,0) at -1.138968 (patch totals checked to 1.4e-15) and then to single pixels with absolute coordinates, e.g. pixel
+(18,12) value 0.9608 contributing -0.266176. Where relu clips an embedding dimension the tool says so (29 of 56 dims in that patch) instead of attributing
+weight that was never used.
+
+**Cross-checked against the project's own forward pass**: max abs difference **8.750e-07** over the 10 logits and **1.249e-07** over the 21 concepts, i.e.
+float32 agreement. The arithmetic in the tool is the model's arithmetic, not a lookalike.
