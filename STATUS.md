@@ -9626,3 +9626,21 @@ audited. The aim is now parity with a regular model of matched size, with the re
 editable before, during and after training. README carries the aim plus a claim-by-claim table of what is measured and what is only an aim;
 the honest gap today is the text line, where the plain 30-epoch control is 68.60 +-0.14 and our matched run stopped at epoch 22 of 30 at 56.51.
 No published claim had promised superiority, so this is a reframing rather than a correction.
+
+## xray.py: the model opened, not summarised (2026-12-05)
+
+His instruction: transparency is not a table and it does not depend on training - it is an x-ray. `lens/xray.py` opens a checkpoint and prints the actual
+arithmetic of one forward pass at three depths, and proves it by adding the pieces back up:
+
+  * the answer: the winning word, its logit, its probability, the runners-up;
+  * the wires: every concept's contribution `h_k * answer.W[k, word]`, with `sum + bias` checked against the logit;
+  * the input: for any concept, which TOKEN SLOT and which EMBEDDING DIMENSIONS produced its pre-activation.
+
+Measured on the real epoch-22 checkpoint with a real held-out window: 26 concepts, winning word 266 at logit +16.670287 (probability 0.587846),
+sum of contributions 33.729034 + bias -17.058746 = 16.670287, **residual -7.105e-15**. Concept 0 `is_a_question` sits at z = 8.313137, of which
+slot 63 (token 2124) contributes +3.777872, checked to 1.545e-06.
+
+It also prints the two asymmetries a summary table hides: concepts that fired above 0.5 and were multiplied by nothing, and concepts with a large
+wire into the answer that never fired. And it **refuses** (`exit 4`) when a checkpoint declares attention, a structural answer layer, a pointer, RMS-norm
+input or numeric mode, because then this arithmetic is not the whole story - verified by planting a checkpoint that claims attention and norm and watching
+it refuse rather than print a partial explanation that would look complete.
