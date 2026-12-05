@@ -10176,3 +10176,25 @@ bring back a deleted artefact - and that is a per-sentence job on historical ent
 
 Why this matters beyond tidiness: a page that cites 76 files nobody can open is exactly the kind of page this project says it is not. The numbers in those older
 entries are not necessarily wrong; they are **unverifiable now**, and the difference between those two things is the whole point.
+
+## 2026-12-05 18:03 - replication seed 1 lands on top of seed 0: 55.33% with all 26 concepts honest
+
+The `lam_concept 0.6` claim was made on one seed. Seed 1 has now finished, and the two agree to **0.16 points**:
+
+| seed | by-position | best | concepts surviving resampling |
+|---|---|---|---|
+| 0 | **55.49%** | 55.49 (ep 30) | **26 of 26** |
+| 1 | **55.33%** | 55.69 (ep 29) | **26 of 26** |
+| mean of two | **55.41%** | | both complete |
+
+Against the `lam_concept 0.3` control's three-seed mean of **59.02% ±0.57**, full concept honesty is costing **3.61 points** in this configuration - not the
+7.19 that `lam 1.0` charged.
+
+**Why the tightness matters more than the level.** Two independent seeds landing within 0.16 points of each other, both with every concept robust, is the shape a
+real effect has. The control's own three seeds spanned 0.57 points; this pair is tighter than that, which is what you would expect if the setting is doing something
+systematic rather than being one lucky run.
+
+**Still not three seeds.** Seed 2 is training now (epoch 8, 41.68%) and its audit follows. The pre-registered bar for the claim to stand is the three-seed mean at
+or above **54.49%** with every concept robust in all three; anything less and the 3.61 figure is withdrawn.
+
+Sources: `lens/runs/chat/ours30lam06_s0_history.jsonl`, `ours30lam06_s1_history.jsonl`, `LAM06-REPL-LOG.txt` (field `val_asst_acc`, audit SUMMARY lines).
