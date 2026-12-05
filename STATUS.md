@@ -1,3 +1,15 @@
+# Status
+
+> **Read this before trusting any number below.** This file is a running log, oldest entries first, and it accumulated over weeks. `tools/check_numbers.py`
+> audits every file reference in it: at 2026-12-05 there are **73 citations to artefacts that no longer exist anywhere** and **14 to files that exist only in the
+> maintainer's working tree**. Those are indexed, line by line, in `docs/CITATION-AUDIT.md`.
+>
+> What that means for a reader: a number cited to a missing file is **unverifiable now** - not necessarily wrong, but not checkable from this repository. The
+> entries written today (search for 2026-12-05) are held to the stricter rule: every one of them cites a published file, or says in the same sentence that it
+> cannot be re-derived.
+>
+> This note is deliberately at the top rather than in a changelog, because a page that buries its own gap is the failure mode this project exists to avoid.
+
 ## Scoping my own claim: "about six epochs" is true of this recipe, not of the project
 
 I published that both exposure arms peak at epoch 6 and that ~6 epochs is the useful training length here, treating it as general.
