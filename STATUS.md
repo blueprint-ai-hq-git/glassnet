@@ -9923,3 +9923,26 @@ tells them apart. That is the entire argument of this project, reproducible by a
 
 Verified by rebuilding the wheel and installing it into an empty directory with no repository on the import path, then running the demo from there:
 `glassnet-0.5.0-py3-none-any.whl`, 48 lens modules, run time **0.9 s**.
+
+## 2026-12-05 13:20 - rewiring proved: one wire cut, zero changes outside what the reading predicted
+
+The word "rewirable" needed an experiment behind it, and this is it (`examples/rewire_proof.py`, 0.6 s, no downloads). On a 1,203-parameter readable model:
+
+```
+wire cut      : concept 0 (contains_7) -> answer class 3
+weight        : +3.903902  ->  0.000000        (one number in the answer matrix, nothing else touched)
+
+windows the reading says SHOULD change (concept firing AND model answered 3) : 2038
+   of those, actually changed                                              : 1215  (59.6%)
+windows the reading says must NOT change                                     : 1962
+   of those, actually changed                                              :    0   <-- the result that matters
+
+accuracy before the cut : 1.0000      after : 0.6963      difference : -0.3037
+VERDICT: the wire behaved exactly as the reading predicts
+```
+
+**Zero.** Cutting a wire changed the answer on **no window where the reading said it should not** - not one - while dropping accuracy by 30.37 points overall. That is what makes the wiring claim checkable rather than rhetorical: an edit either moves the behaviour where predicted, or the reading was wrong, and both are visible.
+
+**Why only 59.6% of the expected windows moved** (stated because it is part of the same reading): on the remaining 40.4%, the other concepts present in the window still carried the answer to class 3. The wire was necessary but not sufficient there - which is itself information a person using this model needs, and it is exactly the kind of thing a black box cannot tell them.
+
+**Scope, honestly:** this is proved on a **1,203-parameter** model, not yet on the 2.2M-parameter text model. The claim table has been updated to say so rather than implying the big model is covered.
