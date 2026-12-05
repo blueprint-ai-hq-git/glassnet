@@ -9784,3 +9784,29 @@ same accuracy.
 that existing checkpoints were trained under without his say-so - that changes the meaning of every saved model.
 
 Source: `examples/quickstart_lens.py`; the three-run sweep is reproduced by changing one argument and re-running it.
+
+## 2026-12-05 11:20 - label-honesty audit of the published text model: 26 of 26 concepts mean what their names say
+
+While checking the library defaults I found that a freshly trained toy model can be 100% accurate while a concept fires the wrong way round. So I ran the same audit
+on the model this page actually publishes: the 30-epoch text checkpoint, on **2,000 held-out windows**, each concept measured against its own declared target.
+
+**Result: 26 of 26 concepts pass. Coverage 1.000.**
+
+| strongest | AUROC | | weakest | AUROC |
+|---|---|---|---|---|
+| mentions_body | 0.946 | | mentions_a_size | 0.773 |
+| mentions_a_person | 0.945 | | is_a_list | 0.726 |
+| mentions_art | 0.935 | | is_a_question | 0.621 |
+| mentions_a_quantity | 0.928 | | is_a_request | **0.566** |
+| is_an_apology | 0.922 | | *(bar to pass: 0.55)* | |
+
+Honest reading of that table:
+
+* The bar is **0.55**, which is a low bar. `is_a_request` at 0.566 clears it by 0.016 and `is_a_question` at 0.621 is not much better. Those two names are only
+  weakly justified by the neuron's behaviour and should be treated as provisional labels, not as dependable readings.
+* "26 of 26 pass" means every concept points the right way, **not** that every concept is sharply defined. AUROC 0.946 (`mentions_body`) is a real reading;
+  AUROC 0.62 on "is this a question" is a hint, not a reading.
+* This is the same checkpoint whose accuracy is 59.21% at 30 epochs. Concept honesty and task accuracy are independent measurements, which is the point: the
+  toy model earlier had 1.0000 accuracy and an inverted concept; this one has 59.21% accuracy and no inverted concept.
+
+Source: `lens.audit(net, X)` over `data/chat/prepared_bpe` holdout windows with `lens/runs/chat/ours30res_s0_best.npz`.
