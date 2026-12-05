@@ -9718,3 +9718,22 @@ anything in the tree. To make it a result it must be re-run on the current 2-con
 
 This is the same class of fault as the image `patch_relu` incident: a checkpoint that did not declare enough about itself, and a verifier that quietly produced a
 number (3.38%) instead of an error when the pieces did not fit. The verifier now refuses, which is the correct behaviour, and the first version of it was wrong.
+
+## 2026-12-05 10:33 - matched 30-epoch text, two seeds: ours 59.21 / 59.47 against the control's 68.67 / 68.64
+
+The like-for-like comparison that has been missing since November now has two of three seeds at the full budget. By-position accuracy, assistant-only,
+same corpus, same 2.2M parameters, same mask:
+
+| seed | ours, 30 epochs | plain control, 30 epochs | gap |
+|---|---|---|---|
+| 0 | **59.21%** (final, epoch 30) | 68.67% (final, epoch 20 best 68.69%) | -9.46 |
+| 1 | **59.47%** (final, epoch 30) | 68.64% (final) | -9.17 |
+
+Seed 2 is training now. Source: `lens/runs/chat/ours30res_s{0,1}_history.jsonl`, field `val_asst_acc` (by position, not the legacy `val_masked_acc`).
+
+**What this settles and what it does not.** The earlier 22-point gap at 10 epochs was mostly training budget: at the matched 30 epochs the readable model is
+**9.2-9.5 points** behind instead of 22, and the gap is consistent across two independent seeds. It does not say the readable model is equivalent - it says
+the penalty for the concept bottleneck on text is roughly **9 points of next-word accuracy**, which is a real cost, stated as measured.
+
+Our arm also never overfit: it was still improving at epoch 30 (48.12 at epoch 11, 56.51 at 22, 59.21 at 30), so the number is a budget limit rather than a
+ceiling.
