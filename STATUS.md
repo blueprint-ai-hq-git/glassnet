@@ -9946,3 +9946,29 @@ VERDICT: the wire behaved exactly as the reading predicts
 **Why only 59.6% of the expected windows moved** (stated because it is part of the same reading): on the remaining 40.4%, the other concepts present in the window still carried the answer to class 3. The wire was necessary but not sufficient there - which is itself information a person using this model needs, and it is exactly the kind of thing a black box cannot tell them.
 
 **Scope, honestly:** this is proved on a **1,203-parameter** model, not yet on the 2.2M-parameter text model. The claim table has been updated to say so rather than implying the big model is covered.
+
+## 2026-12-05 13:35 - the one-page example is now generated, not written
+
+The first-contact message promises "a real model, a real decision, every contribution printed and the sum verified". `tools/make_onesheet.py` produces exactly
+that document from the x-ray's JSON, so no number in it is typed by hand.
+
+Generated example, committed as `docs/EXAMPLE-ONE-DECISION.md`:
+
+```
+answer: Trouser   probability 0.9969   logit +7.910010
+  top_bottom_symmetric     value 0.5493  wire +2.961226  contribution +1.626609
+  has_diagonal_structure   value 0.6274  wire +2.533910  contribution +1.589761
+  is_thin_structure        value 0.9945  wire +1.358921  contribution +1.351440
+  (the other 15 concepts)                                contribution -0.209873
+  sum of contributions                                   +7.788587
+  answer bias                                            +0.121423
+  = the logit                                            +7.910010
+  residual against the model's own computation: 8.882e-16
+```
+
+It also names where the strongest concept came from - which patch of the image, in grid coordinates - and ends with a "what this file does not say" section:
+that the answer may be wrong, that the model is 16k parameters and classifies clothing, and that every number is reproducible from a checkpoint we ship.
+
+**Two bugs caught while building it, both the same kind:** the class count in the document was hardcoded through the expression `len(...) and 10 or 10`, which
+always evaluates to 10 and would have been silently wrong for any model that does not have ten classes - the exact "hand-typed number" failure this project bans.
+The x-ray's JSON now reports `classes` and `n_concepts`, and the generator reads them. Re-verified: the published model still x-rays to a residual of **8.882e-16**.

@@ -202,7 +202,7 @@ def xray_vision(a, arrays, meta):
               % (inactive, D))
         print("   weights contributed nothing and are excluded above. The patch totals in step 3 are exact.")
 
-    out = {"checkpoint": a.ckpt, "kind": "vision", "class": v,
+    out = {"checkpoint": a.ckpt, "kind": "vision", "class": v, "classes": C, "n_concepts": K,
            "class_name": FASHION[v] if v < len(FASHION) else str(v),
            "logit": float(logits[v]), "prob": float(probs[v]), "residual": float(logits[v] - total),
            "concepts_full": [{"k": k, "name": names[k] if k < len(names) else "concept_%d" % k,
