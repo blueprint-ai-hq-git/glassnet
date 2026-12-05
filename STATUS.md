@@ -9697,3 +9697,24 @@ independent verifier the way the chat numbers were, and it is labelled provision
 
 **Licences** (already in `DATA_LICENSES.md`): Google Speech Commands, **CC BY 4.0**, 105,835 real speech clips, 5.5 GB, downloaded and used for the audio
 line; the maintainer's own recordings carry no third-party licence because they are his.
+
+## 2026-12-05 10:26 - the audio numbers do NOT reproduce, and here is exactly why
+
+I built `lens/scripts/verify_audio.py` to recompute the audio accuracy from a checkpoint instead of quoting the trainer's log. It **refused**, and the refusal is
+the finding:
+
+```
+REFUSING: the checkpoint was trained with 5 concepts but audio_v1.npz now holds 2.
+  checkpoint concepts: is_silence, has_voiced, has_emphasis, has_fast_speech, is_lecture
+  data concepts      : is_silence, has_voiced
+```
+
+The saved audio checkpoints (`audio_v1_ep*.npz`) declare **K=5 concepts and C=5 classes**, and they include `has_emphasis`, `has_fast_speech` and `is_lecture` -
+three concepts the label-honesty audit **later dropped**. The data file on disk was regenerated afterwards with the two survivors only. So the checkpoint and the
+data are different configurations, and the 97.37% / 98.55% figures belong to the **superseded** 5-concept run whose data no longer exists on disk.
+
+**Consequence: the audio line is not a result.** It was measured on a concept set that was subsequently ruled not label-honest, and it cannot be recomputed from
+anything in the tree. To make it a result it must be re-run on the current 2-concept data with a saved final checkpoint - that is now the top audio item.
+
+This is the same class of fault as the image `patch_relu` incident: a checkpoint that did not declare enough about itself, and a verifier that quietly produced a
+number (3.38%) instead of an error when the pieces did not fit. The verifier now refuses, which is the correct behaviour, and the first version of it was wrong.
