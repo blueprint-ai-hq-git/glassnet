@@ -10043,3 +10043,28 @@ That pattern is informative rather than mysterious: a 14x14-pixel-patch model at
 
 Made permanent as `lens/scripts/audit_vision.py` so this table can be re-derived by anyone rather than quoted from a temporary script - the same rule the text audit
 was held to an hour ago.
+
+## 2026-12-05 14:52 - the concept that reads worst is the one the model leans on most
+
+The image audit could not establish `has_horizontal_edges` (AUROC 0.690, CI [0.510, 0.882]). A name a person cannot
+trust is dead weight, and because the model is arithmetic it can simply be deleted - so I deleted it, and measured.
+`lens/scripts/drop_concept.py` zeroes a concept's input column and its output row, then re-measures accuracy on
+2,000 test images. Nothing is written to disk.
+
+| concept removed | its audit verdict | accuracy change |
+|---|---|---|
+| **`has_horizontal_edges`** | **NOT established** (0.690, CI [0.510, 0.882]) | **-2.05 points** (87.85% -> 85.80%) |
+| `is_dark` | strongest (0.985, CI [0.981, 0.989]) | -0.35 points |
+| `left_half_heavier` | strong (0.986, CI [0.975, 0.994]) | -0.35 points |
+| `has_low_contrast` | strongest (0.997, CI [0.994, 1.000]) | -0.10 points |
+
+**The concept the audit can least justify is the concept the model depends on most.** Removing it cost 107 of 2,000 predictions (67 became wrong, 26 became
+right); removing the three most honest concepts together would cost less than removing that one.
+
+That is not a contradiction, it is the point of measuring instead of naming. The neuron called `has_horizontal_edges` is clearly computing *something*
+structurally informative - most likely a garment-boundary proxy that separates trousers from bags - but its behaviour does **not** match the plain-English claim
+of its name. So the label is wrong, not the neuron.
+
+**Decision, following this project's own doctrine** (a concept that cannot be label-honest is dropped or renamed, never forced): do **not** delete it - deletion
+costs 2.05 points - **rename** it to something its measured behaviour supports, and keep the audit entry that says the original name was not established. The
+rename is his call, because naming a concept is a claim about meaning and I will not quietly relabel his model.
