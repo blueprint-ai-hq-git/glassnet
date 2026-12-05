@@ -10099,3 +10099,32 @@ whether or not a person can read it crisply. Weak readability and low usefulness
 
 **Screening caveat, stated:** the pixel statistics were split at their median to make a balanced binary target, which makes them screening signals rather than
 precise label definitions. They are strong enough to rule out "it is secretly some other concept", which is what they were used for.
+
+## 2026-12-05 15:20 - an audit of my own citations: 618 of them point at files a reader cannot open
+
+This project's rule is "no number without its subject, datum and source file". I wrote a checker for that rule and then had to fix the checker before believing it -
+`tools/check_numbers.py` first reported 989 broken citations, but most were its own error (it tested bare filenames like `history.jsonl` at the repository root
+instead of searching for them). Corrected counts over 461 markdown files:
+
+| | count |
+|---|---|
+| paths cited inside backticks | 2,071 |
+| resolved by searching the tree | 1,138 |
+| private run artefacts (gitignored by design: `lens/runs/`, `.npz`, `*_history.jsonl`) | 315 |
+| **GENUINELY MISSING from the public tree** | **618** |
+
+**618 citations point at files that are not in the public tree** - mostly `tools/*.py` scripts and log files that exist only in my working copy. So the front page
+and `docs/` cite evidence a reader cannot open. That is exactly the failure this project claims to be immune to, and it accumulated while every individual entry was
+being written honestly.
+
+Two honest fixes, and the choice matters:
+
+1. **Publish the cited tools.** Best for trust; costs a review of each file for machine paths and personal data (the publish gate does that check, and it has already
+   refused one file of mine today).
+2. **Mark private citations as private.** Cheaper and honest: a number whose evidence is not published should say so, in the same place the number is quoted.
+
+**Not done yet, deliberately:** I am not going to run a script that rewrites 618 citations in one pass. Each one needs either a file published or a sentence
+explaining why it is not. That is a work item, not a sed command, and it will be done file by file.
+
+The checker itself is published (`tools/check_numbers.py`), states plainly that it checks existence and not content, and separates "cannot exist publicly by
+design" from "should exist and does not".

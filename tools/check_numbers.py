@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""check_numbers.py - every file this project cites must exist. A number without its source is a claim.
+
+WHY. This project's rule is "no number without its subject, datum and source file". Pages drift: a path gets
+renamed, a run directory is archived, and the citation silently rots while the number stays. That is how a
+verifiable claim quietly becomes an unverifiable one.
+
+This walks the markdown on the front page and in docs/, extracts every path cited inside backticks, and checks
+it exists in the tree. It also reports how many numbers on the page have NO path near them at all, which is the
+other failure: a figure nobody can trace.
+
+    python3 tools/check_numbers.py            # report
+    python3 tools/check_numbers.py --strict   # non-zero exit if anything is missing
+
+It checks existence, not content: a file that exists may still not contain the quoted number, and this tool
+says so rather than implying more than it did.
+"""
+import argparse
+import os
+import re
+import sys
+
+# paths that are cited but live outside the public tree by design
+KNOWN_ABSENT = {
+    "lens/runs/chat/",          # run directories are gitignored; the numbers citing them are marked private
+    "lens/runs/",
+}
+
+PATH_RE = re.compile(r"`([A-Za-z0-9_./\-]+\.(?:py|md|json|npz|sh|toml|txt|jsonl))`")
+NUM_RE = re.compile(r"\b\d+(?:\.\d+)?\s?(?:%|points|seconds|s\b)|\b\d+\.\d{2,}\b|\b\d{1,3}(?:,\d{3})+\b")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--strict", action="store_true")
+    a = ap.parse_args()
+
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    files = []
+    for name in ("README.md", "STATUS.md"):
+        p = os.path.join(here, name)
+        if os.path.exists(p):
+            files.append(p)
+    dd = os.path.join(here, "docs")
+    if os.path.isdir(dd):
+        for n in sorted(os.listdir(dd)):
+            if n.endswith(".md"):
+                files.append(os.path.join(dd, n))
+
+    # resolve bare filenames by searching the tree once - the first version tested them at the repo root,
+    # which turned every `history.jsonl` citation into a false "missing" and produced 989 bogus failures.
+    by_name = {}
+    for root, dirs, fnames in os.walk(here):
+        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__", "node_modules")]
+        for fn in fnames:
+            by_name.setdefault(fn, []).append(os.path.join(root, fn))
+
+    cited, missing, private = 0, [], []
+    numbers_total, lines_with_number_only = 0, 0
+    for f in files:
+        rel = os.path.relpath(f, here)
+        for ln, line in enumerate(open(f, encoding="utf-8", errors="ignore"), 1):
+            for m in PATH_RE.finditer(line):
+                cited += 1
+                tok = m.group(1)
+                if tok.startswith("http"):
+                    continue
+                if any(tok.startswith(k) for k in KNOWN_ABSENT):
+                    continue
+                cand = os.path.join(here, tok)
+                if os.path.exists(cand):
+                    continue
+                base = os.path.basename(tok)
+                if "/" not in tok and base in by_name:
+                    continue                      # bare name, found somewhere in the tree
+                # artefacts that live in the gitignored run directories cannot exist in the public tree
+                if tok.startswith("runs/") or "/runs/" in tok or tok.endswith("_history.jsonl") or tok.endswith(".npz"):
+                    private.append((rel, ln, tok))
+                    continue
+                if base in by_name:
+                    private.append((rel, ln, tok))   # named without its directory but present somewhere
+                    continue
+                missing.append((rel, ln, tok))
+            if NUM_RE.search(line):
+                numbers_total += 1
+                if not PATH_RE.search(line) and "`" not in line:
+                    lines_with_number_only += 1
+
+    print("checked %d markdown file(s)" % len(files))
+    print("paths cited inside backticks : %d" % cited)
+    print("cited by bare name, found     : %d (resolved by search, not by the root path)"
+          % (cited - len(missing) - len(private)))
+    print("private run artefacts         : %d (gitignored by design: lens/runs/, .npz, *_history.jsonl)"
+          % len(private))
+    print("GENUINELY MISSING             : %d" % len(missing))
+    for rel, ln, tok in missing[:25]:
+        print("  %s:%d  %s" % (rel, ln, tok))
+    if len(missing) > 25:
+        print("  ... and %d more" % (len(missing) - 25))
+    print("\nlines carrying a number      : %d" % numbers_total)
+    print("  of those, no backticked path on the same line: %d" % lines_with_number_only)
+    print("\nSCOPE: this checks that cited FILES EXIST, not that a file contains the quoted number. A missing")
+    print("citation is a broken link to evidence; a number with no citation at all is the stronger fault, and")
+    print("both are reported above so the page can be judged rather than trusted.")
+    if a.strict and missing:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
