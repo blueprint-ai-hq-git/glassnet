@@ -9899,3 +9899,27 @@ two concepts, one seed, and the six original concepts were reduced to two by the
 
 *A bug in my verifier surfaced here and is fixed:* it stripped only `audio_v1_ep` from the filename, so for `audio_v1_full_ep40.npz` it found no log row and
 reported **"NO COMPARISON"** while the measurement itself was correct. It now strips either form, and the verdict above is `REPRODUCED` with a 0.000015 gap.
+
+## 2026-12-05 13:05 - one command, 0.9 seconds, no download: the claim demonstrated on the smallest possible model
+
+`examples/demo_offline.py` runs with nothing but the library - **no dataset, no checkpoint, no network**. It trains a **1,203-parameter** readable model on a rule a
+child can check (next token is 3 if token 7 is in the window, else 9) and then does the thing a screenshot cannot: it shows both the good case and the failure case,
+produced live.
+
+```
+lam_concept 1.0  ->  accuracy 1.0000   concepts passing audit: 3/3
+   weakest concept: contains_3   AUROC 0.872
+   explain(): answer 3 at logit 8.0299, residual 0.0e+00
+              contains_7   activation 0.922  contribution +3.6005 FIRE
+              contains_3   activation 0.842  contribution +2.8451 FIRE
+              contains_9   activation 0.277  contribution +0.0540
+
+lam_concept 0.1  ->  accuracy 1.0000   concepts passing audit: 2/3
+   weakest concept: contains_7   AUROC 0.004  <- FAILS: it does not mean what its name says
+```
+
+**Both models are 100% accurate.** One of them has a neuron named `contains_7` that fires exactly when token 7 is *absent*. Accuracy calls both excellent; the audit
+tells them apart. That is the entire argument of this project, reproducible by a stranger on a laptop CPU in under a second.
+
+Verified by rebuilding the wheel and installing it into an empty directory with no repository on the import path, then running the demo from there:
+`glassnet-0.5.0-py3-none-any.whl`, 48 lens modules, run time **0.9 s**.

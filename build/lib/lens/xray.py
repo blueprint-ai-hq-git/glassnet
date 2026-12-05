@@ -249,6 +249,101 @@ def xray_vision(a, arrays, meta):
     return 0
 
 
+def xray_audio(a, arrays, meta):
+    """The same three depths for an audio model: frames -> front projection -> concepts -> classes."""
+    W, F, D = int(meta["W"]), int(meta["F"]), int(meta["D"])
+    K, C = int(meta["K"]), int(meta["C"])
+    names = [str(c.get("name", "concept_%d" % i)) for i, c in enumerate(meta.get("concepts", []))]
+    Wf, bf = arrays["front.W"], arrays["front.b"]
+    Wc, bc = arrays["concept.W"], arrays["concept.b"]
+    Wa, ba = arrays["answer.W"], arrays["answer.b"]
+
+    cache = os.path.join("data", "audio", "audio_v1.npz")
+    idx = int(a.audio_index)
+    if not os.path.exists(cache):
+        print("REFUSING: no %s in this directory" % cache)
+        return 2
+    z = np.load(cache)
+    X = z["X"]
+    if idx >= len(X):
+        print("REFUSING: window index %d but the data has %d windows" % (idx, len(X)))
+        return 3
+    window = np.asarray(X[idx], dtype=np.float64)
+    truth = None
+    if "Y" in z.files and z["Y"].shape[1] == K:
+        truth = [names[k] for k in range(K) if z["Y"][idx, k] > 0.5]
+
+    # forward, in the open
+    proj = window @ Wf.astype(np.float64) + bf.astype(np.float64)      # (W, D)
+    xv = proj.reshape(-1)                                              # (W*D,)
+    zz = xv @ Wc.astype(np.float64) + bc.astype(np.float64)            # (K,)
+    h = 1.0 / (1.0 + np.exp(-zz))
+    logits = h @ Wa.astype(np.float64) + ba.astype(np.float64)         # (C,)
+    m = logits.max()
+    probs = np.exp(logits - m)
+    probs /= probs.sum()
+    v = int(a.word) if a.word is not None else int(np.argmax(logits))
+    contrib = h * Wa[:, v].astype(np.float64)
+    total = float(contrib.sum() + ba[v])
+
+    print("=" * 96)
+    print("X-RAY (audio)  %s" % a.ckpt)
+    print("  window %d frames x %d mel bins -> %d dims per frame, %d concepts, %d classes"
+          % (W, F, D, K, C))
+    print("  source window: %s[%d]" % (os.path.basename(cache), idx))
+    print("=" * 96)
+    print("\n1. THE ANSWER")
+    print("   class %d   logit %+.6f   probability %.6f%s"
+          % (v, logits[v], probs[v], "" if not truth else "   TRUE CONCEPTS: %s" % ", ".join(truth)))
+    for i in np.argsort(-logits)[:min(5, C)]:
+        print("     class %-3d logit %+10.6f  prob %.6f%s" % (int(i), logits[i], probs[i],
+                                                              "   <- said this" if int(i) == v else ""))
+
+    order = np.argsort(-np.abs(contrib))
+    show = order if a.full else order[:a.top]
+    print("\n2. THE WIRES INTO CLASS %d" % v)
+    print("   %-4s %-26s %10s %8s %12s %14s" % ("k", "concept", "z", "h", "wire", "contribution"))
+    for k in show:
+        print("   %-4d %-26s %10.4f %8.4f %12.6f %14.6f"
+              % (k, names[k] if k < len(names) else "concept_%d" % k, zz[k], h[k], Wa[k, v], contrib[k]))
+    if not a.full:
+        print("   ... %d more (--full prints all %d)" % (K - len(show), K))
+    print("   %-35s %12s %14.6f" % ("sum of contributions", "", contrib.sum()))
+    print("   %-35s %12s %14.6f" % ("answer bias b[class]", "", ba[v]))
+    print("   %-35s %12s %14.6f" % ("= logit", "", total))
+    print("   residual against the model's own logit: %.3e" % float(logits[v] - total))
+
+    trace = a.concept if a.concept is not None else int(order[0])
+    per_frame = (Wc[:, trace].astype(np.float64).reshape(W, D) * proj).sum(axis=1)
+    print("\n3. WHERE CONCEPT %d (%s) COMES FROM, IN TIME" % (trace, names[trace] if trace < len(names) else "?"))
+    print("   z = %.6f = the %d frame contributions below + bias %.6f" % (zz[trace], W, bc[trace]))
+    print("   %-8s %-16s" % ("frame", "contribution"))
+    for t in np.argsort(-np.abs(per_frame))[:6]:
+        print("   %-8d %+16.6f" % (int(t), per_frame[t]))
+    print("   %-8s %+16.6f   (all other frames)" % ("...", per_frame.sum() - per_frame[np.argsort(-np.abs(per_frame))[:6]].sum()))
+    print("   check: %.6f + %.6f (bias) = %.6f vs z %.6f   residual %.3e"
+          % (per_frame.sum(), bc[trace], per_frame.sum() + bc[trace], zz[trace],
+             abs(per_frame.sum() + bc[trace] - zz[trace])))
+    t0 = int(np.argmax(np.abs(per_frame)))
+    band = Wf.astype(np.float64) @ Wc[:, trace].astype(np.float64).reshape(W, D)[t0]
+    per_bin = window[t0] * band
+    print("   inside frame %d, the MEL BINS that carry it:" % t0)
+    for fb in np.argsort(-np.abs(per_bin))[:6]:
+        print("     bin %-3d energy %+8.4f  weight %+8.4f  contributes %+10.6f"
+              % (int(fb), window[t0, fb], band[fb], per_bin[fb]))
+
+    if a.json:
+        json.dump({"checkpoint": a.ckpt, "kind": "audio", "class": v, "logit": float(logits[v]),
+                   "prob": float(probs[v]), "residual": float(logits[v] - total),
+                   "concepts_full": [{"k": k, "name": names[k] if k < len(names) else str(k),
+                                      "z": float(zz[k]), "h": float(h[k]),
+                                      "wire_to_class": float(Wa[k, v]),
+                                      "contribution": float(contrib[k])} for k in range(K)],
+                   "per_frame_for_traced_concept": per_frame.tolist()}, open(a.json, "w"), indent=1)
+        print("\nwrote %s" % a.json)
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", required=True)
@@ -256,6 +351,7 @@ def main():
     ap.add_argument("--ids-from", default=None, help="file with a line of comma-separated ids")
     ap.add_argument("--pixels", default=None, help="image checkpoint: file with 784 pixel values")
     ap.add_argument("--fashion-index", type=int, default=None, help="image checkpoint: this test image")
+    ap.add_argument("--audio-index", type=int, default=0, help="audio checkpoint: this window from the cache")
     ap.add_argument("--concept", type=int, default=None, help="trace this concept index to its tokens")
     ap.add_argument("--word", type=int, default=None, help="x-ray this word id instead of the argmax")
     ap.add_argument("--full", action="store_true", help="print every concept, not just the strongest")
@@ -267,6 +363,8 @@ def main():
     arrays, meta = load(a.ckpt)
     if str(meta.get("kind", "")) == "vision":
         return xray_vision(a, arrays, meta)
+    if "front.W" in arrays and "F" in meta:
+        return xray_audio(a, arrays, meta)
     W, D, V = int(meta["W"]), int(meta["D"]), int(meta["V"])
     names = [str(c.get("name", "concept_%d" % i)) for i, c in enumerate(meta.get("concepts", []))]
 
