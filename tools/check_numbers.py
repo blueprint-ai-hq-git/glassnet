@@ -47,7 +47,9 @@ def main():
     dd = os.path.join(here, "docs")
     if os.path.isdir(dd):
         for n in sorted(os.listdir(dd)):
-            if n.endswith(".md"):
+            if n.endswith(".md") and n != "CITATION-AUDIT.md":
+                # skip our own report: it TABLES the cited filenames, so scanning it counted
+                # every unopenable path AGAIN as a new citation and inflated the total from 90 to 177
                 files.append(os.path.join(dd, n))
 
     # resolve bare filenames by searching the tree once - the first version tested them at the repo root,
