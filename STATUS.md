@@ -9835,3 +9835,28 @@ measurement, not two opinions.
 it produced the giveaway that `mentions_body` sits at 0.946 with a confidence interval of [0.365, 0.613]. A concept cannot be that good and that uncertain at once.
 Fixed to a single index applied to both, and re-run. The wrong output is recorded here rather than deleted, because a rule that fires on impossible numbers is
 what caught it.
+
+## 2026-12-05 12:02 - the X-ray now covers all three modalities: text, image and audio
+
+`lens/xray.py` reads text, image and audio checkpoints. Same three depths each time - the answer, the wires into it, and where the concept came from in the
+input's own coordinates - and each one adds its pieces back up to the logit.
+
+**Audio, on a real checkpoint and a real window** (`audio_v1_ep31.npz`, window 7):
+
+```
+class 2   logit +1.185745   probability 0.468436
+  2  has_emphasis     h 0.9270  wire  2.165334  contribution  2.007168
+  4  is_lecture       h 0.7620  wire -0.362260  contribution -0.276055
+  1  has_voiced       h 0.0265  wire -1.907053  contribution -0.050518
+     sum of contributions   1.638775  + bias -0.453030  =  1.185745   residual 0.000e+00
+```
+
+Then it walks a concept back into **time and frequency**: `has_emphasis` at z = 2.540841, driven by frame 0 (+1.192547) and frame 28 (-1.103041), and inside the
+strongest frame it names the mel bins with their energy, their weight and their product.
+
+**Cross-checked against the model's own forward pass**: max abs difference **3.951e-06** over the 5 logits - float32 agreement, so the tool's arithmetic is the
+model's arithmetic. Image was verified the same way at 8.750e-07 and matched to the pixel; text at 7.1e-15 on the logit sum.
+
+One honest note about this demonstration: the checkpoint used here is the **superseded five-concept model** (it includes `has_emphasis`, `has_fast_speech` and
+`is_lecture`, which the honesty audit later dropped). It is the right file for proving the instrument works, and it is not the model whose accuracy anyone should
+quote - that line is being re-run on the current two-concept data.
