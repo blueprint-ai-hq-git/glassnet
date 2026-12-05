@@ -12,27 +12,28 @@ cannot be re-derived. Editing the sentence that cites it is the only honest repa
 
 | document:line | cited file |
 |---|---|
-| `STATUS.md:134` | `history.jsonl` |
-| `STATUS.md:307` | `lens/scripts/run_routefix.sh` |
-| `STATUS.md:2438` | `wall_ab_grade.py` |
-| `STATUS.md:2447` | `verify_wall_ab_ckpt.py` |
-| `STATUS.md:2489` | `run_wall_ab.sh` |
-| `STATUS.md:2543` | `DATASCALE-20K-S2.txt` |
-| `STATUS.md:2578` | `DATASCALE-20K-S2-RESULT.md` |
-| `STATUS.md:2669` | `TIED-D512-EXT6.txt` |
-| `STATUS.md:2704` | `verify_wall_ab_ckpt.py` |
-| `STATUS.md:6105` | `config.json` |
-| `STATUS.md:6194` | `config.json` |
-| `STATUS.md:6465` | `run_rewarm_seed1.sh` |
-| `STATUS.md:7371` | `CONCEPT-EXACT-ON/OFF.json` |
-| `STATUS.md:7397` | `DECORR-SWEEP-d10.json` |
-| `STATUS.md:7800` | `carryN.py` |
-| `STATUS.md:7800` | `carry.py` |
-| `STATUS.md:8039` | `run_cue_honesty.sh` |
-| `STATUS.md:9329` | `tmatch_standard_s1_resumed55.jsonl` |
-| `STATUS.md:9464` | `GATE-MEMORY.json` |
-| `STATUS.md:9493` | `GATE-MEMORY-PATCH-s0.json` |
-| `STATUS.md:10106` | `history.jsonl` |
+| `STATUS.md:146` | `history.jsonl` |
+| `STATUS.md:319` | `lens/scripts/run_routefix.sh` |
+| `STATUS.md:2450` | `wall_ab_grade.py` |
+| `STATUS.md:2459` | `verify_wall_ab_ckpt.py` |
+| `STATUS.md:2501` | `run_wall_ab.sh` |
+| `STATUS.md:2555` | `DATASCALE-20K-S2.txt` |
+| `STATUS.md:2590` | `DATASCALE-20K-S2-RESULT.md` |
+| `STATUS.md:2681` | `TIED-D512-EXT6.txt` |
+| `STATUS.md:2716` | `verify_wall_ab_ckpt.py` |
+| `STATUS.md:6117` | `config.json` |
+| `STATUS.md:6206` | `config.json` |
+| `STATUS.md:6477` | `run_rewarm_seed1.sh` |
+| `STATUS.md:7383` | `CONCEPT-EXACT-ON/OFF.json` |
+| `STATUS.md:7409` | `DECORR-SWEEP-d10.json` |
+| `STATUS.md:7812` | `carryN.py` |
+| `STATUS.md:7812` | `carry.py` |
+| `STATUS.md:8051` | `run_cue_honesty.sh` |
+| `STATUS.md:9341` | `tmatch_standard_s1_resumed55.jsonl` |
+| `STATUS.md:9476` | `GATE-MEMORY.json` |
+| `STATUS.md:9505` | `GATE-MEMORY-PATCH-s0.json` |
+| `STATUS.md:10118` | `history.jsonl` |
+| `STATUS.md:10200` | `LAM06-REPL-LOG.txt` |
 | `docs/ARITHMETIC-SCALED-TO-FIVE-DIGITS.md:32` | `carryN.py` |
 | `docs/ARITHMETIC-SCALED-TO-FIVE-DIGITS.md:33` | `carry.py` |
 | `docs/BUDGET-REVERSAL-AND-CANCELLATION.md:49` | `CONCEPT-EXACT-OFF.json` |
@@ -92,23 +93,17 @@ Fixable by publishing the file (after the publish gate) or by marking the citati
 
 | document:line | cited file |
 |---|---|
-| `STATUS.md:2444` | `lens/scripts/check_public_cites.py` |
-| `STATUS.md:2469` | `lens/scripts/wall_ab_grade.py` |
-| `STATUS.md:2525` | `lens/scripts/verify_wall_ab_ckpt.py` |
-| `STATUS.md:2577` | `lens/scripts/datascale_grade.py` |
-| `STATUS.md:2577` | `lens/scripts/datascale_seed2_grade.py` |
-| `STATUS.md:7120` | `data/chat/prepared_mix_ctrl_honest/vocab_v12000.json` |
-| `STATUS.md:7938` | `data/concepts_disp10.json` |
-| `STATUS.md:7938` | `data/concepts_names_corrected.json` |
-| `docs/CORRECTION-CONCEPT-NAMES-MISLABELLED.md:12` | `data/concepts_disp10.json` |
-| `docs/CORRECTION-CONCEPT-NAMES-MISLABELLED.md:34` | `data/concepts_names_corrected.json` |
+| `STATUS.md:2456` | `lens/scripts/check_public_cites.py` |
+| `STATUS.md:2481` | `lens/scripts/wall_ab_grade.py` |
+| `STATUS.md:2537` | `lens/scripts/verify_wall_ab_ckpt.py` |
+| `STATUS.md:2589` | `lens/scripts/datascale_grade.py` |
+| `STATUS.md:2589` | `lens/scripts/datascale_seed2_grade.py` |
 | `docs/EVIDENCE.md:75` | `docs/history/GRADER-P2-SIGN.md` |
 | `docs/PRIVACY-FIX-ALLOWLIST.md:11` | `tools/check_pii.py` |
-| `docs/PRIVACY-FIX-ALLOWLIST.md:11` | `tools/pii_allow.txt` |
 | `docs/RL-GROUP-SIZE.md:11` | `lens/scripts/launch_detached.sh` |
 
 ## Totals
 
-- dead: **73**
-- private: **14**
-- total missing: **87**
+- dead: **74**
+- private: **8**
+- total missing: **82**
