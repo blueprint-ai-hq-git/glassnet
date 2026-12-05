@@ -9682,8 +9682,8 @@ called it the best without computing the maximum. The real peak is **98.55% at e
 peak at epoch 4 followed by a slow decline is a different story from a peak at the end.
 
 **And the curve is not trustworthy as a single number.** Its validation accuracy jumps around late in training (epoch 36: 97.61%, epoch 37: 95.92%, epoch
-38: 98.31%), and `has_voiced` AUC collapsed to 0.6371 at epoch 37 before recovering to 0.9761 at epoch 38. Sixteen checkpoints were kept (epochs 1-31 by
-number), so **the epoch-40 model was never saved**: the 97.37% final figure has no checkpoint behind it, and the strongest saved model is an earlier one.
+38: 98.31%), and `has_voiced` AUC collapsed to 0.6371 at epoch 37 before recovering to 0.9761 at epoch 38. Sixteen checkpoints were kept, at epochs
+{1,2,3,4,5,7,8,9,11,12,14,17,20,21,22,31} - so **the epoch-40 model was never saved**: the 97.37% final figure has no checkpoint behind it, and the strongest saved model is an earlier one. The run did pass its own gates (`g1_val_acc`, `g2_auroc`, `g3_strict_100` all true in the log's `gates` block), which is why it was never re-examined.
 Until it is re-run with a fixed evaluation and an independently re-measured checkpoint, this is a provisional line, not a result.
 
 What it is: **13,529 windows** built from **35 of the maintainer's own voice recordings**, 16 kHz, 256-sample frames, 128 hop, 65 mel bins, 50-column windows.
