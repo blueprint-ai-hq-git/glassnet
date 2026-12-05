@@ -10128,3 +10128,23 @@ explaining why it is not. That is a work item, not a sed command, and it will be
 
 The checker itself is published (`tools/check_numbers.py`), states plainly that it checks existence and not content, and separates "cannot exist publicly by
 design" from "should exist and does not".
+
+## 2026-12-05 16:03 - honesty is not a fixed price: 3.72 points at lam 0.6 instead of 7.19 at lam 1.0, with all 26 concepts honest
+
+The knee search passed its pre-registered bar. Three points on the same architecture, same data, same 30 epochs, same seed, one knob:
+
+| `lam_concept` | by-position accuracy | vs control | concepts surviving resampling | `is_a_request` |
+|---|---|---|---|---|
+| 0.3 (control) | **59.21%** | - | **25 of 26** | 0.566, CI [0.545, 0.592] - FAILS |
+| **0.6** | **55.49%** | **-3.72 points** | **26 of 26** | 0.606, CI [0.580, 0.630] - passes |
+| 1.0 | 52.02% | -7.19 points | 26 of 26 | passes |
+
+Pre-registered verdict, computed by the script: **"FULL HONESTY CHEAPLY - at or above 55.0% with all concepts robust."**
+
+**What this changes.** An hour ago the honest statement was "readability costs 7.19 points". It is now: **full concept honesty costs 3.72 points, and the price is a dial rather than a law.** The
+penalty at 1.0 was overpaying - the concept loss was so heavy it started eating the task. At 0.6 the model pays roughly half for the same honesty, and the last failing concept
+(`is_a_request`) now clears its bar with a confidence interval that excludes it.
+
+**Not yet a result: this is ONE seed.** The rule in this project is that one seed is not a result, so seeds 1 and 2 at `lam_concept 0.6` are running now
+(`gn-lam06repl`), with their own pre-registered bar: both reach epoch 30, every concept survives resampling in both, and the three-seed mean stays within 1 point of
+55.49%. If that fails, the 3.72 figure is withdrawn rather than softened.
