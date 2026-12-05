@@ -9759,3 +9759,28 @@ C call without the .so : "liblens.so not found ... Build it with: bash lens/scri
 x-ray from installed   : class 1 (Trouser), residual 8.882e-16 - identical to the in-tree run
 in-tree C path intact  : _capi.AVAILABLE = True where the library is built
 ```
+
+## 2026-12-05 11:12 - the library's default concept loss produces a 100%-accurate model whose concept means the opposite of its name
+
+I went looking for a quickstart and found a defect worth more than the quickstart. No example in this repository used the `lens` library at all - they all drive the
+older `glassnet` engine, and the flagship one trains a full Fashion-MNIST model, so it ran past **five minutes** when I tried it. There was no small, honest,
+installable demonstration of the thing the project is about.
+
+So I built one (`examples/quickstart_lens.py`, 0.7 s, imports from an installed wheel with no source tree on the path) and used it to check the library's
+defaults. Task: next token is 3 when token 7 is in the window, else 9. Three runs, same data, only `lam_concept` changed:
+
+| `lam_concept` | task accuracy | `contains_7` AUROC | concepts passing audit |
+|---|---|---|---|
+| **0.1 (the default)** | **1.0000** | **0.004** | **2 of 3** |
+| 0.5 | 0.9998 | 1.000 | 3 of 3 |
+| 1.0 | 1.0000 | 1.000 | 3 of 3 |
+
+At the default, the model is **perfectly accurate** and the neuron named `contains_7` fires exactly when token 7 is **absent** - AUROC 0.004, the mirror image of
+its own name. The model is right for the wrong reason, and only `audit()` says so. That is the whole thesis of this project demonstrated in one second on a
+trivial task, and it is a warning about the default rather than about the architecture: at `lam_concept=1.0` the same task gives AUROC 1.0, 1.0, 0.98 with the
+same accuracy.
+
+**Recommendation, not yet applied:** the default `lam_concept=0.1` should be raised, or `Net()` should warn when the audit would fail. I am not changing a default
+that existing checkpoints were trained under without his say-so - that changes the meaning of every saved model.
+
+Source: `examples/quickstart_lens.py`; the three-run sweep is reproduced by changing one argument and re-running it.
