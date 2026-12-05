@@ -33,6 +33,7 @@ NUM_RE = re.compile(r"\b\d+(?:\.\d+)?\s?(?:%|points|seconds|s\b)|\b\d+\.\d{2,}\b
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--list-all", action="store_true", help="print every missing citation, not the first 25")
     a = ap.parse_args()
 
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -93,10 +94,10 @@ def main():
     print("private run artefacts         : %d (gitignored by design: lens/runs/, .npz, *_history.jsonl)"
           % len(private))
     print("GENUINELY MISSING             : %d" % len(missing))
-    for rel, ln, tok in missing[:25]:
+    for rel, ln, tok in (missing if a.list_all else missing[:25]):
         print("  %s:%d  %s" % (rel, ln, tok))
-    if len(missing) > 25:
-        print("  ... and %d more" % (len(missing) - 25))
+    if len(missing) > 25 and not a.list_all:
+        print("  ... and %d more (use --list-all)" % (len(missing) - 25))
     print("\nlines carrying a number      : %d" % numbers_total)
     print("  of those, no backticked path on the same line: %d" % lines_with_number_only)
     print("\nSCOPE: this checks that cited FILES EXIST, not that a file contains the quoted number. A missing")
