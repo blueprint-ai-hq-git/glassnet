@@ -9860,3 +9860,42 @@ model's arithmetic. Image was verified the same way at 8.750e-07 and matched to 
 One honest note about this demonstration: the checkpoint used here is the **superseded five-concept model** (it includes `has_emphasis`, `has_fast_speech` and
 `is_lecture`, which the honesty audit later dropped). It is the right file for proving the instrument works, and it is not the model whose accuracy anyone should
 quote - that line is being re-run on the current two-concept data.
+
+## 2026-12-05 12:20 - two results finished and verified: the text comparison is now three seeds, and audio reproduces
+
+### 1. The matched 30-epoch text comparison is complete - three seeds
+
+| seed | ours (readable) | plain control | gap |
+|---|---|---|---|
+| 0 | 59.21% | 68.67% | -9.46 |
+| 1 | 59.47% | 68.64% | -9.17 |
+| 2 | 58.39% | 68.32% | -9.93 |
+| **mean** | **59.02% ± 0.57** | **68.55% ± 0.19** | **-9.52** |
+
+By-position accuracy, assistant-only, same corpus, same 2.2M parameters, same mask, same 30 epochs. Source:
+`lens/runs/chat/ours30res_s0_history.jsonl`, `ours30res_s1_history.jsonl`, `ours30fin_s2_history.jsonl` (field `val_asst_acc`), against
+`plainchat30_s{0,1,2}_history.jsonl`.
+
+**What this settles.** The readable concept layer costs **9.52 ± 0.6 points** of next-word accuracy at a matched budget, and the figure is stable across three
+seeds (spread 0.57 against the control's 0.19). The earlier 22-point gap was almost entirely a training-budget artefact: at 10 epochs the readable model had
+simply not converged (it was still gaining 1.3 points an epoch when the run was stopped).
+
+**What it does not settle.** It does not say the readable model is as good as the plain one. It is **9.52 points worse**, repeatedly. The claim on the front page
+that the readable text model matches its control remains **NOT met**, and this number is the measurement of by how much.
+
+### 2. Audio re-ran on the current concepts and REPRODUCES
+
+The audio line had been unverifiable because its checkpoints were trained on five concepts while the data on disk held two. It was re-run from scratch on the
+current data with a checkpoint saved every epoch, and the final model was then re-measured from the file by an independent pass:
+
+```
+checkpoint : audio_v1_full_ep40.npz (2 concepts, 2 classes - the CURRENT configuration)
+recomputed : 0.974215      trainer recorded: 0.974200      difference: 0.000015   -> REPRODUCED
+AUROC      : is_silence 0.9868, has_voiced 0.9711
+```
+
+So audio now has a real, checkable number under the configuration that exists: **97.42% on 2,133 held-out windows**, one seed. Its honest limits are unchanged -
+two concepts, one seed, and the six original concepts were reduced to two by the label-honesty audit.
+
+*A bug in my verifier surfaced here and is fixed:* it stripped only `audio_v1_ep` from the filename, so for `audio_v1_full_ep40.npz` it found no log row and
+reported **"NO COMPARISON"** while the measurement itself was correct. It now strips either form, and the verdict above is `REPRODUCED` with a 0.000015 gap.

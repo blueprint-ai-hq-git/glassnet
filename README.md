@@ -45,7 +45,7 @@ So the aim is: **the same capability as a regular model of the same size, with t
 | claim | status |
 |---|---|
 | readable image model matches or beats its plain control | **measured** - 87.41% ±0.26 validation-selected, +0.38 to +2.18 over four matched sizes |
-| readable text model matches its plain control | **not yet** - ours is 46.76% ±0.75 at 10 epochs; the plain 30-epoch control is 68.60% ±0.14; our matched 30-epoch run stopped at epoch 22 of 30 at **56.51%**, still climbing, and is resumable |
+| readable text model matches its plain control | **measured, and it does not**: at a matched 30 epochs and three seeds, ours is **59.02% ±0.57** against the plain control's **68.55% ±0.19** - a stable **9.52-point** cost for the concept layer |
 | explanation equals computation | **measured** - residual 2.4e-06 |
 | rewiring changes behaviour predictably | **partial** - ablations and wire-cutting measurements exist in `docs/`; a systematic rewire-and-predict suite is not built yet |
 | same capability as a regular model of the same size | **the aim, not a result** |
