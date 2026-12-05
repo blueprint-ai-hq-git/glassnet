@@ -9810,3 +9810,28 @@ Honest reading of that table:
   toy model earlier had 1.0000 accuracy and an inverted concept; this one has 59.21% accuracy and no inverted concept.
 
 Source: `lens.audit(net, X)` over `data/chat/prepared_bpe` holdout windows with `lens/runs/chat/ours30res_s0_best.npz`.
+
+## 2026-12-05 11:36 - refining the 26/26 audit: 25 passes survive resampling, `is_a_request` does not
+
+"26 of 26 pass" was a single draw. A pass is only worth what it survives, so each concept's AUROC was bootstrapped over 400 resamples of the 2,000 held-out
+windows (one index draw applied to the score AND its label - see the bug note below).
+
+| | count |
+|---|---|
+| concepts measured | 26 |
+| **robust pass** (95% CI lower bound above the 0.55 bar) | **25** |
+| pass that does **not** survive resampling | **1** |
+
+* `is_a_request` - point 0.566, **CI [0.545, 0.592]**. The lower bound sits **below the bar**, so this name's pass is an artifact of which 2,000 windows were drawn.
+  It should be read as "not established", not as a passing concept.
+* `is_a_question` - point 0.621, CI [0.598, 0.649]: the weakest concept that is robustly above the bar.
+* Strongest: `mentions_body` 0.946, `mentions_a_person` 0.945, `mentions_art` 0.935.
+
+So the honest headline is **25 of 26, not 26 of 26**, and the one that fails is the one the previous entry already flagged as marginal. The instrument was checked
+against itself first: my AUROC implementation reproduces `lens.audit`'s to **0.000000** on all three concepts spot-checked, so the two numbers are the same
+measurement, not two opinions.
+
+**A bug I made and caught in this measurement.** The first bootstrap run resampled scores and labels with *separate* index draws, which destroys the pairing, and
+it produced the giveaway that `mentions_body` sits at 0.946 with a confidence interval of [0.365, 0.613]. A concept cannot be that good and that uncertain at once.
+Fixed to a single index applied to both, and re-run. The wrong output is recorded here rather than deleted, because a rule that fires on impossible numbers is
+what caught it.
