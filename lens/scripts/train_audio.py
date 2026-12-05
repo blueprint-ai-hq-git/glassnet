@@ -177,7 +177,12 @@ def main():
         if va_acc > best_val:
             best_val, best_ep = va_acc, ep
             A.save(net, os.path.join(RUNS, f"audio_v1_ep{ep}.npz"))
-            json.dump(log, open(os.path.join(RUNS, "audio_v1_log.json"), "w"), indent=1)
+        # SAVE EVERY EPOCH, NOT ONLY THE BEST (2026-12-05). Saving on "new best" alone left the final
+        # epoch with no checkpoint at all: the ep40 model did not exist, so the final accuracy figure
+        # had nothing behind it and could not be re-measured. A checkpoint is 83 KB; there is no reason
+        # to be stingy with the only artifact that makes a number verifiable.
+        A.save(net, os.path.join(RUNS, f"audio_v1_full_ep{ep}.npz"))
+        json.dump(log, open(os.path.join(RUNS, "audio_v1_log.json"), "w"), indent=1)
 
     # ---- gates ----
     print("\n" + "=" * 104)

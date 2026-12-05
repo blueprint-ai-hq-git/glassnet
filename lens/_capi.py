@@ -17,12 +17,20 @@ import numpy as np  # allocation + pointer access only
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _LIBPATH = os.path.join(_HERE, "liblens.so")
 
-if not os.path.exists(_LIBPATH):
-    raise RuntimeError(
-        f"liblens.so not found at {_LIBPATH}\n"
-        "Build it with: bash lens/scripts/build_lens.sh")
+# LAZY LOAD (2026-12-05). This module used to raise at import time when liblens.so was absent, and
+# lens/tensor.py imports it at module scope, so `import lens` failed outright on any tree that had not
+# compiled the C library. That made the library unusable by anyone who simply pip-installed it -- the
+# exact opposite of the point of a free, distributable core.
+#
+# Now the absence is recorded and every C entry point raises the same clear error only when it is
+# actually CALLED. The pure-Python path (NumPy) is fully usable without the .so, and the C path is
+# unchanged when it is there.
+AVAILABLE = os.path.exists(_LIBPATH)
+_lib = ctypes.CDLL(_LIBPATH) if AVAILABLE else None
 
-_lib = ctypes.CDLL(_LIBPATH)
+BUILD_HINT = (f"liblens.so not found at {_LIBPATH}\n"
+              "Build it with: bash lens/scripts/build_lens.sh\n"
+              "(the pure-Python NumPy path works without it; only the C kernels need this)")
 
 _f32 = ctypes.POINTER(ctypes.c_float)
 _i32 = ctypes.POINTER(ctypes.c_int)
@@ -30,6 +38,11 @@ _sz = ctypes.c_size_t
 
 
 def _sig(name, argtypes, restype=None):
+    if _lib is None:
+        # the library is absent: hand back a stub that raises only when a C kernel is actually called
+        def _missing(*a, **k):
+            raise RuntimeError(BUILD_HINT)
+        return _missing
     fn = getattr(_lib, name)
     fn.argtypes = argtypes
     fn.restype = restype
