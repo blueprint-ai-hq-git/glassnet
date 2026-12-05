@@ -9667,3 +9667,24 @@ weight that was never used.
 
 **Cross-checked against the project's own forward pass**: max abs difference **8.750e-07** over the 10 logits and **1.249e-07** over the 21 concepts, i.e.
 float32 agreement. The arithmetic in the tool is the model's arithmetic, not a lookalike.
+
+## 2026-12-05 10:10 - the audio line was measured weeks ago and never published: 97.37% on two readable concepts
+
+Found while checking the tree against the December plan: `lens/runs/audio/audio_v1_log.json` holds a finished 40-epoch run that had never appeared on this
+page. Recorded numbers, from that log, not from memory:
+
+| run | epochs | val accuracy | best val | concepts |
+|---|---|---|---|---|
+| `audio_v1` seed 0 | 40 | **97.37%** (final) | 97.61% (epoch 36) | `is_silence` AUC **0.9849**, `has_voiced` AUC **0.9711** |
+
+What it is: **13,529 windows** built from **35 of the maintainer's own voice recordings**, 16 kHz, 256-sample frames, 128 hop, 65 mel bins, 50-column windows.
+Audio never leaves the machine the recordings were made on; no audio file is in this repository.
+
+**Read this before quoting it.** It is one seed, and the readable layer is thin: six candidate concepts were defined and four were **dropped** by the
+label-honesty audit - `has_emphasis` and `has_fast_speech` were discarded because their own-audio correlation (0.54 / 0.57) was inside the correlation they
+had with the best wrong concept (0.51 / 0.66), and `is_lecture` and `is_casual` for the same reason. So "readable" here means two concepts that survived,
+not eight that were designed. The number is the trainer's own recorded `val_acc` at epoch 40; it has not yet been re-measured from the checkpoint by an
+independent verifier the way the chat numbers were, and it is labelled provisional until it is.
+
+**Licences** (already in `DATA_LICENSES.md`): Google Speech Commands, **CC BY 4.0**, 105,835 real speech clips, 5.5 GB, downloaded and used for the audio
+line; the maintainer's own recordings carry no third-party licence because they are his.
