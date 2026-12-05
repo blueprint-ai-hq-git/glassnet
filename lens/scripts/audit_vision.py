@@ -25,7 +25,6 @@ def auroc(score,tgt):
     return float((ranks[tgt].sum()-n1*(n1+1)/2)/(n1*n0))
 d=np.load(A.data)
 X=np.asarray(d["X_test"][:A.images], dtype=np.float32); y=np.asarray(d["y_test"][:A.images])
-loaded=V.load_vision(os.path.join(ROOT, "models", "readable_image_val60_s0_ep46_v2.npz"), device="cpu")
 net = loaded if hasattr(loaded,"forward_arrays") else next((o for o in loaded if hasattr(o,"forward_arrays")), None)
 if net is None: raise SystemExit("REFUSING: loader returned %s with no model in it" % type(loaded).__name__)
 out=net.forward_arrays(X)
