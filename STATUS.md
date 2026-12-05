@@ -10198,3 +10198,25 @@ systematic rather than being one lucky run.
 or above **54.49%** with every concept robust in all three; anything less and the 3.61 figure is withdrawn.
 
 Sources: `lens/runs/chat/ours30lam06_s0_history.jsonl`, `ours30lam06_s1_history.jsonl`, `LAM06-REPL-LOG.txt` (field `val_asst_acc`, audit SUMMARY lines).
+
+## 2026-12-05 19:10 - the replication finished: full concept honesty costs 3.46 points, three seeds, every concept honest
+
+The claim that was one seed at 16:00 is now three seeds and it held.
+
+| seed | by-position at epoch 30 | best | concepts surviving resampling |
+|---|---|---|---|
+| 0 | 55.49% | 55.49 | 26 of 26 |
+| 1 | 55.33% | 55.69 | 26 of 26 |
+| 2 | **55.86%** | 55.86 | 26 of 26 |
+| **mean** | **55.56% ±0.27** | | **26 of 26 in all three** |
+
+Control (`lam_concept 0.3`, three seeds) **59.02% ±0.57**, 25 of 26 concepts. So full concept honesty costs **3.46 points**, not the 7.19 that `lam 1.0` charged.
+
+Pre-registered bar: both replication seeds reach epoch 30, every concept robust in both, three-seed mean at or above **54.49%**. All three met - the mean cleared the
+bar by 1.07 points, and the argument is stronger than the bar: the three runs span **0.53 points**, tighter than the control's own 0.57-point spread.
+
+The run's own words, `lens/runs/chat/LAM06-REPL-LOG.txt`:
+`lam 0.6 by-position: seed0 0.5549, seed1 0.5533, seed2 0.5586 -> mean 0.5556 +- 0.0027` and `VERDICT: REPLICATED`.
+
+What this changes about the project: the readable text arm is no longer "expensive and unproven". It is **3.46 points behind a plain model of the same shape, with
+every one of its 26 middle neurons meaning what its label says** - and that gap is now measured three times rather than hoped for once.

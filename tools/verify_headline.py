@@ -193,9 +193,9 @@ if os.path.isdir(CHAT):
         check("control mean at 30 epochs", 59.02, st.mean(c_full) * 100)
     else:
         problems.append("control has only %d full runs, cannot check 59.02" % len(c_full))
-    if len(l_full) >= 2:
-        check("full-honesty mean at 30 epochs (n=%d, labelled two of three)" % len(l_full), 55.41, st.mean(l_full) * 100)
-        check("cost of full concept honesty (points)", 3.61, (st.mean(c_full) - st.mean(l_full)) * 100, tol=0.05)
+    if len(l_full) >= 3:
+        check("full-honesty mean at 30 epochs (n=%d)" % len(l_full), 55.56, st.mean(l_full) * 100)
+        check("cost of full concept honesty (points)", 3.46, (st.mean(c_full) - st.mean(l_full)) * 100, tol=0.05)
     else:
         problems.append("full honesty has only %d full runs, cannot check 55.41" % len(l_full))
     # the withdrawal bar must be respected, and must be LOUD if broken
