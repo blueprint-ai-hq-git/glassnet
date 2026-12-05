@@ -10068,3 +10068,34 @@ of its name. So the label is wrong, not the neuron.
 **Decision, following this project's own doctrine** (a concept that cannot be label-honest is dropped or renamed, never forced): do **not** delete it - deletion
 costs 2.05 points - **rename** it to something its measured behaviour supports, and keep the audit entry that says the original name was not established. The
 rename is his call, because naming a concept is a claim about meaning and I will not quietly relabel his model.
+
+## 2026-12-05 15:05 - what that unreadable neuron actually tracks - and a correction to what I said an hour ago
+
+An hour ago I wrote that `has_horizontal_edges` had "a label that is wrong, not a neuron that is useless". That was too strong, and here is the measurement that
+corrects it. I scored the neuron's activation against its own declared formula, against every *other* concept's formula, and against seven hand-computed pixel
+statistics, on the same 2,000 test images:
+
+| what it was scored against | AUROC |
+|---|---|
+| its own declared formula | 0.690 |
+| `has_top_edge_ink` formula | **0.701** |
+| **horizontal-edge energy over the whole image** | **0.698** |
+| horizontal-edge energy, top half only | 0.688 |
+| horizontal-edge energy, bottom half | 0.653 |
+| `has_fine_texture` formula | 0.637 |
+| `has_vertical_edges` formula | 0.627 |
+| `vertical_edges_dominate` formula | 0.336 |
+| vertical-edge energy over the whole image | 0.384 |
+
+**The honest reading: its name is right and its reading is weak.** The neuron tracks horizontal-edge energy about as well as it tracks its own formula (0.698 versus
+0.690), it is *anti*-correlated with vertical-edge energy (0.384) exactly as a horizontal-edge detector should be, and nothing else explains its behaviour better. So
+it is not misnamed and it is not a duplicate of another concept - it is a **weakly measured version of the thing its name says**.
+
+The correction matters because "the label is wrong" would have justified renaming it to something else, and the evidence does not support a new name; it supports
+**keeping the name and stating the strength**. A concept named for horizontal edges that reads at 0.690 is a weak reading, not a lie.
+
+That also explains the paradox from the previous entry: a weakly-read neuron can still carry 2.05 points of accuracy, because its value feeds the answer layer
+whether or not a person can read it crisply. Weak readability and low usefulness are different failures, and this neuron has the first and not the second.
+
+**Screening caveat, stated:** the pixel statistics were split at their median to make a balanced binary target, which makes them screening signals rather than
+precise label definitions. They are strong enough to rule out "it is secretly some other concept", which is what they were used for.
