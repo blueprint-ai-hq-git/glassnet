@@ -10016,3 +10016,30 @@ trade against accuracy, and the size of the trade at this scale is 7.19 points. 
 beat that number, not wave at it.
 
 A knee search (`lam_concept` 0.6) is running now with its own pre-registered bar: **full honesty cheaply** if it lands at or above 55.0% with all 26 concepts robust.
+
+## 2026-12-05 14:35 - the published IMAGE model audited: 20 of 21 concepts honest, and the edges are the weak family
+
+The text model and the audio model had been audited with confidence intervals; the **published image model had not**. It has now, on 2,000 Fashion-MNIST test images:
+
+```
+image model: accuracy 0.8785 on these 2,000 images, 21 concepts
+21 concepts over the 0.55 bar | 20 survive resampling
+```
+
+| strongest | AUROC | CI | | weakest | AUROC | CI |
+|---|---|---|---|---|---|---|
+| `has_low_contrast` | 0.997 | [0.994, 1.000] | | `left_right_symmetric` | 0.827 | [0.804, 0.847] |
+| `left_half_heavier` | 0.986 | [0.975, 0.994] | | `has_high_contrast` | 0.766 | [0.747, 0.786] |
+| `is_dark` | 0.985 | [0.981, 0.989] | | `has_vertical_edges` | 0.737 | [0.579, 0.879] |
+| | | | | `has_fine_texture` | 0.726 | [0.693, 0.754] |
+| | | | | **`has_horizontal_edges`** | **0.690** | **[0.510, 0.882]** |
+
+**The one that fails is an edge concept**, and its interval is enormous - [0.510, 0.882] - so on this evidence `has_horizontal_edges` is **not established**: its
+name is not reliably supported by what the neuron does. The whole *edge family* is the weak one (`has_vertical_edges` at 0.737 with a [0.579, 0.879] interval is
+only slightly better), while the contrast and brightness concepts are essentially exact.
+
+That pattern is informative rather than mysterious: a 14x14-pixel-patch model at 56 dimensions per patch can represent "how dark is this patch" almost perfectly and
+"are there horizontal edges" only crudely. **The names that survive are the names the geometry can support.**
+
+Made permanent as `lens/scripts/audit_vision.py` so this table can be re-derived by anyone rather than quoted from a temporary script - the same rule the text audit
+was held to an hour ago.
