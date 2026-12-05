@@ -9614,3 +9614,12 @@ checkpoints on disk, resumable. RMS-norm measured NEUTRAL at epoch 10 (46.83 vs 
 Context is not the gap: both arms read ~2 tokens (corruption cost 0.02-0.06 nats from 12 steps back to the far end), so a longer
 window would not rescue the readable model; the fix is sharper about the immediate two tokens.
 Full page: `docs/TEXT-2026-12-04-CONTROL-AND-CONTEXT.md`. Code: `lens/asst_mask.py`, `lens/scripts/{verify_chat,ctx_distance,ctx_distance_plain,train_chat_plain,run_chat30,run_norm30}.py|sh`, `lens/scripts/gradcheck_rmsnorm.py`.
+
+## Aim reframed 2026-12-05: equal capability, fully open and rewirable - not "smarter than everything"
+
+His argument, and it is a better one than the old aim: capability is not a moat and not a safeguard, because anyone can fine-tune a small
+open model on their own material, so guarding a very smart model protects nothing while an opaque smart model is exactly what cannot be
+audited. The aim is now parity with a regular model of matched size, with the reasoning open (explain residual 2.4e-06) and the wiring
+editable before, during and after training. README carries the aim plus a claim-by-claim table of what is measured and what is only an aim;
+the honest gap today is the text line, where the plain 30-epoch control is 68.60 +-0.14 and our matched run stopped at epoch 22 of 30 at 56.51.
+No published claim had promised superiority, so this is a reframing rather than a correction.

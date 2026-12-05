@@ -6,7 +6,7 @@
 
 <h1 align="center">GlassNet</h1>
 
-<p align="center"><b>A language model you can read.</b><br>
+<p align="center"><b>A language model you can read, rewire, and hold to the same numbers as an ordinary one.</b><br>
 Every middle neuron has a human name. <code>explain()</code> returns the exact arithmetic behind an answer, not a story about it.<br>
 Built from scratch in NumPy - own tensors, own backward pass, own optimiser, own KV cache. No PyTorch, no autograd library, no pretrained weights.</p>
 
@@ -22,6 +22,35 @@ Built from scratch in NumPy - own tensors, own backward pass, own optimiser, own
   <img src="docs/assets/model-card.png" alt="GlassNet model card: a readable language model, measured not claimed, with its four failed hypotheses attached" width="100%">
 </p>
 
+
+---
+
+---
+
+## What this project is for: equal capability, fully open and rewirable - not "smarter than everything"
+
+The obvious aim for a project like this is to beat every model on size-to-smartness. **We are not aiming at that any more, and the reason is a safety argument, not a lack of ambition.**
+
+Capability is not a moat and it is not a safeguard. Anyone can fine-tune a small open model on their own material - including material nobody wants automated - from a rented GPU and a list of open datasets. So guarding the weights of a very smart model protects nothing, and a model that is both smarter and opaque is precisely the object you cannot inspect. Capability alone also gives the people who train their own custom model exactly what they wanted, and the guard rails get worse, not better.
+
+So the aim is: **the same capability as a regular model of the same size, with the reasoning fully open and fully rewirable.**
+
+* **Same numbers, not bigger ones.** Parity with a conventional model of matched size, measured inside the same run. "A few points better" is the ceiling we accept, not the chase.
+* **Fully transparent.** Not a story about the answer - the arithmetic that produced it: named concepts, sparse rules, a tied answer layer, and `explain()` returning the sum behind the output. The residual between the printed explanation and the real computation is measured, currently **2.4e-06**.
+* **Fully controllable.** Because the model is plain arithmetic, connections can be set by hand **before** training (pre-wiring a rule we already know), rewired **during** training, and rewired **after** it: delete a wire, add a wire, promote a concept, demote one. That is the capability a black box does not have and the reason to build this instead of another wrapper around somebody else's weights.
+* **Verified, not asserted.** Every version goes through the gates in this tree. Readability is tested by rewiring the model and checking the answer changes where the reading says it should, and by random-testing explanations against the computation rather than eyeballing them.
+
+### Where that stands today, without rounding in our favour
+
+| claim | status |
+|---|---|
+| readable image model matches or beats its plain control | **measured** - 87.41% ±0.26 validation-selected, +0.38 to +2.18 over four matched sizes |
+| readable text model matches its plain control | **not yet** - ours is 46.76% ±0.75 at 10 epochs; the plain 30-epoch control is 68.60% ±0.14; our matched 30-epoch run stopped at epoch 22 of 30 at **56.51%**, still climbing, and is resumable |
+| explanation equals computation | **measured** - residual 2.4e-06 |
+| rewiring changes behaviour predictably | **partial** - ablations and wire-cutting measurements exist in `docs/`; a systematic rewire-and-predict suite is not built yet |
+| same capability as a regular model of the same size | **the aim, not a result** |
+
+That table is the project. The aim is stated, the measurement is attached to it, and the gap is named instead of hidden.
 
 ---
 
