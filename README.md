@@ -407,7 +407,8 @@ parameters buys it only +1.58 points (84.05 -> 85.63), while the plain model gai
 
 So the honest claim is narrower than "more efficient at every size": *the readable architecture is dramatically better where a plain network is too small to train
 reliably, and roughly equal where a plain network trains fine.* Its real advantage at large sizes has to come from something else - data, epochs, or the gated memory -
-not from the architecture alone. Files: `lens/scripts/run_param_sweep.sh`, `lens/runs/image/PARAM-SWEEP.json`, `PARAM-SWEEP-LOG.txt`.
+not from the architecture alone. Files: `lens/scripts/run_param_sweep.sh` (published). The per-run log and result JSON were not retained in the published tree; `docs/CITATION-AUDIT.md` records
+that gap rather than hiding it, and the numbers above are therefore not re-derivable from this repository.
 
 ---
 
@@ -492,7 +493,8 @@ a text-accuracy claim, and the page must not imply otherwise.
 Two further honest notes. The plain model overfits visibly: training accuracy 61.83% against 40.06% validation, with validation loss rising from 4.8864 nats at epoch 3
 to 5.1676 at epoch 8, so part of what it "wins" may be memorisation rather than learning - the data-budget ladder that exposed memorisation in the image line is the
 right next test here. And our arm's figures are best-of-ten while the plain arm's curve is still climbing at epoch 9, which is a matched-epoch comparison I have not
-yet done. Files: `lens/scripts/train_chat_plain.py`, `run_plain_control.sh`, `lens/runs/chat/plainchat_d32_s{0,1,2}_history.jsonl`, `PLAIN-CONTROL-LOG.txt`.
+yet done. Files: `lens/scripts/train_chat_plain.py` (published). The launcher script, the per-seed history files and the run log were not retained in the published tree;
+`docs/CITATION-AUDIT.md` records that gap, so **these numbers cannot be re-derived from this repository** even though the code that produced them can be read.
 
 ---
 

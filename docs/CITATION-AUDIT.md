@@ -12,9 +12,6 @@ cannot be re-derived. Editing the sentence that cites it is the only honest repa
 
 | document:line | cited file |
 |---|---|
-| `README.md:410` | `PARAM-SWEEP-LOG.txt` |
-| `README.md:495` | `run_plain_control.sh` |
-| `README.md:495` | `PLAIN-CONTROL-LOG.txt` |
 | `STATUS.md:134` | `history.jsonl` |
 | `STATUS.md:307` | `lens/scripts/run_routefix.sh` |
 | `STATUS.md:2438` | `wall_ab_grade.py` |
@@ -40,6 +37,82 @@ cannot be re-derived. Editing the sentence that cites it is the only honest repa
 | `docs/ARITHMETIC-SCALED-TO-FIVE-DIGITS.md:33` | `carry.py` |
 | `docs/BUDGET-REVERSAL-AND-CANCELLATION.md:49` | `CONCEPT-EXACT-OFF.json` |
 | `docs/CAUSAL-EXPLAIN.md:70` | `train_rules.py` |
+| `docs/CITATION-AUDIT.md:15` | `PARAM-SWEEP-LOG.txt` |
+| `docs/CITATION-AUDIT.md:16` | `run_plain_control.sh` |
+| `docs/CITATION-AUDIT.md:17` | `PLAIN-CONTROL-LOG.txt` |
+| `docs/CITATION-AUDIT.md:18` | `history.jsonl` |
+| `docs/CITATION-AUDIT.md:19` | `lens/scripts/run_routefix.sh` |
+| `docs/CITATION-AUDIT.md:20` | `wall_ab_grade.py` |
+| `docs/CITATION-AUDIT.md:21` | `verify_wall_ab_ckpt.py` |
+| `docs/CITATION-AUDIT.md:22` | `run_wall_ab.sh` |
+| `docs/CITATION-AUDIT.md:23` | `DATASCALE-20K-S2.txt` |
+| `docs/CITATION-AUDIT.md:24` | `DATASCALE-20K-S2-RESULT.md` |
+| `docs/CITATION-AUDIT.md:25` | `TIED-D512-EXT6.txt` |
+| `docs/CITATION-AUDIT.md:26` | `verify_wall_ab_ckpt.py` |
+| `docs/CITATION-AUDIT.md:27` | `config.json` |
+| `docs/CITATION-AUDIT.md:28` | `config.json` |
+| `docs/CITATION-AUDIT.md:29` | `run_rewarm_seed1.sh` |
+| `docs/CITATION-AUDIT.md:30` | `CONCEPT-EXACT-ON/OFF.json` |
+| `docs/CITATION-AUDIT.md:31` | `DECORR-SWEEP-d10.json` |
+| `docs/CITATION-AUDIT.md:32` | `carryN.py` |
+| `docs/CITATION-AUDIT.md:33` | `carry.py` |
+| `docs/CITATION-AUDIT.md:34` | `run_cue_honesty.sh` |
+| `docs/CITATION-AUDIT.md:35` | `tmatch_standard_s1_resumed55.jsonl` |
+| `docs/CITATION-AUDIT.md:36` | `GATE-MEMORY.json` |
+| `docs/CITATION-AUDIT.md:37` | `GATE-MEMORY-PATCH-s0.json` |
+| `docs/CITATION-AUDIT.md:38` | `history.jsonl` |
+| `docs/CITATION-AUDIT.md:39` | `carryN.py` |
+| `docs/CITATION-AUDIT.md:40` | `carry.py` |
+| `docs/CITATION-AUDIT.md:41` | `CONCEPT-EXACT-OFF.json` |
+| `docs/CITATION-AUDIT.md:42` | `train_rules.py` |
+| `docs/CITATION-AUDIT.md:43` | `run_scan_r090_3k.sh` |
+| `docs/CITATION-AUDIT.md:44` | `CONCEPT-RANK-ON.json` |
+| `docs/CITATION-AUDIT.md:45` | `CONCEPT-RANK-OFF.json` |
+| `docs/CITATION-AUDIT.md:46` | `run_keep_seeds2.sh` |
+| `docs/CITATION-AUDIT.md:47` | `config.json` |
+| `docs/CITATION-AUDIT.md:48` | `COV-PREDICTIONS.txt` |
+| `docs/CITATION-AUDIT.md:49` | `TRIM9-PREDICTIONS.txt` |
+| `docs/CITATION-AUDIT.md:50` | `LAM-CONCENTRATION-AUDIT.txt` |
+| `docs/CITATION-AUDIT.md:51` | `run_rewarm_seed1.sh` |
+| `docs/CITATION-AUDIT.md:52` | `run_cue_honesty.sh` |
+| `docs/CITATION-AUDIT.md:53` | `RULES-PAIR2.txt` |
+| `docs/CITATION-AUDIT.md:54` | `LEAK.md` |
+| `docs/CITATION-AUDIT.md:55` | `LEAK.md` |
+| `docs/CITATION-AUDIT.md:56` | `DIVERSITY-nodirect1024long_s0.json` |
+| `docs/CITATION-AUDIT.md:57` | `READABLE-LONG-CONCEPT-HONESTY.txt` |
+| `docs/CITATION-AUDIT.md:58` | `NODIRECT9-VS-CONTROL.json` |
+| `docs/CITATION-AUDIT.md:59` | `DIVERSITY-nodirect9_d512_s0.json` |
+| `docs/CITATION-AUDIT.md:60` | `DIVERSITY-nodirect9_d512_s0.json` |
+| `docs/CITATION-AUDIT.md:61` | `NODIRECT-CONTROL.txt` |
+| `docs/CITATION-AUDIT.md:62` | `NODIRECT-EXPLAIN-CHECK.txt` |
+| `docs/CITATION-AUDIT.md:63` | `NODIRECT-VS-CONTROL.json` |
+| `docs/CITATION-AUDIT.md:64` | `config.json` |
+| `docs/CITATION-AUDIT.md:65` | `config.json` |
+| `docs/CITATION-AUDIT.md:66` | `labels.json` |
+| `docs/CITATION-AUDIT.md:67` | `DATASCALE-20K-S2.txt` |
+| `docs/CITATION-AUDIT.md:68` | `merges.txt` |
+| `docs/CITATION-AUDIT.md:69` | `REGIONAL-RESULTS.txt` |
+| `docs/CITATION-AUDIT.md:70` | `REGIONAL-AUDIT.txt` |
+| `docs/CITATION-AUDIT.md:71` | `run_memchan.sh` |
+| `docs/CITATION-AUDIT.md:72` | `run_memchan_sym_resume.sh` |
+| `docs/CITATION-AUDIT.md:73` | `run_tgt_delay16.sh` |
+| `docs/CITATION-AUDIT.md:74` | `run_td4_dose.sh` |
+| `docs/CITATION-AUDIT.md:75` | `run_td4_extend.sh` |
+| `docs/CITATION-AUDIT.md:76` | `run_td16_extend.sh` |
+| `docs/CITATION-AUDIT.md:77` | `run_td4_resume8000.sh` |
+| `docs/CITATION-AUDIT.md:78` | `RL-PREDICTIONS-2026-11-11.md` |
+| `docs/CITATION-AUDIT.md:79` | `run_rl_v2.sh` |
+| `docs/CITATION-AUDIT.md:80` | `run_rl_v3.sh` |
+| `docs/CITATION-AUDIT.md:81` | `lens/scripts/run_routefix.sh` |
+| `docs/CITATION-AUDIT.md:82` | `lens/scripts/run_routefix.sh` |
+| `docs/CITATION-AUDIT.md:83` | `RULE-EFFECTIVE-CONNECTIVITY.txt` |
+| `docs/CITATION-AUDIT.md:84` | `RULE-IMPLAUSIBILITY-CAUSE.txt` |
+| `docs/CITATION-AUDIT.md:85` | `config.json` |
+| `docs/CITATION-AUDIT.md:86` | `config.json` |
+| `docs/CITATION-AUDIT.md:87` | `SET22-RESULTS.txt` |
+| `docs/CITATION-AUDIT.md:88` | `SET22-AUDIT.txt` |
+| `docs/CITATION-AUDIT.md:89` | `VOCAB-IS-A-CAP.md` |
+| `docs/CITATION-AUDIT.md:90` | `VOCAB-IS-A-CAP.md` |
 | `docs/CLAMP-IS-THE-CAUSE.md:44` | `run_scan_r090_3k.sh` |
 | `docs/CONCENTRATION-IS-INVARIANT.md:29` | `CONCEPT-RANK-ON.json` |
 | `docs/CONCENTRATION-IS-INVARIANT.md:29` | `CONCEPT-RANK-OFF.json` |
@@ -103,6 +176,20 @@ Fixable by publishing the file (after the publish gate) or by marking the citati
 | `STATUS.md:7120` | `data/chat/prepared_mix_ctrl_honest/vocab_v12000.json` |
 | `STATUS.md:7938` | `data/concepts_disp10.json` |
 | `STATUS.md:7938` | `data/concepts_names_corrected.json` |
+| `docs/CITATION-AUDIT.md:98` | `lens/scripts/check_public_cites.py` |
+| `docs/CITATION-AUDIT.md:99` | `lens/scripts/wall_ab_grade.py` |
+| `docs/CITATION-AUDIT.md:100` | `lens/scripts/verify_wall_ab_ckpt.py` |
+| `docs/CITATION-AUDIT.md:101` | `lens/scripts/datascale_grade.py` |
+| `docs/CITATION-AUDIT.md:102` | `lens/scripts/datascale_seed2_grade.py` |
+| `docs/CITATION-AUDIT.md:103` | `data/chat/prepared_mix_ctrl_honest/vocab_v12000.json` |
+| `docs/CITATION-AUDIT.md:104` | `data/concepts_disp10.json` |
+| `docs/CITATION-AUDIT.md:105` | `data/concepts_names_corrected.json` |
+| `docs/CITATION-AUDIT.md:106` | `data/concepts_disp10.json` |
+| `docs/CITATION-AUDIT.md:107` | `data/concepts_names_corrected.json` |
+| `docs/CITATION-AUDIT.md:108` | `docs/history/GRADER-P2-SIGN.md` |
+| `docs/CITATION-AUDIT.md:109` | `tools/check_pii.py` |
+| `docs/CITATION-AUDIT.md:110` | `tools/pii_allow.txt` |
+| `docs/CITATION-AUDIT.md:111` | `lens/scripts/launch_detached.sh` |
 | `docs/CORRECTION-CONCEPT-NAMES-MISLABELLED.md:12` | `data/concepts_disp10.json` |
 | `docs/CORRECTION-CONCEPT-NAMES-MISLABELLED.md:34` | `data/concepts_names_corrected.json` |
 | `docs/EVIDENCE.md:75` | `docs/history/GRADER-P2-SIGN.md` |
@@ -112,6 +199,6 @@ Fixable by publishing the file (after the publish gate) or by marking the citati
 
 ## Totals
 
-- dead: **76**
-- private: **14**
-- total missing: **90**
+- dead: **149**
+- private: **28**
+- total missing: **177**
