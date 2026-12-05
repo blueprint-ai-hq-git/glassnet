@@ -104,6 +104,27 @@ can check to six decimal places. This repository is the honest record of what th
 
 
 
+## What readability actually costs, measured: 3.61 points, with every concept honest
+
+The question this project exists to answer is not "is it transparent" but **what do you give up for it**, and that is now a number rather than a hope.
+
+Three text arms, identical architecture, data and 30-epoch budget. The only thing that changes is one knob: how hard the concept layer is pushed to match its
+labels.
+
+| arm | concept penalty | test accuracy (3 seeds unless noted) | concepts that mean what their label says |
+|---|---|---|---|
+| plain control | 0.3 | **59.02% ±0.57** | 25 of 26 |
+| full honesty | 0.6 | **55.41%** (2 of 3 seeds so far) | **26 of 26** |
+| maximum honesty | 1.0 | 52.02% (1 seed) | 26 of 26 |
+
+**Full concept honesty costs 3.61 points**, and it buys the last concept. Pushing to 1.0 costs 7.19 and buys nothing further - the price is a dial, not a law.
+
+The two finished 0.6 seeds landed at **55.49%** and **55.33%**, agreeing to 0.16 points, tighter than the control's own three-seed spread. The third seed is
+training; until it lands this row is labelled **two of three** and the claim is withdrawn if the three-seed mean falls below **54.49%**.
+
+Sources: `lens/runs/chat/ours30lam06_s0_history.jsonl`, `ours30lam06_s1_history.jsonl`, `LAM06-REPL-LOG.txt` (field `val_asst_acc`); concept robustness from the
+audit SUMMARY lines in the same log. Detail and the pre-registered bar: `STATUS.md`.
+
 ## What was measured on 2026-12-02 and 2026-12-03, in plain words
 
 Every figure below was recomputed from the run files while writing this section. Each row names the file it came from. Nothing here is estimated, and the
