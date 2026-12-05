@@ -9673,9 +9673,18 @@ float32 agreement. The arithmetic in the tool is the model's arithmetic, not a l
 Found while checking the tree against the December plan: `lens/runs/audio/audio_v1_log.json` holds a finished 40-epoch run that had never appeared on this
 page. Recorded numbers, from that log, not from memory:
 
-| run | epochs | val accuracy | best val | concepts |
+| run | epochs | final val (ep 40) | highest recorded | concepts |
 |---|---|---|---|---|
-| `audio_v1` seed 0 | 40 | **97.37%** (final) | 97.61% (epoch 36) | `is_silence` AUC **0.9849**, `has_voiced` AUC **0.9711** |
+| `audio_v1` seed 0 | 40 | **97.37%** | **98.55% at epoch 4** | `is_silence` AUC 0.9849, `has_voiced` AUC 0.9711 |
+
+**Correction, same wake.** The first version of this block said "best val 97.61% at epoch 36". That was wrong - I read a row near the end of the log and
+called it the best without computing the maximum. The real peak is **98.55% at epoch 4**, and the final epoch is 97.37%. The difference matters, because a
+peak at epoch 4 followed by a slow decline is a different story from a peak at the end.
+
+**And the curve is not trustworthy as a single number.** Its validation accuracy jumps around late in training (epoch 36: 97.61%, epoch 37: 95.92%, epoch
+38: 98.31%), and `has_voiced` AUC collapsed to 0.6371 at epoch 37 before recovering to 0.9761 at epoch 38. Sixteen checkpoints were kept (epochs 1-31 by
+number), so **the epoch-40 model was never saved**: the 97.37% final figure has no checkpoint behind it, and the strongest saved model is an earlier one.
+Until it is re-run with a fixed evaluation and an independently re-measured checkpoint, this is a provisional line, not a result.
 
 What it is: **13,529 windows** built from **35 of the maintainer's own voice recordings**, 16 kHz, 256-sample frames, 128 hop, 65 mel bins, 50-column windows.
 Audio never leaves the machine the recordings were made on; no audio file is in this repository.
