@@ -114,8 +114,8 @@ labels.
 | arm | concept penalty | test accuracy (3 seeds unless noted) | concepts that mean what their label says |
 |---|---|---|---|
 | plain control | 0.3 | **59.02% ±0.57** | 25 of 26 |
-| full honesty | 0.6 | **55.41%** (2 of 3 seeds so far) | **26 of 26** |
-| maximum honesty | 1.0 | 52.02% (1 seed) | 26 of 26 |
+| full honesty | 0.6 | **55.41%** (2 of 3 seeds so far) | **26 of 26** (2 of 3 seeds audited) |
+| maximum honesty | 1.0 | 52.02% (1 seed) | 26 of 26 (1 seed audited) |
 
 **Full concept honesty costs 3.61 points**, and it buys the last concept. Pushing to 1.0 costs 7.19 and buys nothing further - the price is a dial, not a law.
 
@@ -123,7 +123,9 @@ The two finished 0.6 seeds landed at **55.49%** and **55.33%**, agreeing to 0.16
 training; until it lands this row is labelled **two of three** and the claim is withdrawn if the three-seed mean falls below **54.49%**.
 
 Sources: `lens/runs/chat/ours30lam06_s0_history.jsonl`, `ours30lam06_s1_history.jsonl`, `LAM06-REPL-LOG.txt` (field `val_asst_acc`); concept robustness from the
-audit SUMMARY lines in the same log. Detail and the pre-registered bar: `STATUS.md`.
+audit SUMMARY lines in the same log: `LAM06-LOG.txt` for seed 0, `LAM06-REPL-LOG.txt` line 221 for seed 1 (both read
+"26 concepts, 26 pass the 0.55 bar, 26 of those survive resampling"). Seed 2's audit has not run yet, which is why the concept column is
+qualified the same way the accuracy column is. Detail and the pre-registered bar: `STATUS.md`.
 
 ## What was measured on 2026-12-02 and 2026-12-03, in plain words
 
