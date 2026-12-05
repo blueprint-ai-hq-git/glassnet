@@ -103,3 +103,7 @@ __pycache__/
 *GLASSNET-RESUME*
 *GLASSNET-REVIEW*
 *TARGET-LEDGER*
+
+# wheel build artefacts
+build/
+*.egg-info/
