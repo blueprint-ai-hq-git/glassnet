@@ -9737,3 +9737,25 @@ the penalty for the concept bottleneck on text is roughly **9 points of next-wor
 
 Our arm also never overfit: it was still improving at epoch 30 (48.12 at epoch 11, 56.51 at 22, 59.21 at 30), so the number is a budget limit rather than a
 ceiling.
+
+## 2026-12-05 10:52 - the free core was not installable; now it is, and here is the proof
+
+Two distribution faults found by trying to build a real wheel instead of assuming it worked:
+
+1. **`import lens` failed on any tree without a compiled `liblens.so`.** `lens/tensor.py` and `lens/model.py` import `lens._capi` at module scope, and `_capi.py`
+   raised on import when the library was missing. So the library could not be used by anyone who installed it without compiling C first - the opposite of the
+   point of a free core. The C library is now **lazy**: its absence is recorded (`_capi.AVAILABLE = False`), the NumPy path is fully usable, and any C kernel
+   raises the build instruction only when it is actually called.
+2. **The package shipped `glassnet` (the original 5,016-line engine) and not `lens`** (48 modules, 11,100 lines - the actual readable model). `pip install` was
+   handing people less than half the project and none of the model. `pyproject.toml` now declares both.
+
+Verified in this run, not assumed:
+
+```
+wheel built            : glassnet-0.5.0-py3-none-any.whl, 314,453 bytes
+lens modules in wheel  : 48        glassnet modules: 30
+import from installed  : lens 0.1.0 from /tmp/gninst/lens/__init__.py, _capi.AVAILABLE = False
+C call without the .so : "liblens.so not found ... Build it with: bash lens/scripts/build_lens.sh"  (clear error, no crash at import)
+x-ray from installed   : class 1 (Trouser), residual 8.882e-16 - identical to the in-tree run
+in-tree C path intact  : _capi.AVAILABLE = True where the library is built
+```

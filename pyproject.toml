@@ -11,4 +11,7 @@ requires-python = ">=3.9"
 dependencies = ["numpy", "matplotlib"]
 
 [tool.setuptools]
-packages = ["glassnet"]
+# lens is the readable-model library (48 modules, ~11k lines) and glassnet is the original engine.
+# Until 2026-12-05 only glassnet was packaged, so `pip install` shipped less than half the project and
+# none of the model. Both are included now.
+packages = ["glassnet", "lens"]

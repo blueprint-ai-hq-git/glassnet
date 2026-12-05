@@ -1,0 +1,11 @@
+Metadata-Version: 2.4
+Name: glassnet
+Version: 0.5.0
+Summary: GlassNet — a fully transparent, from-scratch neural network system. Readable architecture, auto-pilot trainer, data judge, explain().
+License: MIT
+Requires-Python: >=3.9
+License-File: LICENSE
+License-File: LICENSE-BAL-1.0
+Requires-Dist: numpy
+Requires-Dist: matplotlib
+Dynamic: license-file
