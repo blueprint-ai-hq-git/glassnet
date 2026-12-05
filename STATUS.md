@@ -9972,3 +9972,24 @@ that the answer may be wrong, that the model is 16k parameters and classifies cl
 **Two bugs caught while building it, both the same kind:** the class count in the document was hardcoded through the expression `len(...) and 10 or 10`, which
 always evaluates to 10 and would have been silently wrong for any model that does not have ten classes - the exact "hand-typed number" failure this project bans.
 The x-ray's JSON now reports `classes` and `n_concepts`, and the generator reads them. Re-verified: the published model still x-rays to a residual of **8.882e-16**.
+
+## 2026-12-05 14:05 - the audit claim is now reproducible by a tool, not by my memory of a /tmp script
+
+When I published "25 of the 26 concepts survive resampling", that number came from a throwaway script. A published number that only I can produce is a claim, not
+evidence, so it is now `lens/scripts/audit_checkpoint.py`:
+
+1. it runs the project's **own** instrument (`lens.audit`) to get each concept's AUROC against its declared target;
+2. it **rechecks** those AUROCs with an independent rank implementation and prints the difference - and **refuses to bootstrap** if they disagree, because a
+   disagreement means one of the two is wrong;
+3. it bootstraps every concept (one index draw applied to the score AND its label together) and reports which passes are robust.
+
+Re-run on the published text checkpoint, it reproduces the claim exactly:
+
+```
+instrument : my AUROC vs lens.audit max abs difference 0.000000
+SUMMARY    : 26 concepts, 26 pass the 0.55 bar, 25 of those survive resampling
+passes that do not survive: is_a_request
+```
+
+Strongest: `mentions_body` 0.946 CI [0.909, 0.976]; `mentions_a_person` 0.945 CI [0.889, 0.982]. The one that fails is still the same one named before, and it is
+still reported as a failure rather than quietly dropped.
