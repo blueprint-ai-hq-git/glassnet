@@ -205,6 +205,37 @@ if os.path.isdir(CHAT):
     for n, e in l_part:
         print("  note: %s stopped at epoch %d, excluded from the mean (a partial run is not a result)" % (n, e))
 
+
+# --- the scrambled-label control and the pairing (added 2026-12-06)
+if os.path.isdir(CHAT):
+    l_all = {}
+    s_all = {}
+    for p in sorted(_glob.glob(os.path.join(CHAT, "ours30lam06_s*_history.jsonl"))):
+        rows = [json.loads(x) for x in open(p) if x.strip()]
+        if rows: l_all[p] = rows[-1]
+    for p in sorted(_glob.glob(os.path.join(CHAT, "ours30scr_s*_history.jsonl"))):
+        rows = [json.loads(x) for x in open(p) if x.strip()]
+        if rows: s_all[p] = rows[-1]
+    tv = list(l_all.values()); sv = list(s_all.values())
+    if tv:
+        check("real-concept mean at final epoch", 55.56, st.mean([r["val_asst_acc"] for r in tv]) * 100)
+    if sv:
+        check("shuffled-label mean at final epoch", 52.85, st.mean([r["val_asst_acc"] for r in sv]) * 100)
+    if len(tv) == 3 and len(sv) == 3 and all(r["epoch"] == 30 for r in tv + sv):
+        diffs = [(a["val_asst_acc"] - b["val_asst_acc"]) * 100 for a, b in zip(tv, sv)]
+        check("paired advantage of real targets (points)", 2.72, st.mean(diffs), tol=0.05)
+        check("spread of that pairing (points)", 0.36, st.stdev(diffs), tol=0.05)
+    # the honesty counts, read from the audit artefact rather than from prose
+    ap = os.path.join(CHAT, "V3-AUDIT-3SEED.json")
+    if os.path.exists(ap):
+        d = json.load(open(ap))
+        real = [v["pass"] for k, v in d.items() if k.startswith("real")]
+        ctrl = [v["pass"] for k, v in d.items() if k.startswith("control")]
+        if real:
+            check("honest concept names, full honesty (worst seed)", 25.0, float(min(real)), tol=0.01)
+        if ctrl:
+            check("honest concept names, control (worst seed)", 25.0, float(min(ctrl)), tol=0.01)
+
 print("\n%d figures checked, %d mismatched." % (checked, len(problems)))
 if problems:
     print("FAIL: " + "; ".join(problems))
