@@ -10357,3 +10357,22 @@ tool that produced it could not have failed.
 
 The shuffled-label checkpoint now has a second use: it is the permanent planted fake for v3, and it stays in the
 tree for exactly that purpose.
+
+## 2026-12-06 12:03 - the plain control audited with v3: 25 of 25, which retires a 26-versus-25 difference
+
+The last open cell in the table was "not re-measured with v3 yet". Now measured, same tool, same data, same definitions:
+
+| arm | names whose neuron detects what the name means | weakest two |
+|---|---|---|
+| plain control (`lam_concept` 0.3, seed 0) | **25 of 25** | `is_a_request` 0.600, `is_a_question` 0.615 |
+| full honesty (`lam_concept` 0.6, seed 0) | **25 of 25** | `is_a_question` 0.627, `is_a_request` 0.638 |
+
+**So the old "25 of 26 in the control versus 26 of 26 at full honesty" difference was an artifact of the retired audit.** It came from a tool that scored
+columns against labels filed beside them in the checkpoint, which is why it produced a crisp 25-versus-26 split that two different arms cannot really have.
+
+What the concept penalty actually buys, measured against an independent definition of each name: **a small gain on the two weakest names**, +0.012 AUROC on
+`is_a_question` and +0.038 on `is_a_request`, with everything else already passing in both arms. That is a much smaller and more honest claim than "one more
+honest concept", and it is the one the numbers support.
+
+Both arms are audited on seed 0 at 1500 held-out windows with 1 name skipped for having no occurrences in the sample. The three-seed version of this table needs
+the other seeds audited, which is the next step; it is not claimed here.
