@@ -10546,3 +10546,8 @@ Two-seed mean **63.45%** against a two-seed counterpart mean of **55.41%**. The 
 
 Still **two of three**: the pre-registered bar for the claim itself (`GPU-QUEUE.txt` entry 3) requires a three-seed mean >= 57.0% **and** every seed beating its own counterpart.
 Both conditions hold so far; the third seed decides. Sources: `lens/runs/chat/ours30wide_s1_history.jsonl` line 30, `lens/runs/chat/v3/v3_wide_s1.json`.
+
+**How the "one knob" claim was checked (2026-12-06 18:03):** both launchers were parsed and their trainer invocations diffed token by token - **11 flags on each side, 21 tokens each**.
+The only differences are `--out` (a filename) and `--seed` (a loop variable against a literal), i.e. bookkeeping, not model configuration. The single substantive change is the
+concept-definition module: the 26-slot arm loads the default `chat_concepts_wide` (floor 0.005, 26 kept of 43), the widened arm loads `chat_concepts_wide_all` (floor 0.0005,
+42 kept). Same trainer file, same data, same window, same `lam_concept 0.6`, same optimiser settings.
