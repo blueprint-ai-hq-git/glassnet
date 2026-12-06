@@ -10284,3 +10284,23 @@ The X-ray line was re-run from the **public tree only** for this entry, so the r
 has. The text row is the gap, and it is stated as a gap rather than quietly left out.
 
 What this table is for: a page can be honest in its wording and still leave a reader unable to test anything. This makes the testability itself the visible claim.
+
+## 2026-12-06 10:38 - ALARM: the concept audit passed a model trained on shuffled labels, so the 26-of-26 claim is NOT validated
+
+I ran the concept audit against `ours30scr_s0_best.npz`, the checkpoint from the arm whose concept targets were deliberately permuted (25 of 26 slots were trained
+toward another concept's words). **It reported 26 concepts, 26 pass the 0.55 bar, 25 survive resampling.** AUROCs 0.94-0.99.
+
+A checker that cannot fail on a planted fake is not measuring what it claims to measure. Two explanations remain, and I have not yet distinguished them:
+
+1. **The audit is not measuring label honesty.** It compares a column's activation against `net.concepts` labels, and those labels are rebuilt from a concept module at
+   load time rather than read from the checkpoint (the `.npz` stores only `concept.W` and `concept.b`, no ids). If the audited labels can come from a different module
+   than the one the run trained with, the audit measures internal correlation rather than what the neuron means.
+2. **The permutation never reached the loss.** The module ran and printed its banner (`[scrambled] 26 concept slots, 1 self-mapped`) and the trainer logged
+   `concept module: chat_concepts_scrambled`, but that proves the module was *called*, not that its returned token sets were the ones the loss used. The scrambled arm
+   still differs from the real one by 3.1 points, so something changed - but it may not be the targets.
+
+**What this means for the published page:** the sentence "26 of 26 concepts mean what their labels say" is **not established**. It was measured by an instrument that
+passes a control designed to fail it. Until the discrimination test below succeeds, that claim is withdrawn from the front page.
+
+**The test that settles it**, pre-registered here before running: audit two checkpoints with the same tool and the same labels. The real-concept checkpoint must pass
+materially more concepts than the shuffled-label checkpoint. If the two pass counts are the same, the audit is the thing that is broken, not the model.

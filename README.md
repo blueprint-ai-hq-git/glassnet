@@ -114,7 +114,7 @@ labels.
 | arm | concept penalty | test accuracy (3 seeds unless noted) | concepts that mean what their label says |
 |---|---|---|---|
 | plain control | 0.3 | **59.02% ±0.57** (3 seeds) | 25 of 26 |
-| full honesty | 0.6 | **55.56% ±0.27** (3 seeds) | **26 of 26** in all three seeds |
+| full honesty | 0.6 | **55.56% ±0.27** (3 seeds) | 26 of 26 by audit - **under challenge**, see STATUS 2026-12-06 |
 | maximum honesty | 1.0 | 52.02% (1 seed) | 26 of 26 (1 seed audited) |
 
 **Full concept honesty costs 3.46 points**, and it buys the last concept. Pushing to 1.0 costs 7.19 and buys nothing further - the price is a dial, not a law.
