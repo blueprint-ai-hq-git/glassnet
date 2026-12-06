@@ -1,12 +1,12 @@
 # Status
 
-> **Read this before trusting any number below.** This file is a running log, oldest entries first, and it accumulated over weeks. `tools/check_numbers.py`
-> audits every file reference in it: **85 citations cannot be opened by a reader**. Of those, **74 now say so at the point of use**, **3 are still silent**, and **8 point
-> at files that exist only in the maintainer's working tree**. Those are indexed, line by line, in `docs/CITATION-AUDIT.md`.
+> **Read this before trusting any number below.** This file is a running log, oldest entries first, accumulated over weeks. `tools/check_numbers.py` audits every
+> file reference in it: **85 citations cannot be opened by a reader**. Of those, **77 now say so at the point of use** (the sentence itself carries a "not retained"
+> note), **0 are still silent**, and **8 point at files that exist only in the maintainer's working tree**. Every one is indexed, line by line, in
+> `docs/CITATION-AUDIT.md`.
 >
 > What that means for a reader: a number cited to a missing file is **unverifiable now** - not necessarily wrong, but not checkable from this repository. The
-> entries written today (search for 2026-12-05) are held to the stricter rule: every one of them cites a published file, or says in the same sentence that it
-> cannot be re-derived.
+> entries written since 2026-12-05 are held to the stricter rule: every one cites a published file, or says in the same sentence that it cannot be re-derived.
 >
 > This note is deliberately at the top rather than in a changelog, because a page that buries its own gap is the failure mode this project exists to avoid.
 
