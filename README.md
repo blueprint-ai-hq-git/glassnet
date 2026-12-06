@@ -117,7 +117,8 @@ labels.
 | full honesty | 0.6 | **55.56% ±0.27** (3 seeds) | **25 of 25** names, seed 0, by the one audit that fails a planted fake (v3) |
 | maximum honesty | 1.0 | 52.02% (1 seed) | 26 of 26 (1 seed audited) |
 
-**Full concept honesty costs 3.46 points**, and it buys the last concept. Pushing to 1.0 costs 7.19 and buys nothing further - the price is a dial, not a law.
+**Full concept honesty costs 3.46 points, and 2.72 of that comes back**: the same penalty applied to shuffled targets costs 6.17 points, so the real names are
+carrying their own weight (three seed-matched pairs, +3.13 / +2.54 / +2.48). Pushing to 1.0 costs 7.19 and buys nothing further - the price is a dial, not a law.
 
 All three 0.6 seeds finished: **55.49%**, **55.33%**, **55.86%** - mean **55.56% ±0.27**, a spread of half a point across three independent runs, on top of every
 concept passing the audit in each one. The pre-registered bar was a three-seed mean of at least **54.49%**; it cleared by a full point, so the figure stands as measured.

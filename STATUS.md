@@ -10376,3 +10376,26 @@ honest concept", and it is the one the numbers support.
 
 Both arms are audited on seed 0 at 1500 held-out windows with 1 name skipped for having no occurrences in the sample. The three-seed version of this table needs
 the other seeds audited, which is the next step; it is not claimed here.
+
+## 2026-12-06 12:30 - VERDICT C, three seeds: real concept targets are worth +2.72 +/- 0.36 points over meaningless ones
+
+The shuffled-label control finished all three seeds. Paired by seed, identical architecture, loss weight, data, epochs and flags - only the meaning of the targets differs:
+
+| seed | real concepts | shuffled labels | difference |
+|---|---|---|---|
+| 0 | 55.49% | 52.37% | **+3.13** |
+| 1 | 55.33% | 52.78% | **+2.54** |
+| 2 | 55.86% | 53.39% | **+2.48** |
+| mean | **55.56%** | **52.85%** | **+2.72 +/- 0.36** |
+
+**Verdict C, pre-registered: label honesty itself buys accuracy.** The three differences are +3.13, +2.54, +2.48 - all the same sign, spread 0.36 points, so this is not one seed dragging a mean.
+
+**What it changes about the price of readability.** The concept penalty costs **3.46 points** when its targets are real (55.56 against the plain control's 59.02) and **6.17 points** when the same penalty is applied to meaningless targets (52.85 against 59.02). So the real
+concept targets earn back **2.72 points of the penalty they impose**. The readable arm is not paying a tax for a label nobody reads: the supervision that makes a
+neuron nameable is also doing work the model needs.
+
+**And the checkpoints reproduce.** Independently rebuilding all three from the weights alone agrees with the trainer's own history to within **0.0025** accuracy points
+(seed 0: 0.4683 vs 0.4683; seed 1: 0.4690 vs 0.4665; seed 2: 0.4717 vs 0.4717), with the best checkpoints reproducing **55.49 / 55.69 / 55.86**.
+
+The published three-seed figure stays **55.56% +/-0.27** (final epochs). The rebuild's 55.69 row is seed 1's *best* checkpoint rather than its final, which is why the
+two means differ by 0.12 points; both are recorded, neither is substituted for the other.
