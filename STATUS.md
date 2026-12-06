@@ -10424,3 +10424,26 @@ honest** - 0.04 AUROC on the two hardest names and 0.13 on `is_uncertain`, consi
 This also kills the last survivor of the retired audit's story. It had reported "25 of 26 in the control versus 26 of 26 at full honesty", implying one extra honest neuron;
 the real effect is no extra neurons and a stronger tail. Sources: `lens/runs/chat/V3-AUDIT-3SEED.json`, per-seed JSON from
 `lens/scripts/audit_concept_names_v3.py`.
+
+## 2026-12-06 13:05 - the open question from the plan is answered: the concept labels do NOT co-occur
+
+PLAN item 1 has carried one unresolved question: the chat model's labels are not redundant by vocabulary, but *do they co-occur in practice*? If they did, a concept layer
+could not separate them however clean the word lists were, and the fix would be data or targets rather than architecture. Measured on 4000 held-out windows:
+
+| quantity | value |
+|---|---|
+| per-concept firing rate | 0.005 to 0.529, mean **0.081** |
+| pairwise phi, mean | **-0.000** |
+| pairwise phi, range | -0.140 to +0.310 |
+| pairs with abs(phi) >= 0.10 | **4 of 325 (1.2%)** |
+| pairs with abs(phi) >= 0.20 | 1 of 325 (0.3%) |
+
+**The labels are near-independent.** The single genuinely linked pair is `mentions_law` with `mentions_politics` at phi +0.310 (both fire in 1.3% of windows); next is
+`mentions_education` with `mentions_science` at +0.171. Everything else is at noise level.
+
+phi is used rather than Jaccard because Jaccard on rare events lies: `is_a_question` and `is_a_request` share a Jaccard of **0.393** but a phi of only **+0.100**, which is
+the base-rate effect and not a real dependency.
+
+**What this settles.** The concept-honesty gap is **not** explained by overlapping labels. The label set is statistically separable, so the limit lies in the layer or the
+targets, not in the definitions or the data. That removes the cheapest excuse and points the next experiment at the architecture - which is the decision this measurement
+was for. Artefact: `lens/runs/chat/CONCEPT-OVERLAP.json`, tool `lens/scripts/concept_overlap_wide.py`.
