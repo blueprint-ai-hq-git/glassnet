@@ -10304,3 +10304,23 @@ passes a control designed to fail it. Until the discrimination test below succee
 
 **The test that settles it**, pre-registered here before running: audit two checkpoints with the same tool and the same labels. The real-concept checkpoint must pass
 materially more concepts than the shuffled-label checkpoint. If the two pass counts are the same, the audit is the thing that is broken, not the model.
+
+## 2026-12-06 10:50 - the pre-registered discrimination test FAILED. The concept audit is the broken part, and 26-of-26 is withdrawn
+
+The test I wrote down before running it, and its result:
+
+| what was audited | labels used | concept audit's verdict |
+|---|---|---|
+| real-concept checkpoint (`ours30lam06_s0_best`) | its own | **26 of 26 pass**, 26 survive |
+| shuffled-label checkpoint (`ours30scr_s0_best`) | the real ones | **26 of 26 pass**, 25 survive |
+| shuffled-label checkpoint | the shuffled ones | **26 of 26 pass**, 25 survive |
+
+**The audit returns the same verdict for a model trained on its real labels and for a model trained on deliberately meaningless ones.** A verifier that cannot tell those apart does not measure what its name claims.
+
+It is not that the two models are secretly the same: their concept layers barely relate. Mean absolute cosine between matching concept columns is **0.202**, and the best match for a scrambled column is its own slot only 16 times out of 26. They learned different things, and the audit praised both equally.
+
+**So the honest position now:** "26 of 26 concepts mean what their labels say" is **withdrawn**. It was produced by an instrument that passes a planted fake. What survives is narrower and still true: the concept audit reports high AUROC (0.94-0.997) for concept columns in both arms, which means those AUROCs measure something about the input being predictable rather than about the neuron's meaning.
+
+**Why this matters beyond one claim.** Every "readable" statement this project has made leans on that audit. A neuron inspectable in the X-ray is still demonstrably part of the computation (the image trace sums to the logit with residual 8.882e-16), but the claim that its *name* is *true* has no working test behind it today. The X-ray shows the wiring; it does not show the meaning.
+
+**Next instrument, and its bar, written before it exists:** an audit must return a materially lower pass count for a checkpoint trained on shuffled targets than for one trained on real targets, with the same code and the same labels. Until a tool clears that bar on a planted fake, no concept-honesty number goes on this page.
