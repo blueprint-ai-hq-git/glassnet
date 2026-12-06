@@ -10497,3 +10497,21 @@ On average **16 of the 42 concepts carry any positive contribution at all** in a
 mass is spread thin over the tail, which is exactly what the residual in the X-ray shows rather than hides.
 
 Source: measured this run against `lens/runs/chat/ours30wide_s0_best.npz`; the numbers above come from the printed contribution tables, not from an estimate.
+
+## 2026-12-06 16:50 - the honesty audit demonstrated failing: 26 of 26 real, 11 of 39 planted
+
+A checker nobody has seen fail is not evidence. So the same checkpoint was scored twice with the same instrument, changing only the definitions:
+`chat_concepts_wide.py` (each name defined by its own words) against `chat_concepts_wide_shuffled.py` (each name kept, but pointed at another concept's words).
+
+| | real labels | planted labels |
+|---|---|---|
+| names scored | 26 | 39 |
+| passing the 0.55 bar | **26 of 26** | **11 of 39** |
+| worst three | 0.683 (`is_a_question`) | **0.042** (`mentions_a_group`), 0.087 (`mentions_politics`), 0.271 (`mentions_the_user`) |
+
+Several planted names score **far below 0.5**, which is what a wrong definition looks like: the neuron is not merely uninformative about the label, it is informative in the *opposite* direction.
+
+**Calibration, stated rather than implied:** the audit is a **filter, not an oracle** - 11 of the 39 planted names still clear the bar, because some word lists overlap enough that a wrong mapping survives a 0.55
+threshold on 1,500 windows. What it demonstrably does is separate honest from planted labels by a wide margin, on identical data, at identical settings.
+
+Sources: `lens/runs/chat/v3/v3_wide_s0.json`, `lens/runs/chat/v3/v3_wide_s0_PLANTED.json`; planted module `lens/scripts/chat_concepts_wide_shuffled.py` (label swapping only, no training).
