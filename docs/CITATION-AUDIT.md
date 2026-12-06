@@ -24,13 +24,10 @@ Counted, not erased: annotating a sentence does not remove it from the total.
 | `README.md:126` | `LAM06-REPL-LOG.txt` |
 | `STATUS.md:146` | `history.jsonl` |
 | `STATUS.md:319` | `lens/scripts/run_routefix.sh` |
-| `STATUS.md:2450` | `wall_ab_grade.py` |
-| `STATUS.md:2459` | `verify_wall_ab_ckpt.py` |
 | `STATUS.md:2501` | `run_wall_ab.sh` |
 | `STATUS.md:2555` | `DATASCALE-20K-S2.txt` |
 | `STATUS.md:2590` | `DATASCALE-20K-S2-RESULT.md` |
 | `STATUS.md:2681` | `TIED-D512-EXT6.txt` |
-| `STATUS.md:2716` | `verify_wall_ab_ckpt.py` |
 | `STATUS.md:6117` | `config.json` |
 | `STATUS.md:6206` | `config.json` |
 | `STATUS.md:6477` | `run_rewarm_seed1.sh` |
@@ -103,11 +100,6 @@ Fixable by publishing the file (after the publish gate) or by marking the citati
 
 | document:line | cited file |
 |---|---|
-| `STATUS.md:2456` | `lens/scripts/check_public_cites.py` |
-| `STATUS.md:2481` | `lens/scripts/wall_ab_grade.py` |
-| `STATUS.md:2537` | `lens/scripts/verify_wall_ab_ckpt.py` |
-| `STATUS.md:2589` | `lens/scripts/datascale_grade.py` |
-| `STATUS.md:2589` | `lens/scripts/datascale_seed2_grade.py` |
 | `docs/EVIDENCE.md:75` | `docs/history/GRADER-P2-SIGN.md` |
 | `docs/PRIVACY-FIX-ALLOWLIST.md:11` | `tools/check_pii.py` |
 | `docs/RL-GROUP-SIZE.md:11` | `lens/scripts/launch_detached.sh` |
@@ -115,6 +107,6 @@ Fixable by publishing the file (after the publish gate) or by marking the citati
 ## Totals
 
 - dead and silent (the worst case, nobody warns the reader): **0**
-- dead but documented at the point of use: **77**
-- private to the working tree: **8**
-- total citations a reader cannot open: **85**
+- dead but documented at the point of use: **74**
+- private to the working tree: **3**
+- total citations a reader cannot open: **77**

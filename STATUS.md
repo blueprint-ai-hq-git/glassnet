@@ -1,15 +1,14 @@
 # Status
 
 > **Read this before trusting any number below.** This file is a running log, oldest entries first, accumulated over weeks. `tools/check_numbers.py` audits every
-> file reference in it: **85 citations cannot be opened by a reader**. Of those, **77 now say so at the point of use** (the sentence itself carries a "not retained"
-> note), **0 are still silent**, and **8 point at files that exist only in the maintainer's working tree**. Every one is indexed, line by line, in
-> `docs/CITATION-AUDIT.md`.
+> file reference in it: **77 citations cannot be opened by a reader**. Of those, **74 say so at the point of use** (the citing sentence carries a "not retained"
+> note), **0 are silent**, and **3 point at files that stay private on principle** - the PII checker contains the very strings it hunts, one shell launcher still
+> hardcodes a path, and one history file carries a personal service name the gate refuses. Every one is indexed in `docs/CITATION-AUDIT.md`.
 >
 > What that means for a reader: a number cited to a missing file is **unverifiable now** - not necessarily wrong, but not checkable from this repository. The
 > entries written since 2026-12-05 are held to the stricter rule: every one cites a published file, or says in the same sentence that it cannot be re-derived.
 >
 > This note is deliberately at the top rather than in a changelog, because a page that buries its own gap is the failure mode this project exists to avoid.
-
 ## Scoping my own claim: "about six epochs" is true of this recipe, not of the project
 
 I published that both exposure arms peak at epoch 6 and that ~6 epochs is the useful training length here, treating it as general.
