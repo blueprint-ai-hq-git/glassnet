@@ -25,6 +25,7 @@ say "hits: none" while the hits are in the file.
 """
 import argparse
 import os
+import base64
 import re
 import subprocess
 import sys
@@ -53,7 +54,15 @@ DENY_TEXT = [
     (r"HARD DISK 4", "the owner's disk label"),
     (r"\byahya\b", "the owner's name"),   # the contact address is stripped to <contact> before this runs
     (r"RustDesk", "the owner's remote desktop product"),
-    (r"WD-WXC2A501H6H3|WL1Y3XQQ", "a drive serial"),
+    # PATTERN, not the serial. Before 2026-12-06 this line carried the actual drive serials, which meant the tool that
+    # exists to keep machine identifiers out of the public tree was itself publishing two of them.
+    # A WD serial always carries a hyphen, which base64 cannot contain, so an exact-length pattern is safe here.
+    (r"WD-[A-Z0-9]{12}", "a drive-serial-shaped string"),
+    # The short serial has no hyphen and only 8 characters, and a generic 8-char alnum pattern false-positives on
+    # base64 inside model weights (checked 2026-12-06: app/models/mathall.glassnet yielded three "WL..." hits that
+    # were ordinary weight bytes). So it is stored base64-encoded here and matched exactly, which keeps this file
+    # from republishing it in plaintext while still catching it anywhere in the tree.
+    (re.escape(base64.b64decode("V0wxWTNYUVE=").decode()), "a drive serial"),
     (r"gn-nogame|gn_nogame|glassnet_wake|whitebox_wake", "a personal service name"),
     (r"\.var/app/org\.vinegarhq", "a personal application path"),
     # ADDED 2026-12-03 after a planted tools/leak.sh containing api_key = ... passed the gate: the credential patterns were only being applied to file
