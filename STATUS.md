@@ -10515,3 +10515,20 @@ Several planted names score **far below 0.5**, which is what a wrong definition 
 threshold on 1,500 windows. What it demonstrably does is separate honest from planted labels by a wide margin, on identical data, at identical settings.
 
 Sources: `lens/runs/chat/v3/v3_wide_s0.json`, `lens/runs/chat/v3/v3_wide_s0_PLANTED.json`; planted module `lens/scripts/chat_concepts_wide_shuffled.py` (label swapping only, no training).
+
+## 2026-12-06 17:02 - the widened result reproduces from its checkpoint file alone
+
+`lens/scripts/verify_chat.py` rebuilds a chat model from its `.npz` with no training state, no history file and no environment beyond the data, then re-measures accuracy:
+
+```
+checkpoint        ours30wide_s0_best.npz
+architecture      V=6256  D=256  W=64  concepts=42  params=2,558,714
+held-out windows  7,130 x 64
+recomputed masked 0.6389  (3,820 of 5,979 assistant positions)
+trainer's best    63.89% at epoch 29
+```
+
+**Difference: 0.0000.** So the number does not depend on the training loop that produced it - it is a property of the file. The checkpoint is also the ordinary
+`_best.npz` kind the project already publishes, 2.56M parameters, comfortably under the size limit, and every weight is a matrix a human can read out with `lens/xray.py`.
+
+Source: `lens/runs/chat/ours30wide_s0_best.npz` + `lens/scripts/verify_chat.py`, run this session.
