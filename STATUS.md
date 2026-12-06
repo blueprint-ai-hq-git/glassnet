@@ -10399,3 +10399,28 @@ neuron nameable is also doing work the model needs.
 
 The published three-seed figure stays **55.56% +/-0.27** (final epochs). The rebuild's 55.69 row is seed 1's *best* checkpoint rather than its final, which is why the
 two means differ by 0.12 points; both are recorded, neither is substituted for the other.
+
+## 2026-12-06 12:50 - the honesty table is now three seeds: 25 of 25 names in all six runs, and the penalty strengthens the weakest names
+
+Every arm audited with v3 on every seed - the tool that fails a planted fake - on 1500 held-out windows with the same independent label definitions:
+
+| arm | seed 0 | seed 1 | seed 2 |
+|---|---|---|---|
+| full honesty (`lam_concept` 0.6) | 25 of 25 | 25 of 25 | 25 of 25 |
+| plain control (0.3) | 25 of 25 | 25 of 25 | 25 of 25 |
+
+**So the pass count does not distinguish the arms at all** - both are fully honest by this measure. What the penalty buys shows up in the *strength* of the weakest names,
+and that replicates across all three seeds:
+
+| name | full honesty (0.6) | plain control (0.3) | difference |
+|---|---|---|---|
+| `is_a_question` | 0.639 ±0.018 | 0.603 ±0.011 | **+0.036** |
+| `is_a_request` | 0.642 ±0.017 | 0.603 ±0.018 | **+0.039** |
+| `is_uncertain` | 0.919 ±0.020 | 0.794 ±0.037 | **+0.125** |
+
+Dearth of failures, plenty of margin. The honest sentence is: **concept targets at 0.6 do not make more neurons honest, they make the marginal ones measurably more
+honest** - 0.04 AUROC on the two hardest names and 0.13 on `is_uncertain`, consistently, three seeds, spread under 0.04.
+
+This also kills the last survivor of the retired audit's story. It had reported "25 of 26 in the control versus 26 of 26 at full honesty", implying one extra honest neuron;
+the real effect is no extra neurons and a stronger tail. Sources: `lens/runs/chat/V3-AUDIT-3SEED.json`, per-seed JSON from
+`lens/scripts/audit_concept_names_v3.py`.

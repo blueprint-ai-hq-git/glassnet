@@ -113,8 +113,8 @@ labels.
 
 | arm | concept penalty | test accuracy (3 seeds unless noted) | concepts that mean what their label says |
 |---|---|---|---|
-| plain control | 0.3 | **59.02% ±0.57** (3 seeds) | **25 of 25** names by v3 (seed 0); penalty buys +0.038 AUROC on the weakest name |
-| full honesty | 0.6 | **55.56% ±0.27** (3 seeds) | **25 of 25** names, seed 0, by the one audit that fails a planted fake (v3) |
+| plain control | 0.3 | **59.02% ±0.57** (3 seeds) | **25 of 25** names in all 3 seeds; `is_uncertain` 0.794 vs 0.919 |
+| full honesty | 0.6 | **55.56% ±0.27** (3 seeds) | **25 of 25** names in all 3 seeds; weakest names +0.04 AUROC over the control |
 | maximum honesty | 1.0 | 52.02% (1 seed) | 26 of 26 (1 seed audited) |
 
 **Full concept honesty costs 3.46 points, and 2.72 of that comes back**: the same penalty applied to shuffled targets costs 6.17 points, so the real names are
