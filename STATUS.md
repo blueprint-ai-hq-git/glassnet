@@ -10447,3 +10447,36 @@ the base-rate effect and not a real dependency.
 **What this settles.** The concept-honesty gap is **not** explained by overlapping labels. The label set is statistically separable, so the limit lies in the layer or the
 targets, not in the definitions or the data. That removes the cheapest excuse and points the next experiment at the architecture - which is the decision this measurement
 was for. Artefact: `lens/runs/chat/CONCEPT-OVERLAP.json`, tool `lens/scripts/concept_overlap_wide.py`.
+
+## 2026-12-06 15:48 - SEED 0 of the widened concept bottleneck: 63.81%, and the names got sharper, not looser
+
+**One seed. Not a claim yet** - seeds 1 and 2 were pre-registered and are training now. Recording it because the size of the movement changes what to do next.
+
+| arm (seed 0, 30 epochs, by-position) | result |
+|---|---|
+| 26 concept slots, `lam_concept 0.6` | 55.49% |
+| **43 concept slots, `lam_concept 0.6`** | **63.81%** (best 63.89% at epoch 29) |
+| plain control, `lam_concept 0.3`, three-seed mean | 59.02% ±0.57 |
+| plain control, best single seed | 59.47% |
+
+One knob changed between rows 1 and 2 - the concept support floor, 0.005 to 0.0005, which keeps **42 of 43 defined concepts instead of 26**. Everything else identical:
+same data, window 64, d256, batch 32, `lam_concept 0.6`, relgrad 0.4, seed 0.
+
+**+8.32 points** against the 26-slot arm on the same seed, and **+4.34** against the plain control's best single seed - the readable arm is now ahead of the plain one, a reversal of the earlier
+-3.46 point deficit.
+
+And the honesty did not pay for it. The v3 audit (`lens/scripts/audit_concept_names_v3.py`, the version that fails a planted fake) scores every name it can test:
+
+| name | 26 slots | 43 slots |
+|---|---|---|
+| `is_a_question` | 0.639 | **0.683** |
+| `is_a_request` | 0.642 | **0.684** |
+| `is_a_list` | - | 0.870 |
+| names passing the 0.55 bar | 25 of 25 | **26 of 26** |
+
+**Careful about what that 26 means:** of the 42 concept columns, only **26 had occurrences in the 1,500-window audit sample**; the other 16 were skipped for having nothing to test.
+So the honest sentence is "every name with anything to test still passes, and the weakest two got sharper", **not** "all 42 concepts are honest" - that is untested.
+
+Sources: `lens/runs/chat/ours30wide_s0_history.jsonl` line 30, `lens/runs/chat/WIDEALL-LOG.txt` (BAR 57.0 -> PASS at 2026-12-06 15:34:15),
+`lens/runs/chat/v3/v3_wide_s0.json`. Pre-registered bar for the claim itself: `GPU-QUEUE.txt` entry 3 - three-seed mean >= 57.0% **and** every seed beating its own 26-slot
+counterpart (55.49 / 55.33 / 55.86).
