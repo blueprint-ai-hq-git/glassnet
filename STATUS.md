@@ -10324,3 +10324,36 @@ It is not that the two models are secretly the same: their concept layers barely
 **Why this matters beyond one claim.** Every "readable" statement this project has made leans on that audit. A neuron inspectable in the X-ray is still demonstrably part of the computation (the image trace sums to the logit with residual 8.882e-16), but the claim that its *name* is *true* has no working test behind it today. The X-ray shows the wiring; it does not show the meaning.
 
 **Next instrument, and its bar, written before it exists:** an audit must return a materially lower pass count for a checkpoint trained on shuffled targets than for one trained on real targets, with the same code and the same labels. Until a tool clears that bar on a planted fake, no concept-honesty number goes on this page.
+
+## 2026-12-06 11:05 - solved: the concept audit was measuring the wrong thing, and v3 passes its negative test
+
+Two tools failed today before one worked, and the failures are worth more than the success.
+
+**Why v1 and v2 could not fail.** Both scored a concept column against the label stored *beside it in the
+checkpoint*. When I permuted the concept definitions for the control arm, the checkpoint stored the permuted ids
+beside the original names - only **1 of 26 slots kept its original ids**, while **all 26 names stayed the same**.
+So every column still matched the ids filed next to it, and both tools scored 26 of 26 for a model whose names no
+longer described its neurons. My control was also void as a name test for the same reason: it permuted the ids and
+the training targets together, so it never tested the pairing between a name and a meaning.
+
+**What v3 does differently.** It takes the definition of a name from the concept module - the words a human means
+by "is_a_question" - **not** from the checkpoint, then asks whether the column carrying that name detects those
+words. Identical data, identical label definitions, both checkpoints:
+
+| checkpoint | names whose neuron detects what the name means (AUROC >= 0.55) |
+|---|---|
+| real concept targets | **25 of 25** (1 name skipped: no occurrences in the sample) |
+| names detached from ids | **5 of 25** |
+
+That is the separation the earlier tools could not produce, so `lens/scripts/audit_concept_names_v3.py` is the
+first concept audit here that **passes its own negative test**. Weakest names in the real checkpoint are
+`is_a_question` at 0.627 and `is_a_request` at 0.638 - the same two that have looked weak all along, now measured
+against an independent definition rather than against their own filing.
+
+**What this restores, and what it does not.** The concept-honesty claim returns as **25 of 25 measured names,
+seed 0, 1500 held-out windows, one checkpoint** - established by an instrument that fails a planted fake. It is
+not yet 26 of 26, it is not yet three seeds, and the earlier 26-of-26 number is explicitly retired because the
+tool that produced it could not have failed.
+
+The shuffled-label checkpoint now has a second use: it is the permanent planted fake for v3, and it stays in the
+tree for exactly that purpose.
