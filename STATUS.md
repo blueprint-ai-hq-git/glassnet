@@ -10480,3 +10480,20 @@ So the honest sentence is "every name with anything to test still passes, and th
 Sources: `lens/runs/chat/ours30wide_s0_history.jsonl` line 30, `lens/runs/chat/WIDEALL-LOG.txt` (BAR 57.0 -> PASS at 2026-12-06 15:34:15),
 `lens/runs/chat/v3/v3_wide_s0.json`. Pre-registered bar for the claim itself: `GPU-QUEUE.txt` entry 3 - three-seed mean >= 57.0% **and** every seed beating its own 26-slot
 counterpart (55.49 / 55.33 / 55.86).
+
+## 2026-12-06 16:34 - how much must a human read? Seven named lines, not forty-two
+
+The readable arm answers through 42 concept columns, so the obvious objection is that no human will read 42 numbers per answer. Measured on 20 held-out windows
+using the X-ray's full decomposition (`lens/xray.py --full`, contributions sorted by size):
+
+| to account for | median concepts a reader must look at | range |
+|---|---|---|
+| half of the answer's positive contribution mass | **3** | 1 to 4 |
+| 90% of it | **7** | 2 to 10 (mean 6.5) |
+
+On average **16 of the 42 concepts carry any positive contribution at all** in a given window, so most of the layer is silent and the reader's list is short.
+
+**The honest sentence:** "a reader needs about seven named concepts to account for nine-tenths of any answer" - not "the model is small", and not "42 concepts is fine". The remaining
+mass is spread thin over the tail, which is exactly what the residual in the X-ray shows rather than hides.
+
+Source: measured this run against `lens/runs/chat/ours30wide_s0_best.npz`; the numbers above come from the printed contribution tables, not from an estimate.
