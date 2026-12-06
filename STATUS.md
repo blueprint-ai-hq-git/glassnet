@@ -10585,3 +10585,19 @@ residual of 1e-15. It is **not** true *across* checkpoints: you cannot copy a co
 The reproducible object is the **name and the behaviour it names**, not the numbers underneath it. Anyone editing wires must re-read the checkpoint they are editing.
 
 Source: `ours30wide_s0_best.npz` vs `ours30wide_s1_best.npz`, measured this session; audits `lens/runs/chat/v3/v3_wide_s0.json`, `v3_wide_s1.json`.
+
+**The gain is not a convergence-speed artefact (measured 2026-12-06 19:48).** Epoch-by-epoch, mean over the three seeds, 42-slot against 26-slot:
+
+| epoch | 42 slots | 26 slots | gain |
+|---|---|---|---|
+| 3 | 33.24% | 29.97% | +3.27 |
+| 5 | 40.52% | 35.33% | +5.18 |
+| 10 | 51.75% | 44.15% | +7.59 |
+| 15 | 57.67% | 49.31% | +8.36 |
+| 20 | 60.99% | 52.02% | **+8.98** |
+| 24 | 62.66% | 53.77% | +8.89 |
+| 28 | 63.43% | 55.20% | +8.22 |
+| 30 | 63.42% | 55.56% | +7.86 |
+
+The widened arm is ahead from the **earliest** epoch and widens its lead through training, so it is not merely reaching the same place faster. The honest nuance is that the gap
+**peaks around epoch 20 (+8.98) and narrows to +7.86 by epoch 30** as the 26-slot arm keeps climbing - the published figure is the epoch-30 number, since that is the budget both arms were given.
