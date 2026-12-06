@@ -10565,3 +10565,23 @@ So "+8.32 points from one knob" is more honestly "+8.32 points at **+16.5% capac
 26 concepts with width raised 256 -> 302, which predicts **2,560,778 parameters (+0.08%** against the 43-slot arm), and the script refuses to read a verdict if the achieved
 count drifts past 1%. Readings fixed in advance: **>=61.0%** means capacity explains the gain and the widening claim gets reframed; **<=57.5%** means the concept definitions
 themselves carry it. Anything between is inconclusive. Source: `lens/scripts/run_wide_matched.sh`, `GPU-QUEUE.txt` entry 4.
+
+## 2026-12-06 19:03 - what survives between runs, and what does not: names hold, weights do not
+
+Two independently trained copies of the same 43-slot arm (seed 0, seed 1), compared wire by wire on the same 42 concept names:
+
+| quantity | cosine between the two runs |
+|---|---|
+| a concept's input weights (`concept.W`, 16,384 dims) | **+0.001** |
+| a concept's weights into the word layer (`answer.W` row) | **+0.242** |
+| the per-word answer bias (`answer.b`) | **+0.854** (correlation) |
+| within-model self-check (should be exactly 1) | 1.000 |
+
+So the **input side is orthogonal between runs**: two models that both pass the honesty audit - **26 of 26** names in each, `is_a_question` 0.683 and 0.700 - arrive at their
+concepts through completely different weight directions. Only the word-level output is nearly reproduced.
+
+**What this means for the promise on this page.** "You can edit the wiring" is true *within* a checkpoint: the X-ray reads that file exactly, contribution by contribution, to a
+residual of 1e-15. It is **not** true *across* checkpoints: you cannot copy a concept's input weights from one run into another and expect it to mean the same thing.
+The reproducible object is the **name and the behaviour it names**, not the numbers underneath it. Anyone editing wires must re-read the checkpoint they are editing.
+
+Source: `ours30wide_s0_best.npz` vs `ours30wide_s1_best.npz`, measured this session; audits `lens/runs/chat/v3/v3_wide_s0.json`, `v3_wide_s1.json`.
