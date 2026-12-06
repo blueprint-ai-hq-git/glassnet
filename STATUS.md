@@ -10532,3 +10532,17 @@ trainer's best    63.89% at epoch 29
 `_best.npz` kind the project already publishes, 2.56M parameters, comfortably under the size limit, and every weight is a matrix a human can read out with `lens/xray.py`.
 
 Source: `lens/runs/chat/ours30wide_s0_best.npz` + `lens/scripts/verify_chat.py`, run this session.
+
+### 2026-12-06 17:32 - seed 1 of the widened arm: 63.09%, audit 26 of 26 (two of three seeds)
+
+| seed | widened (43 slots) | its 26-slot counterpart | difference |
+|---|---|---|---|
+| 0 | **63.81%** (best 63.89) | 55.49% | **+8.32** |
+| 1 | **63.09%** (best 63.51) | 55.33% | **+7.76** |
+| 2 | running, epoch 2 of 30 | 55.86% | - |
+
+Two-seed mean **63.45%** against a two-seed counterpart mean of **55.41%**. The honesty audit passes on the second seed too - **26 of 26** names - with
+`is_a_question` 0.683 / **0.700** and `is_a_request` 0.684 / 0.663 across the two seeds.
+
+Still **two of three**: the pre-registered bar for the claim itself (`GPU-QUEUE.txt` entry 3) requires a three-seed mean >= 57.0% **and** every seed beating its own counterpart.
+Both conditions hold so far; the third seed decides. Sources: `lens/runs/chat/ours30wide_s1_history.jsonl` line 30, `lens/runs/chat/v3/v3_wide_s1.json`.
