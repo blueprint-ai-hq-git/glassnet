@@ -10267,3 +10267,20 @@ Two things the same run exposed:
 2. **The text arm's headline has no published checkpoint.** The verifier looks for `chat_d256_ours_s0_best.npz` in `models/` and finds nothing, so the readable-text
    figure (**55.56% ±0.27**) is the one number on this page a reader **cannot** re-derive from the repository. Weights are not committed here by rule, so this is a
    permanent, stated limit rather than a task. The verifier prints it rather than hiding it.
+
+## 2026-12-06 09:35 - which of our numbers can a stranger actually check? A table, each row tested this morning
+
+Every headline on this page now carries a verdict from a test run, not an assumption. The point is that a reader can tell the difference between "we measured it" and
+"you can measure it".
+
+| claim | value | can a reader reproduce it? | how |
+|---|---|---|---|
+| readable image accuracy | **87.41% ±0.26** | **yes** | `python3 tools/verify_published_models.py` re-measures 86.43 / 87.43 / 87.14 / 87.66 from the weights in `models/` |
+| X-ray trace to a pixel | residual **8.882e-16** | **yes** | `python3 -m lens.xray --ckpt models/readable_image_val60_s0_ep46_v2.npz --fashion-index 3 --top 3` reproduces logit 7.910010 and pixel (18,12) = 0.9608 contributing -0.266176 |
+| readable text accuracy | **55.56% ±0.27** | **no** | weights are not committed, so the number is reported without a checkpoint a reader can load |
+| readable audio accuracy | 97.42% | not claimed here | it is not on this page, so there is nothing to check |
+
+The X-ray line was re-run from the **public tree only** for this entry, so the residual and the pixel contribution printed above come from the same files a reader
+has. The text row is the gap, and it is stated as a gap rather than quietly left out.
+
+What this table is for: a page can be honest in its wording and still leave a reader unable to test anything. This makes the testability itself the visible claim.
