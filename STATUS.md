@@ -10219,3 +10219,26 @@ The run's own words, `lens/runs/chat/LAM06-REPL-LOG.txt`:
 
 What this changes about the project: the readable text arm is no longer "expensive and unproven". It is **3.46 points behind a plain model of the same shape, with
 every one of its 26 middle neurons meaning what its label says** - and that gap is now measured three times rather than hoped for once.
+
+## 2026-12-06 08:40 - verified: our five-arm "ordering" of honest concept counts cannot be supported at 14 items
+
+The revived thinking round claimed one of our published sentences is an ordering across a quantity whose own noise is wider than the ordering. I recomputed it
+rather than accepting it, and it holds:
+
+| count out of 14 | exact 95% Clopper-Pearson | Wilson |
+|---|---|---|
+| 4 | [1.2, 8.1] | [1.6, 7.7] |
+| 5 | [1.8, 9.1] | [2.3, 8.6] |
+| 6 | [2.5, 10.0] | [3.0, 9.4] |
+| 8 | [4.0, 11.5] | [4.6, 11.0] |
+| 9 | [4.9, 12.2] | [5.4, 11.7] |
+
+**Every pair of those intervals overlaps.** Chi-square across the five counts is **2.688** with 4 degrees of freedom, **p = 0.6113** - my own recomputation matches
+the round's 2.688 / p = 0.611. And the smallest gap that exact 95% intervals can separate at 14 items is **8 neurons**, while the largest gap between our five arms is
+**5**. So the sequence 9 > 8 > 6 > 5 > 4 is **not supportable**, whichever way you test it.
+
+My own first two attempts at the interval computation were wrong (one returned [0, 0] for every count above five, the next inverted the upper bound). Both were caught
+because a width came out negative, and the third reproduces the independent figure to four decimals: 0.3514 against 0.3500 for the lower limit of 9 of 14.
+
+What this changes: the honest claim about those five arms is **"all five are indistinguishable at 14 concepts"**, not "each lever trades accuracy for honesty". The
+accuracy differences on the same images are resolvable (80.78 against 85.75 is z = +9.4); the concept-honesty counts are not. That distinction belongs on the page.
