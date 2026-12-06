@@ -10242,3 +10242,28 @@ because a width came out negative, and the third reproduces the independent figu
 
 What this changes: the honest claim about those five arms is **"all five are indistinguishable at 14 concepts"**, not "each lever trades accuracy for honesty". The
 accuracy differences on the same images are resolvable (80.78 against 85.75 is z = +9.4); the concept-honesty counts are not. That distinction belongs on the page.
+
+## 2026-12-06 09:10 - the published verifier was broken for a reader; fixed, and it re-measures the image line exactly
+
+A reader could not run `tools/verify_published_models.py`: it imported `image_concepts`, which was never published, so the page's claim that every figure is
+reproducible by that script was false as shipped. That module is now published (numpy only, no machine path) and the script runs end to end.
+
+**What it re-measures on the 10,000-image held-out split, from the weights in `models/` alone:**
+
+| checkpoint | re-measured |
+|---|---|
+| `readable_image_relu6_s0_ep24_v2.npz` | 86.43% |
+| `readable_image_val60_s0_ep46_v2.npz` | 87.43% |
+| `readable_image_val60_s1_ep59.npz` | 87.14% |
+| `readable_image_val60_s2_ep56.npz` | 87.66% |
+
+Those last three are the three-seed line the page quotes: mean **87.41% ±0.26**, which is exactly the published figure. The image numbers are therefore not
+"trust us" numbers - any reader can rebuild them.
+
+Two things the same run exposed:
+
+1. The older checkpoints without the `_v2` suffix are **refused** by the tool ("does not declare patch_relu, so its architecture cannot be rebuilt"), which is
+   the behaviour we want: a model file that cannot describe itself does not get measured.
+2. **The text arm's headline has no published checkpoint.** The verifier looks for `chat_d256_ours_s0_best.npz` in `models/` and finds nothing, so the readable-text
+   figure (**55.56% ±0.27**) is the one number on this page a reader **cannot** re-derive from the repository. Weights are not committed here by rule, so this is a
+   permanent, stated limit rather than a task. The verifier prints it rather than hiding it.
