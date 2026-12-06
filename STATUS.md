@@ -10551,3 +10551,17 @@ Both conditions hold so far; the third seed decides. Sources: `lens/runs/chat/ou
 The only differences are `--out` (a filename) and `--seed` (a loop variable against a literal), i.e. bookkeeping, not model configuration. The single substantive change is the
 concept-definition module: the 26-slot arm loads the default `chat_concepts_wide` (floor 0.005, 26 kept of 43), the widened arm loads `chat_concepts_wide_all` (floor 0.0005,
 42 kept). Same trainer file, same data, same window, same `lam_concept 0.6`, same optimiser settings.
+
+**A confound in my own headline, found 2026-12-06 18:35 - the widening is also a capacity change.** The 43-slot arm does not only change which concepts
+exist; it carries **more parameters**:
+
+| arm | parameters |
+|---|---|
+| 26 concept slots | 2,196,458 |
+| 43 concept slots | **2,558,714** |
+| difference | **+362,256 (+16.49%)** - `concept.W` +262,144, `answer.W` +100,096, `concept.b` +16 |
+
+So "+8.32 points from one knob" is more honestly "+8.32 points at **+16.5% capacity**" until the two are separated. A control was pre-registered **before** it existed:
+26 concepts with width raised 256 -> 302, which predicts **2,560,778 parameters (+0.08%** against the 43-slot arm), and the script refuses to read a verdict if the achieved
+count drifts past 1%. Readings fixed in advance: **>=61.0%** means capacity explains the gain and the widening claim gets reframed; **<=57.5%** means the concept definitions
+themselves carry it. Anything between is inconclusive. Source: `lens/scripts/run_wide_matched.sh`, `GPU-QUEUE.txt` entry 4.
