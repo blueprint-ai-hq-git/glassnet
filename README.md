@@ -104,7 +104,37 @@ can check to six decimal places. This repository is the honest record of what th
 
 
 
+## The readable text model now beats the plain one: 63.42% +/-0.36 against 59.02% +/-0.57
+
+For weeks the honest headline on this page was "full concept honesty costs 3.46 points". **That is no longer the measured state.** Keeping the same `lam_concept 0.6`
+penalty, the same architecture, the same data and the same 30-epoch budget, and changing only the concept support floor (0.005 -> 0.0005) so that **42 of the 43 defined
+concepts are kept instead of 26**, three seeds give:
+
+| seed | 42-slot arm (final epoch) | its 26-slot counterpart | paired difference |
+|---|---|---|---|
+| 0 | **63.81%** (best 63.89) | 55.49% | **+8.32** |
+| 1 | **63.09%** (best 63.51) | 55.33% | **+7.76** |
+| 2 | **63.36%** (best 63.36) | 55.86% | **+7.50** |
+| **mean** | **63.42% +/-0.36** | 55.56% +/-0.27 | **+7.86** |
+
+Against the plain control's three-seed mean of **59.02% +/-0.57**, the readable arm is **+4.40 points ahead** - the sign of the earlier comparison has reversed.
+Every seed also beats its own 26-slot counterpart, which was the pre-registered condition, and the honesty audit passes in **all three seeds: 26 of 26** names that
+have anything to test (`is_a_question` 0.683 / 0.700 / 0.644).
+
+**The caveat that keeps this honest, in the same breath:** the 42-slot arm also carries **16.49% more parameters** (2,558,714 against 2,196,458 - `concept.W` +262,144,
+`answer.W` +100,096). A **capacity-matched control** was pre-registered before it existed: 26 concepts with width raised 256 -> 302, predicting **2,560,778 parameters
+(+0.08%)**, with the readings fixed in advance (>=61.0% means capacity explains the gain, <=57.5% means the names carry it). **Until that control runs, the correct
+sentence is "7.86 points at 16.5% more parameters", not "7.86 points from naming alone."**
+
+Sources: `lens/runs/chat/ours30wide_s{0,1,2}_history.jsonl` (line 30 of each), `WIDEALL-REPL-LOG.txt` (three-seed verdict at 2026-12-06 19:25),
+`lens/runs/chat/v3/v3_wide_s{0,1,2}.json`. Readability at this size: a reader needs a median of **7 named concepts** to account for 90% of an answer, and the X-ray
+reproduces the model's own logit to **-3.553e-15**.
+
+---
+
 ## What readability actually costs, measured: 3.61 points, with every concept honest
+
+> **Superseded 2026-12-06:** this section records the state before the concept layer was widened to 42 slots. The measured line above (63.42% +/-0.36) replaces the 3.46-point cost as the current result; the 3.46 figure remains here as history, not as the headline.
 
 The question this project exists to answer is not "is it transparent" but **what do you give up for it**, and that is now a number rather than a hope.
 
