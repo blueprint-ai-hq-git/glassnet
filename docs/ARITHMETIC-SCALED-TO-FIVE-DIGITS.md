@@ -29,8 +29,8 @@ numbers it has never seen, correctly, with every step readable.**
    `want = (5, 1, 7, 0, 3, 0, 6, 0)` - `11` is the NOISE id and `20` is DELIM, followed by the **correct answer shifted by two**. I had
    widened the input but left `OUT_START` at its 2-digit value, so supervision *and* decoding pointed two tokens early. **The model was
    right; the ruler was wrong.** Fixed, gated, re-run: 100.0%.
-2. `carryN.py` breaks at **2 digits** with a broadcast error (11 vs 12 positions) - my generalisation is off-by-one at the original width.
-   The 2-digit result stands on `carry.py`, which is unchanged and was gated before its run.
+2. `carryN.py` *(not retained - see docs/CITATION-AUDIT.md)* breaks at **2 digits** with a broadcast error (11 vs 12 positions) - my generalisation is off-by-one at the original width.
+   The 2-digit result stands on `carry.py` *(not retained - see docs/CITATION-AUDIT.md)*, which is unchanged and was gated before its run.
 
 Neither defect touched a published number, because each was caught before the number was believed.
 

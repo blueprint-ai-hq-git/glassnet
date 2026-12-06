@@ -115,17 +115,36 @@ def main():
                  "These cannot be fixed by publishing anything: the artefact is gone, and the number it supported",
                  "cannot be re-derived. Editing the sentence that cites it is the only honest repair.", "",
                  "| document:line | cited file |", "|---|---|"]
-        dead = [x for x in missing if not os.path.exists(os.path.join(PRIV, x[2]))]
+        dead_all = [x for x in missing if not os.path.exists(os.path.join(PRIV, x[2]))]
         priv = [x for x in missing if os.path.exists(os.path.join(PRIV, x[2]))]
+        # a citation the page itself marks as "not retained" is a DOCUMENTED gap, not an erased one:
+        # it must still be COUNTED, so that annotating a sentence can never improve this number.
+        def _documented(rel, ln):
+            try:
+                line = open(os.path.join(os.getcwd(), rel)).read().splitlines()[ln - 1]
+            except Exception:
+                return False
+            return "not retained - see docs/CITATION-AUDIT.md" in line
+        dead_silent = [x for x in dead_all if not _documented(x[0], x[1])]
+        dead_doc = [x for x in dead_all if _documented(x[0], x[1])]
+        dead = dead_silent
         for rel, ln, tok in dead:
+            lines.append("| `%s:%d` | `%s` |" % (rel, ln, tok))
+        lines += ["", "## Documented gaps - the page itself says this file was not retained", "",
+                  "Counted, not erased: annotating a sentence does not remove it from the total.", "",
+                  "| document:line | cited file |", "|---|---|"]
+        for rel, ln, tok in dead_doc:
             lines.append("| `%s:%d` | `%s` |" % (rel, ln, tok))
         lines += ["", "## Private citations - the file exists only in the working tree", "",
                   "Fixable by publishing the file (after the publish gate) or by marking the citation private.", "",
                   "| document:line | cited file |", "|---|---|"]
         for rel, ln, tok in priv:
             lines.append("| `%s:%d` | `%s` |" % (rel, ln, tok))
-        lines += ["", "## Totals", "", "- dead: **%d**" % len(dead), "- private: **%d**" % len(priv),
-                  "- total missing: **%d**" % len(missing), ""]
+        lines += ["", "## Totals", "",
+                  "- dead and silent (the worst case, nobody warns the reader): **%d**" % len(dead_silent),
+                  "- dead but documented at the point of use: **%d**" % len(dead_doc),
+                  "- private to the working tree: **%d**" % len(priv),
+                  "- total citations a reader cannot open: **%d**" % len(missing), ""]
         open(a.write_report, "w").write("\n".join(lines))
         print("wrote %s (dead %d, private %d)" % (a.write_report, len(dead), len(priv)))
     if a.strict and missing:

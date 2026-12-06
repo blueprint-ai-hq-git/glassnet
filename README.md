@@ -122,8 +122,8 @@ labels.
 All three 0.6 seeds finished: **55.49%**, **55.33%**, **55.86%** - mean **55.56% ±0.27**, a spread of half a point across three independent runs, on top of every
 concept passing the audit in each one. The pre-registered bar was a three-seed mean of at least **54.49%**; it cleared by a full point, so the figure stands as measured.
 
-Sources: `lens/runs/chat/ours30lam06_s0_history.jsonl`, `ours30lam06_s1_history.jsonl`, `LAM06-REPL-LOG.txt` (field `val_asst_acc`); concept robustness from the
-audit SUMMARY lines in the same log: `LAM06-LOG.txt` for seed 0, `LAM06-REPL-LOG.txt` line 221 for seed 1 (both read
+Sources: `lens/runs/chat/ours30lam06_s0_history.jsonl`, `ours30lam06_s1_history.jsonl`, `LAM06-REPL-LOG.txt` *(not retained - see docs/CITATION-AUDIT.md)* (field `val_asst_acc`); concept robustness from the
+audit SUMMARY lines in the same log: `LAM06-LOG.txt` *(not retained - see docs/CITATION-AUDIT.md)* for seed 0, `LAM06-REPL-LOG.txt` line 221 for seed 1 (both read
 "26 concepts, 26 pass the 0.55 bar, 26 of those survive resampling"). Seed 2's audit has not run yet, which is why the concept column is
 qualified the same way the accuracy column is. Detail and the pre-registered bar: `STATUS.md`.
 

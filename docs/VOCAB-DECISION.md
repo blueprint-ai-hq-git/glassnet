@@ -20,7 +20,7 @@ pieces       16,000  1,056,832     2.2729      0.2751       0.00%    +8.0% bits,
 
 ## What the whole dictionary thread now says
 1. The cap is real: `<unk>` is the model's first choice on 13.73% of positions, and on text from a different source
-   the word list destroys **23.01%** of tokens (`VOCAB-IS-A-CAP.md`).
+   the word list destroys **23.01%** of tokens (`VOCAB-IS-A-CAP.md` *(not retained - see docs/CITATION-AUDIT.md)*).
 2. Both ways of removing the cap cost accuracy-per-compute **in-domain**: the hybrid 2.8%, full pieces 8.0%
    (`TOKENS-VS-PIECES.md`, this file).
 3. Therefore: **keep the word list for the work we are doing**, which is in-domain chat. The coverage alternatives are

@@ -7,7 +7,7 @@ Reference points from `docs/history/PHASE2-ABLATION-CLOSED.md`: **A3 no rule lay
 
 ## A landmine found before the sweep could run
 
-`gates/phase2_train.py --K 12` (the value in the published VF0.10 `config.json`) **cannot work**: the model builds `--K` concept
+`gates/phase2_train.py --K 12` (the value in the published VF0.10 `config.json` *(not retained - see docs/CITATION-AUDIT.md)*) **cannot work**: the model builds `--K` concept
 neurons, but `glassnet.concepts.load()` always returns all **14** named concepts, so the joint loss dies with
 
 ```

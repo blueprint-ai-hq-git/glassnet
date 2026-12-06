@@ -51,7 +51,7 @@ A resume is now a true continuation on loss, accuracy and gradient norm. (`ema` 
 
 Any arm launched with `RESUME=...` **and** a bank was training a fresh bank while claiming to continue one. Eight runner scripts:
 
-`run_memchan.sh`, `run_memchan_sym.sh`, `run_memchan_sym_resume.sh`, `run_tgt_delay16.sh`, `run_td4_dose.sh`, `run_td4_extend.sh`, `run_td16_extend.sh`, `run_td4_resume8000.sh`
+`run_memchan.sh`, `run_memchan_sym.sh`, `run_memchan_sym_resume.sh`, `run_tgt_delay16.sh` *(not retained - see docs/CITATION-AUDIT.md)*, `run_td4_dose.sh`, `run_td4_extend.sh`, `run_td16_extend.sh`, `run_td4_resume8000.sh`
 
 - **Clean:** `td16` and `td4` resumed from a **bankless** base, so a fresh bank was correct there.
 - **Confounded:** `td16x` (from `td16 ep7000`) and `td4x` (from `td4 ep7000`) **wiped the bank those arms had just trained for 7000 steps**. So the

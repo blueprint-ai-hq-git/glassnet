@@ -53,7 +53,7 @@ from.
 The first pair arm is **void**: its concept list contained a duplicate ("last two tokens both punctuation" and "punctuation
 then punctuation" were the same test), so it had 11 distinct concepts named 12. The concept definitions now live in one
 module-level function, `pair_concepts()`, which the training script and every analysis tool import, so a drifting copy
-cannot happen again. The accepted run is `rules_pair2.npz` / `RULES-PAIR2.txt`.
+cannot happen again. The accepted run is `rules_pair2.npz` / `RULES-PAIR2.txt` *(not retained - see docs/CITATION-AUDIT.md)*.
 
 The analysis tool also had to learn to read the checkpoint's own concept names and refuse to score a model against a
 concept set it was not trained on - the first attempt crashed with an index error rather than silently mislabeling, which

@@ -1,7 +1,7 @@
 # First RL ladder: reward shaping does kill repetition, and then it kills the model (2026-11-11)
 
 All three arms start from `matched_d512_s0_best.npz`, same harness, same 2,000 steps, batch 256, lr 0.05, one decision
-per row. Predictions were written before the run (`RL-PREDICTIONS-2026-11-11.md`).
+per row. Predictions were written before the run (`RL-PREDICTIONS-2026-11-11.md` *(not retained - see docs/CITATION-AUDIT.md)*).
 
 ```
 arm   objective                                        argmax acc      token-in-window      ECE

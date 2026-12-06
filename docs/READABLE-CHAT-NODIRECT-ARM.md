@@ -3,7 +3,7 @@
 Date: 2026-11-14. Arms `nodirect_d512_s0` (direct pathway OFF) and its matched control `directctl_d512_s0` (direct pathway ON),
 both trained for 3 epochs, d512, seed 0, 600k windows of the full 294,225,090-token corpus. Predictions
 `lens/runs/NODIRECT-PREDICTIONS.txt` written BEFORE launch. Logs `logs/exposure/{nodirect,directctl}_d512_s0.log`,
-outputs `lens/runs/NODIRECT-ARM.txt`, `NODIRECT-CONTROL.txt`, `NODIRECT-EXPLAIN-CHECK.txt`, `NODIRECT-VS-CONTROL.json`.
+outputs `lens/runs/NODIRECT-ARM.txt`, `NODIRECT-CONTROL.txt`, `NODIRECT-EXPLAIN-CHECK.txt`, `NODIRECT-VS-CONTROL.json` *(not retained - see docs/CITATION-AUDIT.md)*.
 
 ## Why this ran
 

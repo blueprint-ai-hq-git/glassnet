@@ -26,7 +26,7 @@ CONCEPT-EXACT-100K-OFF       36   19   236.03x    81.6%   0.906   2.56e-01
 DECORR-SUPPLY-ctrl           36   19   236.04x    81.6%   0.906   2.56e-01
 ```
 
-Two arms in `lens/runs/` (`CONCEPT-RANK-ON.json`, `CONCEPT-RANK-OFF.json`) come from the **non-additive** path and are labelled here
+Two arms in `lens/runs/` (`CONCEPT-RANK-ON.json` *(not retained - see docs/CITATION-AUDIT.md)*, `CONCEPT-RANK-OFF.json`) come from the **non-additive** path and are labelled here
 as **not quotable**; they are kept, not deleted, so nobody re-derives them.
 
 ## What the invariant scale says, and the correction it forces

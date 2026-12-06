@@ -48,5 +48,5 @@ the honest price of shielding the copy path from language gradients without givi
   is still unbuilt. This result is the target that change has to beat, not a substitute for it.
 
 ## Reproduction
-Arms: `lens/scripts/run_keep_arms.sh` (seed 0), `run_keep_seeds.sh` (seeds 1-2), `run_keep_seeds2.sh` (seeds 3-4, predictions in the
+Arms: `lens/scripts/run_keep_arms.sh` (seed 0), `run_keep_seeds.sh` (seeds 1-2), `run_keep_seeds2.sh` *(not retained - see docs/CITATION-AUDIT.md)* (seeds 3-4, predictions in the
 header). Logs: `logs/keep/` and `logs/keep2/`. Checkpoints `keep_scoped_s*` / `keep_none_s*` in `lens/runs/chat/`.

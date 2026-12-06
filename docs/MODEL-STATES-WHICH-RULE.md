@@ -33,7 +33,7 @@ carries (2-8 digits, add and subtract), a choice between one, two and three item
 
 **Not established:** stating the cue is not reporting the act. A model could parrot the cue while picking a digit the cue did not ask for,
 and its "reason" would still look correct. The stronger claim - **the stated reason matches the digit it actually chose** - is queued as
-`run_cue_honesty.sh` and already running, with a four-rule version (larger/smaller/first/last) and a wider-input version behind it.
+`run_cue_honesty.sh` *(not retained - see docs/CITATION-AUDIT.md)* and already running, with a four-rule version (larger/smaller/first/last) and a wider-input version behind it.
 
 ## The honest state of the readable layer after today
 

@@ -33,5 +33,5 @@ outside, on the output: nothing beyond two tokens changes the prediction. The tw
 
 ## Corrected on the artifact
 
-`glassnet-scan-r9-recurrent`'s card no longer claims a 32-token window. It now reports **effective context: 2 tokens**, and `config.json` carries both the measured
+`glassnet-scan-r9-recurrent`'s card no longer claims a 32-token window. It now reports **effective context: 2 tokens**, and `config.json` *(not retained - see docs/CITATION-AUDIT.md)* carries both the measured
 `effective_context_tokens` and the `trainer_context_length` separately, so the trained length can never again be mistaken for what the model uses.

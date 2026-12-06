@@ -4,7 +4,7 @@ Date: 2026-11-14. Checkpoint audited: `runs/phase2_sweep/CLEAN14_A1p0/final_seed
 de-duplicated concepts, 32 rules). Tools written for this: `tools/rule_polarity_audit.py`,
 `tools/rule_effective_connectivity.py`, `tools/rule_implausibility_cause.py`. Predictions in
 `lens/runs/RULE-PLAUSIBILITY-PREDICTIONS.txt`. Raw output: `lens/runs/RULE-POLARITY-AUDIT.txt`,
-`RULE-EFFECTIVE-CONNECTIVITY.txt`, `RULE-IMPLAUSIBILITY-CAUSE.txt`.
+`RULE-EFFECTIVE-CONNECTIVITY.txt`, `RULE-IMPLAUSIBILITY-CAUSE.txt` *(not retained - see docs/CITATION-AUDIT.md)*.
 
 ## What was claimed before this run
 

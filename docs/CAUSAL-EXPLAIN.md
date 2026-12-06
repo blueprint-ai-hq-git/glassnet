@@ -67,5 +67,5 @@ gate, and it is measurable: a rule should name two concepts that plausibly co-oc
 that the concepts in a high-weight rule are not statistically independent in the data.
 
 ## Side fix: every run now keeps its own weights
-`train_rules.py` overwrote `lens/runs/rules_v1.npz` on every run, so the earlier configurations' weights were lost (their
+`train_rules.py` *(not retained - see docs/CITATION-AUDIT.md)* overwrote `lens/runs/rules_v1.npz` on every run, so the earlier configurations' weights were lost (their
 logs survive). It now writes `rules_<TAG>.npz` when `TAG` is set, and prints the path it wrote.

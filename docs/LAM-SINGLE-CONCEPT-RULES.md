@@ -3,7 +3,7 @@
 Date: 2026-11-14. Tool `gates/phase2_train.py`, alpha 1.0, de-duplicated 14-concept set, R=32, keep=3, 10 epochs, 3 seeds, no
 pruning floor (so the connectivity measured is what TRAINING produced, not what pruning imposed). Predictions written before the
 run in `lens/runs/LAM-CONCENTRATION-PREDICTIONS.txt`; raw output `lens/runs/LAM-CONCENTRATION.txt` and
-`LAM-CONCENTRATION-AUDIT.txt`.
+`LAM-CONCENTRATION-AUDIT.txt` *(not retained - see docs/CITATION-AUDIT.md)*.
 
 ## The prediction, and what happened instead
 

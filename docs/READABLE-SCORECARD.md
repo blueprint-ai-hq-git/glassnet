@@ -43,7 +43,7 @@ than a plain one. It is a **negative result** and it contradicts the intuition t
 - Zeroing the concept layer drops accuracy from 84.62% to **9.98%**; shuffling it drops it to **9.55%**, so the layer carries the work and the answer layer reads per-image
   content rather than the layer's average.
 - Every middle neuron is a formula a person can recompute by hand, and the model publishes them: `glassnet-readable-vision-21` on the Hub carries all 21 concept formulas in
-  `config.json` alongside the weights.
+  `config.json` *(not retained - see docs/CITATION-AUDIT.md)* alongside the weights.
 
 ## The honest one-line summary
 

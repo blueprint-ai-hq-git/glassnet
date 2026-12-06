@@ -2,8 +2,8 @@
 
 Date: 2026-11-14 20:05. `nodirect1024long_s0`: same readable configuration as `nodirect1024_d512_s0` (d1024, seed 0, 600k windows,
 full corpus, no direct pathway) with **18 epochs instead of 9**. Config-only change; predictions `lens/runs/READABLE-LONG-PREDICTIONS.txt`
-written before launch. Output `lens/runs/READABLE-LONG.txt`, `DIVERSITY-nodirect1024long_s0.json`,
-`READABLE-LONG-CONCEPT-HONESTY.txt`.
+written before launch. Output `lens/runs/READABLE-LONG.txt`, `DIVERSITY-nodirect1024long_s0.json` *(not retained - see docs/CITATION-AUDIT.md)*,
+`READABLE-LONG-CONCEPT-HONESTY.txt` *(not retained - see docs/CITATION-AUDIT.md)*.
 
 ## Result: more training improves every dimension, and it had not converged
 

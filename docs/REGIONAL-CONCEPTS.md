@@ -3,7 +3,7 @@
 Date: 2026-11-14. Tool `gates/phase2_train.py` with 12 new **per-region** concepts added to `glassnet/concepts.py`
 (`ink_TL/TR/BL/BR`, `hedge_*`, `vedge_*` - ink, horizontal-stripe and vertical-stripe measurements computed separately on each
 14x14 quadrant of the image, every one a named human-readable statistic). Predictions pre-registered in
-`lens/runs/REGIONAL-PREDICTIONS.txt`; output `REGIONAL-RESULTS.txt`, honesty `REGIONAL-AUDIT.txt`.
+`lens/runs/REGIONAL-PREDICTIONS.txt`; output `REGIONAL-RESULTS.txt` *(not retained - see docs/CITATION-AUDIT.md)*, honesty `REGIONAL-AUDIT.txt`.
 
 ## The pre-registered test
 

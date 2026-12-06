@@ -205,8 +205,8 @@ expected. For anything security or privacy related, open an issue on this reposi
 | `glassnet-d512-ext6-37pct` | **37.37%** (28.57% legacy by-id) | 15,567,566 | **https://huggingface.co/blueprint-ai-hq-main/glassnet-d512-ext6-37pct** |
 | `glassnet-d256-2m-24pct` | **24.20%** | 5,908,686 | **https://huggingface.co/blueprint-ai-hq-main/glassnet-d256-2m-24pct** |
 
-Each download contains `model.safetensors`, `config.json` (with the measured metrics, including the bad ones),
-`labels.json` for the concept-name tables, `LICENSE`, and an `examples/` folder with a loader and run
+Each download contains `model.safetensors`, `config.json` *(not retained - see docs/CITATION-AUDIT.md)* (with the measured metrics, including the bad ones),
+`labels.json` *(not retained - see docs/CITATION-AUDIT.md)* for the concept-name tables, `LICENSE`, and an `examples/` folder with a loader and run
 instructions. No `transformers` needed - `numpy` and `safetensors` are enough.
 
 **Context window is 32 tokens.** Roughly one short sentence. That is a hard limit of this training setup, not
@@ -388,7 +388,7 @@ two seeds:
 | `d=256`, 200,000 windows, seed 0 | **17.43%** | `lens/runs/DATASCALE-HONEST.txt:230` |
 | `d=256`, 20,000 windows, seed 1 | 12.79% | `lens/runs/WALL-AB.txt:850` |
 | `d=256`, 200,000 windows, seed 1 | **19.71%** | `lens/runs/DATASCALE-HONEST-s1.txt:262` |
-| `d=256`, 20,000 windows, seed 2 | 13.40% | `lens/runs/WALL-REP.txt:329` (reproduced exactly by `DATASCALE-20K-S2.txt`) |
+| `d=256`, 20,000 windows, seed 2 | 13.40% | `lens/runs/WALL-REP.txt:329` (reproduced exactly by `DATASCALE-20K-S2.txt` *(not retained - see docs/CITATION-AUDIT.md)*) |
 | `d=256`, 200,000 windows, seed 2 | **20.50%** | `lens/runs/DATASCALE-HONEST-s2.txt:256` |
 | `d=256`, **500,000** windows, seed 0 | **20.81%** | `lens/runs/DATASCALE-500K.txt:392` |
 | `d=256`, **2,000,000** windows, seed 0 | **21.29%** | `lens/runs/DATASCALE-2M.txt:1142` |

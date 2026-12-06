@@ -1,8 +1,8 @@
 # Status
 
 > **Read this before trusting any number below.** This file is a running log, oldest entries first, and it accumulated over weeks. `tools/check_numbers.py`
-> audits every file reference in it: at 2026-12-05 there are **73 citations to artefacts that no longer exist anywhere** and **14 to files that exist only in the
-> maintainer's working tree**. Those are indexed, line by line, in `docs/CITATION-AUDIT.md`.
+> audits every file reference in it: **85 citations cannot be opened by a reader**. Of those, **74 now say so at the point of use**, **3 are still silent**, and **8 point
+> at files that exist only in the maintainer's working tree**. Those are indexed, line by line, in `docs/CITATION-AUDIT.md`.
 >
 > What that means for a reader: a number cited to a missing file is **unverifiable now** - not necessarily wrong, but not checkable from this repository. The
 > entries written today (search for 2026-12-05) are held to the stricter rule: every one of them cites a published file, or says in the same sentence that it
@@ -143,7 +143,7 @@ comparable across the two runs; and the token diagnostic is one-pass, so this is
 
 **The log was destroyed by my own edit** - I modified the running shell script, bash re-read it at a shifted offset, ran a mangled command
 (`in_chat.py: command not found`, rc=127) and its redirect truncated the log. The numbers survived only because the trainer writes
-`history.jsonl` and per-epoch checkpoints; the entire table above is re-derived from that file. The 84-byte truncated log is archived,
+`history.jsonl` *(not retained - see docs/CITATION-AUDIT.md)* and per-epoch checkpoints; the entire table above is re-derived from that file. The 84-byte truncated log is archived,
 not deleted. **The 3-seed result is untouched** (29.11 mean, paired +3.88, equal data, shared schedule); what this shows is that d1024
 plateaus near 29-30 at this data, and whether d512 catches it is the exposure arm now running.
 
@@ -316,7 +316,7 @@ far outside plausible seed variation, but that side has no measured spread.
 
 ## And the ordering fix cannot be retrofitted
 
-`lens/scripts/run_routefix.sh` applied the fix, then tested itself: on a route-on checkpoint the direct term now reaches the output
+`lens/scripts/run_routefix.sh` *(not retained - see docs/CITATION-AUDIT.md)* applied the fix, then tested itself: on a route-on checkpoint the direct term now reaches the output
 and language accuracy collapses **14.75% -> 0.25%**, with zeroing `dmix` restoring exactly 14.75%. Cause: every route-on checkpoint
 has `dmix` frozen at initialisation (drift 0.0000), so including its term injects 8.4M untrained parameters. The script reverted
 itself and `model.py` is byte-identical to the backup. **The fix needs a retraining arm, not a patch.** The script's verdict line was
@@ -2447,7 +2447,7 @@ A wrong number is worse than a missing one, so these are listed with the correct
 | Architecture table added the proposed recurrent core and counted the tied embedding twice | published "7,081,122 parameters"; the shipped model prints **5,908,686**, so the count was overstated by 1,172,436 (19.8%) | `docs/EVIDENCE.md` |
 | Cost table added a stage labelled "runs 32x" exactly once | published 0.1446 ms/token; with the core counted the 32 times it runs, the same rows give 0.2283 ms | `docs/EVIDENCE.md` |
 | KV cache speedup "9.7x" had no run file behind it | only the prose figure existed (0.217 vs 2.115 ms, `docs/EVIDENCE.md`); the recorded micro-benchmark is **2.29x** (0.483 -> 0.211 ms/token, identical to 5.3e-06) | `lens/runs/KV-CACHE-MICRO.txt` |
-| `wall_ab_grade.py` P2 computed `on - off` but graded the pre-registered `off - on` band | the falsifier (`on - off < 0.5`) fired on a real 3.11 pp LOSS and called it "earns under 0.5 pp"; the -1.0..-6.0 band was unreachable, so a perfect result would still have printed "OUTSIDE". Numbers unchanged (-1.39 / -3.11), only the sentence was wrong | `docs/EVIDENCE.md` |
+| `wall_ab_grade.py` *(not retained - see docs/CITATION-AUDIT.md)* P2 computed `on - off` but graded the pre-registered `off - on` band | the falsifier (`on - off < 0.5`) fired on a real 3.11 pp LOSS and called it "earns under 0.5 pp"; the -1.0..-6.0 band was unreachable, so a perfect result would still have printed "OUTSIDE". Numbers unchanged (-1.39 / -3.11), only the sentence was wrong | `docs/EVIDENCE.md` |
 | A 200k-window arm ran at 19:05 on `data/chat/prepared` with plain SGD | its VAL 13.12% looks like progress next to the 20k numbers but is **not comparable**: 13.3M vs 294.2M cached tokens, gates OFF vs `ours`, 13,651 vs 87,035 val windows, 40 vs 36 concepts. Recorded as a run, never as evidence - it also had no queue entry and no pre-registered prediction | `docs/EVIDENCE.md` |
 | Same command, same seed, three runs at the 20k-window rung | VAL acc 11.32 / 10.79 / 10.29 and ASST 11.96 / 11.42 / 10.92 - a **1.03 pp spread**, not the 0.01-0.02 pp measured on the d512 / 2M-window path. The small figure must not be carried to this rung, and a +/-1.25 band around one draw cannot serve as a control at n=1 seed | `docs/EVIDENCE.md` |
 | `train_chat.py` printed `len(Xtr) / params` under the label "tokens per parameter" - but `len(Xtr)` counts **windows** | every such figure in every log is low by exactly 32x, and the "UNDER-TRAINED" verdict was computed on it: the d=512 / 4M-window rung printed **0.26 (UNDER-TRAINED)** when it truly had **8.22 (`adequate`)**, and the d=256 arms are 0.17 / 1.68 / 4.20 at 20k / 200k / 500k windows, not 0.01 / 0.05 / 0.13. Recorded once as a *prediction* error (`AUTOPILOT-LOG.md:4552`) and never fixed in code; now computes tokens and prints the old ratio beside it so old logs stay comparable. Second unit question under it: `chat_data.py:166` uses `stride = window // 2`, so the figure counts token INSTANCES - the headline's 34.74 is 18.90 distinct tokens/param per epoch, i.e. about half. Thresholds left alone | `docs/EVIDENCE.md`, `lens/scripts/train_chat.py:830` |
@@ -2456,7 +2456,7 @@ A wrong number is worse than a missing one, so these are listed with the correct
 Every percentage on this page and in `README.md` that carries a `file:line` citation is now checked mechanically: `lens/scripts/check_public_cites.py` opens each cited line and fails if the quoted number is not on any cited line of that row (missing file, line past the end, blank line, or a number that appears nowhere it cites). Current state: **33 cited rows on these two pages and 56 across all of `docs/history`, 0 problems**. It has already earned its keep three times - it found a citation to a **blank** line (`STATE.md:2768`, the 37.37% claim, now `:2770`) and a table row that cited the `final VAL` line while also quoting that arm's ASST, a number only on the epoch line (`WALL-AB.txt:850` -> `:765`) - and a third time on this very page, catching a new 2M row that quoted a
 best-checkpoint 22.82% cited only to the final-epoch line. It does not judge which column a number came from - that mistake (P1, VAL vs ASST) still needs a human eye.
 
-**The 17.43% arm's checkpoint now verifies mechanically, and one arm has none.** `verify_wall_ab_ckpt.py` used to split a log at `----- off seed N` markers, so a run launched before that convention existed - the seed-0 200k arm behind 17.43% - was invisible to it and the tool answered about a stale block appended after it. With leading unmarked segments parsed, **20 arms across 11 logs** now verify: `datascale_honest_s0` has 3,811,534 params as announced, best checkpoint = epoch 2, and `sha256(best) == sha256(ep2)` with identical arrays. The single remaining problem is the 11.04% / 41-concept run on `data/chat/prepared`: it announces **3,912,509** params but the tag its save line names resolves to the honest seed-1 checkpoint at **3,811,534**, so that run has **no checkpoint of its own** - which matches `docs/EVIDENCE.md` (recorded as a run, never as evidence). Note: `docs/EVIDENCE.md`.
+**The 17.43% arm's checkpoint now verifies mechanically, and one arm has none.** `verify_wall_ab_ckpt.py` *(not retained - see docs/CITATION-AUDIT.md)* used to split a log at `----- off seed N` markers, so a run launched before that convention existed - the seed-0 200k arm behind 17.43% - was invisible to it and the tool answered about a stale block appended after it. With leading unmarked segments parsed, **20 arms across 11 logs** now verify: `datascale_honest_s0` has 3,811,534 params as announced, best checkpoint = epoch 2, and `sha256(best) == sha256(ep2)` with identical arrays. The single remaining problem is the 11.04% / 41-concept run on `data/chat/prepared`: it announces **3,912,509** params but the tag its save line names resolves to the honest seed-1 checkpoint at **3,811,534**, so that run has **no checkpoint of its own** - which matches `docs/EVIDENCE.md` (recorded as a run, never as evidence). Note: `docs/EVIDENCE.md`.
 
 **Held-out sets are disjoint by construction, at every scale.** Above 200,000 train windows the trainer skips its exact content walk and prints the skip (`train_chat.py:783-787`); every data-scale arm here - 500k, 2M, 16.9M - exceeded that, so none printed a walk. It is redundant: the train/val split is assigned per conversation (`chat_data.py:133`), windows are selected per conversation by that flag (`chat_data.py:165`), and windows never cross a conversation boundary (`chat_data.py:166`), so a train and a val window cannot share tokens; the vocabulary is built from train text only (`chat_data.py:119`). What is still unchecked is corpus-level duplication (a val conversation that is a near-copy of a train one) - that would inflate every number here and has never been tested. Note: `docs/EVIDENCE.md`.
 
@@ -2498,7 +2498,7 @@ sha256 ac55e35b..., 6 rows in `lens/runs/WALL-AB-RESULTS.tsv`):
   parameters: at this rung the big gap follows capacity.
 * **P5 CONTRADICTION CONFIRMED** - the no-bypass arm is above the bypass arm by more than 1.0 pp on both
   seeds, reported as a finding against the plan, not as noise.
-* **P6 not triggered** - the resumed arms' recorded command lines match `run_wall_ab.sh` field-for-field
+* **P6 not triggered** - the resumed arms' recorded command lines match `run_wall_ab.sh` *(not retained - see docs/CITATION-AUDIT.md)* field-for-field
   (only shell quoting of the seed differs), so the resume is valid and its arms are poolable.
 
 What that means: the A/B does **not** establish that the concept wall is lossy, and it does not license
@@ -2552,7 +2552,7 @@ from both logs), so the extra data cannot have come from resizing the scored set
 | `wall_off` | 0 | 20,000 | 12.18% | 13.00% | 399.50 | `lens/runs/WALL-AB.txt:116` |
 | `datascale_honest_s0` | 0 | 200,000 | **17.43%** | 18.61% | 207.29 | `lens/runs/DATASCALE-HONEST.txt:230` |
 | `wall_off` | 1 | 20,000 | 12.79% | 13.21% | 395.80 | `lens/runs/WALL-AB.txt:765` |
-| `wall_off` | 2 | 20,000 | 13.40% | 13.83% | 384.39 | `lens/runs/WALL-REP.txt:329`, reproduced exactly by `DATASCALE-20K-S2.txt` |
+| `wall_off` | 2 | 20,000 | 13.40% | 13.83% | 384.39 | `lens/runs/WALL-REP.txt:329`, reproduced exactly by `DATASCALE-20K-S2.txt` *(not retained - see docs/CITATION-AUDIT.md)* |
 | `datascale_honest_s1` | 1 | 200,000 | **19.71%** | **20.82%** | **184.32** | `lens/runs/DATASCALE-HONEST-s1.txt:262` |
 | `datascale_honest_s2` | 2 | 200,000 | **20.50%** | **21.47%** | **180.30** | `lens/runs/DATASCALE-HONEST-s2.txt:256` |
 | `datascale_500k_s0` | 0 | **500,000** | **20.81%** | **21.82%** | **171.47** | `lens/runs/DATASCALE-500K.txt:392` |
@@ -2587,7 +2587,7 @@ stronger 200k run - which is why the paired gain spans only 1.85 pp while the 20
 concepts C1); seed 2's band check **failed by 0.32 pp on the high side**, the direction its prediction doc had
 pre-named as "the band was too conservative", while its mean and concept checks passed. Graders:
 `lens/scripts/datascale_grade.py`, `lens/scripts/datascale_seed2_grade.py`; write-ups
-`docs/EVIDENCE.md`, `DATASCALE-SEED2-RESULT.md`, `DATASCALE-20K-S2-RESULT.md`.
+`docs/EVIDENCE.md`, `DATASCALE-SEED2-RESULT.md`, `DATASCALE-20K-S2-RESULT.md` *(not retained - see docs/CITATION-AUDIT.md)*.
 
 **The lever bends flat between 500k and 2M in the GATED method - and the ungated rung says that was partly the gates.** 2,000,000 windows at seed 0 reached
 **21.29% VAL / 22.60% ASST / ppl 149.14**, concepts 36/36, and the pre-registered checks split: T1 (> 20.81%)
@@ -2678,7 +2678,7 @@ rung and seed - gives **19.81% / 20.38% ASST / ppl 221.78**, concepts only **31/
 The matched three-way at 500k is therefore **relgrad ungated 22.05 > relgrad gated 20.81 > plain SGD 19.81**: our
 step rule is worth **+2.24 pp** over the loop this project used before **at this rung** (at 16M windows the ordering reverses - see the paragraph above), the gates cost **1.24 pp**, and plain SGD
 is 2.3x cheaper per epoch while learning the least. That is awkward for the headline: **37.37% was produced by
-plain SGD** on 16.9M windows in 6 epochs (`TIED-D512-EXT6.txt`), so the best number sits on the weakest-measured
+plain SGD** on 16.9M windows in 6 epochs (`TIED-D512-EXT6.txt` *(not retained - see docs/CITATION-AUDIT.md)*), so the best number sits on the weakest-measured
 step rule. The next test is that configuration at that scale - d=512, full corpus, 6 epochs, relgrad, gates off -
 and it needs a **one-epoch cost probe** first, because relgrad is ~2.3x plain SGD per epoch while plain SGD already
 took 1,720 s/epoch at that scale (`docs/EVIDENCE.md`). One seed per configuration and all three deltas
@@ -2713,7 +2713,7 @@ Caveats, stated because they matter: **three seeds**, so no p-value and no inven
 values and their mean are what is published. The 20k rung's measured run-to-run spread is 1.03 pp
 (`docs/EVIDENCE.md`), and the three seeds span 3.07 pp, i.e. seed-to-seed variation at this rung is
 three times the measurement noise and is what limits precision here. The headline is unchanged - best held-out accuracy is still **37.37%**
-(d=512, full corpus, 6 epochs). Checkpoints verified with `verify_wall_ab_ckpt.py`: the seed-1 arm is 1/1
+(d=512, full corpus, 6 epochs). Checkpoints verified with `verify_wall_ab_ckpt.py` *(not retained - see docs/CITATION-AUDIT.md)*: the seed-1 arm is 1/1
 clean, the parameter count off the stored arrays is 3,811,534 in both seeds, and `best.npz` equals the epoch
 the log named. Write-ups: `docs/EVIDENCE.md` (seed 0) and
 `docs/EVIDENCE.md` (seed 1).
@@ -6114,7 +6114,7 @@ epochs to 84%                   14.9        10.7       0.72x
 concepts honest                 20-21 of 21  --        95-100% every seed
 ```
 
-**Two wins, one parity, one loss.** Parity on mean accuracy (-0.30, under one standard error from zero). A real but smaller-than-first-measured stability advantage: **2.6x tighter across seeds** (the 3-seed estimate of 5.4x did not survive; P2 failed). **No learning-speed advantage at all** - faster at 75%, slower at 80% and 84%, no trend. And full transparency: 20-21 of 21 concepts honest, zeroing the layer drops 84.62% -> 9.98%, and all 21 formulas ship in the published model's `config.json`. Source: `lens/runs/CAPADV-SEEDS8.txt`, `docs/history/READABLE-SCORECARD.md`.
+**Two wins, one parity, one loss.** Parity on mean accuracy (-0.30, under one standard error from zero). A real but smaller-than-first-measured stability advantage: **2.6x tighter across seeds** (the 3-seed estimate of 5.4x did not survive; P2 failed). **No learning-speed advantage at all** - faster at 75%, slower at 80% and 84%, no trend. And full transparency: 20-21 of 21 concepts honest, zeroing the layer drops 84.62% -> 9.98%, and all 21 formulas ship in the published model's `config.json` *(not retained - see docs/CITATION-AUDIT.md)*. Source: `lens/runs/CAPADV-SEEDS8.txt`, `docs/history/READABLE-SCORECARD.md`.
 
 ### The spectral radius was the wrong dial: memory dies on the AVERAGE singular value (2026-11-18)
 
@@ -6203,7 +6203,7 @@ SE 0.98 points (n=1500, p~0.174); a difference needs ~1.9 points to be resolvabl
   spread over L>=2 : 1.53 points = 1.6 SE   NOT RESOLVABLE
 ```
 
-Both chat cards said **context window 32 tokens** - inherited from an older README and never measured. Measured now, by feeding exactly L tokens and scoring the next one over the same 1,500 held-out chunks: context buys **7.6 standard errors** of accuracy going from 1 to 2 tokens (9.27% -> 16.73%), and **nothing resolvable** from 2 to 128. **The effective context is 2 tokens**, and the published figure overstated it by 16x. This is the same finding as the state-side memory measurements (a token 16 back moves the state 0.878%) seen from the outside instead: nothing past two tokens changes the prediction. `glassnet-scan-r9-recurrent` now reports **effective context (measured): 2 tokens**, and `config.json` carries `effective_context_tokens` and `trainer_context_length` separately so a trained length can never be mistaken for a usable one. Source: `tools/context_curve.py`, `docs/history/EFFECTIVE-CONTEXT-IS-TWO.md`.
+Both chat cards said **context window 32 tokens** - inherited from an older README and never measured. Measured now, by feeding exactly L tokens and scoring the next one over the same 1,500 held-out chunks: context buys **7.6 standard errors** of accuracy going from 1 to 2 tokens (9.27% -> 16.73%), and **nothing resolvable** from 2 to 128. **The effective context is 2 tokens**, and the published figure overstated it by 16x. This is the same finding as the state-side memory measurements (a token 16 back moves the state 0.878%) seen from the outside instead: nothing past two tokens changes the prediction. `glassnet-scan-r9-recurrent` now reports **effective context (measured): 2 tokens**, and `config.json` *(not retained - see docs/CITATION-AUDIT.md)* carries `effective_context_tokens` and `trainer_context_length` separately so a trained length can never be mistaken for a usable one. Source: `tools/context_curve.py`, `docs/history/EFFECTIVE-CONTEXT-IS-TWO.md`.
 
 ### 84% is a fair-weather number: a 2-pixel shift costs 27.8 points (2026-11-18)
 
@@ -6474,7 +6474,7 @@ step 7250             27.69%   loss 5.8653
 step 7500             27.20%   loss 5.8903     <- ENDPOINT
 ```
 
-By step 6000 the rate had decayed **0.03 -> 0.0030**, so the plateau was measured while the model took increasingly tiny steps. Resuming `scan12_r090_6k_ep6000` with the rate **re-warmed to 0.03** for 1500 steps, **one variable changed**: **P1 MET** (27.20% > 26.01% band top), **P2 MET** (loss 5.8903, -0.174 nats), **falsifier did not fire**, and **6 of 6** curve points sit above the old band. The effect is **+1.31 points = 1.85 SE** - just under the 2-SE bar on a single comparison - so the honest statement is that the schedule explains **part** of the plateau, worth **1.3-1.8 points**, not all of it. The shape matters more than the size: accuracy climbed for 500 steps then **flattened at ~27.3% while loss kept falling**, the same confidence-without-accuracy pattern at a higher level, so a re-warm is a **one-time lift, not a new regime**. **This exposed an n=1 problem:** the trainer hardcoded **both** `SD.init(..., seed=0)` and `default_rng(0)`, so a second independent draw was impossible. Both now follow **`SEED`** (default 0, existing arms bit-identical, recorded in checkpoint metadata), and `run_rewarm_seed1.sh` re-runs at `SEED=1` with its falsifier pre-registered: **if seed 1 stays inside 25.24-26.01%, this claim is withdrawn and the plateau stands as capacity-limited.** Source: `lens/runs/LR-REWARM.txt`, `docs/history/LR-REWARM.md`.
+By step 6000 the rate had decayed **0.03 -> 0.0030**, so the plateau was measured while the model took increasingly tiny steps. Resuming `scan12_r090_6k_ep6000` with the rate **re-warmed to 0.03** for 1500 steps, **one variable changed**: **P1 MET** (27.20% > 26.01% band top), **P2 MET** (loss 5.8903, -0.174 nats), **falsifier did not fire**, and **6 of 6** curve points sit above the old band. The effect is **+1.31 points = 1.85 SE** - just under the 2-SE bar on a single comparison - so the honest statement is that the schedule explains **part** of the plateau, worth **1.3-1.8 points**, not all of it. The shape matters more than the size: accuracy climbed for 500 steps then **flattened at ~27.3% while loss kept falling**, the same confidence-without-accuracy pattern at a higher level, so a re-warm is a **one-time lift, not a new regime**. **This exposed an n=1 problem:** the trainer hardcoded **both** `SD.init(..., seed=0)` and `default_rng(0)`, so a second independent draw was impossible. Both now follow **`SEED`** (default 0, existing arms bit-identical, recorded in checkpoint metadata), and `run_rewarm_seed1.sh` *(not retained - see docs/CITATION-AUDIT.md)* re-runs at `SEED=1` with its falsifier pre-registered: **if seed 1 stays inside 25.24-26.01%, this claim is withdrawn and the plateau stands as capacity-limited.** Source: `lens/runs/LR-REWARM.txt`, `docs/history/LR-REWARM.md`.
 
 ### 36 of 36 concepts pass the label-honesty gate - first time (2026-11-18)
 
@@ -7380,7 +7380,7 @@ budget            --direct ON            --direct OFF            gap
 100k windows   acc 12.18% (25/36)     acc 7.31%  (25/36)      -4.87   <- P2 FAILS
 ```
 
-**Correction 1:** P2's bar is 2.0 points; at 100k the shortcut costs **4.87**, so "readability is nearly free" was a 20k-budget artefact. On this architecture removing the direct path costs real accuracy; both arms do reach **25/36** concepts with budget. **Correction 2:** cancellation gets worse, not better - positive supply **16.43x -> 8.476x** for the direct-path arm as it gains accuracy (4.11 -> 12.18%), but **9.45x -> 236.032x** for the bottlenecked arm as its accuracy falls to 7.31%, with `mentions_technology +3579.2%` and `mentions_sport +2599.5%`. Forcing the answer through the concepts makes them **fight harder**, which is the strongest evidence against a concept bottleneck and for the direct path. **Provenance damage, mine:** the arm tag carried no budget, so the 100k run **overwrote** the 20k checkpoints at 12:44/12:49; the 20k attribution survives only in `CONCEPT-EXACT-ON/OFF.json`. Tag now carries the budget (`arch_$1_m${MAXW}w`). Source: `docs/history/BUDGET-REVERSAL-AND-CANCELLATION.md`, `lens/runs/chain_arch_direct_on.out`, `chain_arch_direct_off.out`, `lens/runs/CONCEPT-EXACT-100K-ON.json`.
+**Correction 1:** P2's bar is 2.0 points; at 100k the shortcut costs **4.87**, so "readability is nearly free" was a 20k-budget artefact. On this architecture removing the direct path costs real accuracy; both arms do reach **25/36** concepts with budget. **Correction 2:** cancellation gets worse, not better - positive supply **16.43x -> 8.476x** for the direct-path arm as it gains accuracy (4.11 -> 12.18%), but **9.45x -> 236.032x** for the bottlenecked arm as its accuracy falls to 7.31%, with `mentions_technology +3579.2%` and `mentions_sport +2599.5%`. Forcing the answer through the concepts makes them **fight harder**, which is the strongest evidence against a concept bottleneck and for the direct path. **Provenance damage, mine:** the arm tag carried no budget, so the 100k run **overwrote** the 20k checkpoints at 12:44/12:49; the 20k attribution survives only in `CONCEPT-EXACT-ON/OFF.json` *(not retained - see docs/CITATION-AUDIT.md)*. Tag now carries the budget (`arch_$1_m${MAXW}w`). Source: `docs/history/BUDGET-REVERSAL-AND-CANCELLATION.md`, `lens/runs/chain_arch_direct_on.out`, `chain_arch_direct_off.out`, `lens/runs/CONCEPT-EXACT-100K-ON.json`.
 
 ### Decorrelation removes 73.5% of the cancellation, for free - 2026-11-20 12:56
 
@@ -7406,7 +7406,7 @@ d05                lam_decorr 0.5   7.19%      956.79    38.051x
 d10                lam_decorr 1.0   7.13%      959.33    38.356x
 ```
 
-**P2 PASSED everywhere** (accuracy within 0.18 points). **P1 FAILED**: supply(1.0) is **+0.8% above** supply(0.5), not 20% below. **FALSIFIER FIRED as written** - decorrelation **saturates at 0.5** and the line **CLOSES**: 236.039x -> 62.600x -> 38.051x -> 38.356x, so the first two steps do all the work and the third does nothing. The remaining **38x** cancellation is **structural, not a tuning problem**, and the pre-registered remedy is **FEWER, WIDER concepts** - which needs a code change, because `--help` exposes no concept-count knob. **Instrument note:** for `d10` the log printed CONCENTRATION **MET** from the non-additive re-computed-runner path and **NOT MET (72.5%)** from `--fixed-runner`; only the fixed-runner number counts, and it says concentration is **not** met. Source: `docs/history/DECORRELATION-SATURATES.md`, `lens/runs/DECORR-SWEEP.txt`, `lens/runs/DECORR-SWEEP-d05.json`, `DECORR-SWEEP-d10.json`.
+**P2 PASSED everywhere** (accuracy within 0.18 points). **P1 FAILED**: supply(1.0) is **+0.8% above** supply(0.5), not 20% below. **FALSIFIER FIRED as written** - decorrelation **saturates at 0.5** and the line **CLOSES**: 236.039x -> 62.600x -> 38.051x -> 38.356x, so the first two steps do all the work and the third does nothing. The remaining **38x** cancellation is **structural, not a tuning problem**, and the pre-registered remedy is **FEWER, WIDER concepts** - which needs a code change, because `--help` exposes no concept-count knob. **Instrument note:** for `d10` the log printed CONCENTRATION **MET** from the non-additive re-computed-runner path and **NOT MET (72.5%)** from `--fixed-runner`; only the fixed-runner number counts, and it says concentration is **not** met. Source: `docs/history/DECORRELATION-SATURATES.md`, `lens/runs/DECORR-SWEEP.txt`, `lens/runs/DECORR-SWEEP-d05.json`, `DECORR-SWEEP-d10.json` *(not retained - see docs/CITATION-AUDIT.md)*.
 
 ### Fewer concepts cuts cancellation ~48% and every concept passes audit - 2026-11-20 13:09
 
@@ -7809,7 +7809,7 @@ width   chain length   possible pairs   TRAIN     HELD-OUT (2000 unseen)   with-
 5       4 carries 10,000,000,000        100.0%          100.0%             100.0% (n=179)
 ```
 
-**Every result decoded greedily from the model's own outputs**, every evaluated pair withheld from training. At 5 digits a lookup table would need **ten billion entries**, so memorisation is inconceivable by the fourth width. **The project now has one sentence:** the architecture could not add because an intermediate value had nowhere to live; give it a token to live in and it adds five-digit numbers it has never seen, with every step readable. **Two defects found on the way, both mine:** (1) the 4/5-digit runs first reported 0.0% because I widened the input but left `OUT_START` at its 2-digit value - the printed example showed `got=(11, 20, 5, 1, 7, 0, 3, 0)` (11=NOISE, 20=DELIM) followed by the correct answer shifted by two, so **the model was right and the ruler was wrong**; fixed, gated, re-run to 100.0%. (2) `carryN.py` breaks at 2 digits with a broadcast error (my generalisation is off-by-one at the original width); the 2-digit result stands on the unchanged, gated `carry.py`. **Unproven and stated as such:** no boundary searched past 5 digits; **subtraction with borrowing untested** (running now - success there, not addition, is what would make the mechanism general); the bounded-range finding still stands. Source: `docs/history/ARITHMETIC-SCALED-TO-FIVE-DIGITS.md`.
+**Every result decoded greedily from the model's own outputs**, every evaluated pair withheld from training. At 5 digits a lookup table would need **ten billion entries**, so memorisation is inconceivable by the fourth width. **The project now has one sentence:** the architecture could not add because an intermediate value had nowhere to live; give it a token to live in and it adds five-digit numbers it has never seen, with every step readable. **Two defects found on the way, both mine:** (1) the 4/5-digit runs first reported 0.0% because I widened the input but left `OUT_START` at its 2-digit value - the printed example showed `got=(11, 20, 5, 1, 7, 0, 3, 0)` (11=NOISE, 20=DELIM) followed by the correct answer shifted by two, so **the model was right and the ruler was wrong**; fixed, gated, re-run to 100.0%. (2) `carryN.py` *(not retained - see docs/CITATION-AUDIT.md)* breaks at 2 digits with a broadcast error (my generalisation is off-by-one at the original width); the 2-digit result stands on the unchanged, gated `carry.py`. **Unproven and stated as such:** no boundary searched past 5 digits; **subtraction with borrowing untested** (running now - success there, not addition, is what would make the mechanism general); the bounded-range finding still stands. Source: `docs/history/ARITHMETIC-SCALED-TO-FIVE-DIGITS.md`.
 
 ### Subtraction with borrow transfers: 100.0% on held-out operands at 3 and 5 digits - 2026-11-21 19:30
 
@@ -8048,7 +8048,7 @@ OUTCOME: INVALID_INSTRUMENT - nothing learned
 
 ### The model states which rule it used: 100.0% on all three seeds - 2026-11-22 15:39
 
-One cue token says **which rule applies** (*take the larger digit* or *take the smaller*), **changing per example**; the model must write **`[which rule it used] [position of the digit that rule picks] [that digit]`**. The first token cannot be a constant - it must be read from the cue and reported, so it is a concept the model states **about its own reasoning**. **Three seeds, 200 held-out each: reason 100.0% | position 100.0% | value 100.0% | all three 100.0%** on every seed, `OUTCOME: MODEL_WRITES_ITS_OWN_REASON`. **Established:** the model **can write down which rule it is following at 100%**, adding to the readable route's perfect results for arithmetic with carries, a choice between one/two/three items, and now the rule being applied. **Not established:** stating the cue is not reporting the act - a model could parrot the cue while picking a digit the cue did not ask for. The stronger claim (**the stated reason matches the digit it actually chose**) is queued as `run_cue_honesty.sh`, with a four-rule version and a wider-input version behind it. **Honest state of the readable layer: it FAILS completely as 36 concepts I choose and read out, and SUCCEEDS completely as tokens the model writes itself.** Source: `docs/history/MODEL-STATES-WHICH-RULE.md`, `lens/runs/CUECHOOSE-r1.txt`.
+One cue token says **which rule applies** (*take the larger digit* or *take the smaller*), **changing per example**; the model must write **`[which rule it used] [position of the digit that rule picks] [that digit]`**. The first token cannot be a constant - it must be read from the cue and reported, so it is a concept the model states **about its own reasoning**. **Three seeds, 200 held-out each: reason 100.0% | position 100.0% | value 100.0% | all three 100.0%** on every seed, `OUTCOME: MODEL_WRITES_ITS_OWN_REASON`. **Established:** the model **can write down which rule it is following at 100%**, adding to the readable route's perfect results for arithmetic with carries, a choice between one/two/three items, and now the rule being applied. **Not established:** stating the cue is not reporting the act - a model could parrot the cue while picking a digit the cue did not ask for. The stronger claim (**the stated reason matches the digit it actually chose**) is queued as `run_cue_honesty.sh` *(not retained - see docs/CITATION-AUDIT.md)*, with a four-rule version and a wider-input version behind it. **Honest state of the readable layer: it FAILS completely as 36 concepts I choose and read out, and SUCCEEDS completely as tokens the model writes itself.** Source: `docs/history/MODEL-STATES-WHICH-RULE.md`, `lens/runs/CUECHOOSE-r1.txt`.
 
 ### The stated reason is honest about the act: 100.0% on three seeds - 2026-11-22 19:04
 
@@ -9338,7 +9338,7 @@ Our rule at 10 epochs against plain SGD at 55 epochs, same clock within ~4%, eac
 | paired mean | | | | | +7.35 (+-0.92) / +11.37 (+-1.03) / +10.33 (+-0.49) |
 
 Pre-registered bar: plain SGD must stay below 46.76% on all three seeds for our rule to count as better per second. It does, on every endpoint. Source:
-`tools/analyze_time_match.py` over `lens/runs/chat/tmatch_standard_s{0,1,2}_history.jsonl` (seed 1 read from `tmatch_standard_s1_resumed55.jsonl`, because its
+`tools/analyze_time_match.py` over `lens/runs/chat/tmatch_standard_s{0,1,2}_history.jsonl` (seed 1 read from `tmatch_standard_s1_resumed55.jsonl` *(not retained - see docs/CITATION-AUDIT.md)*, because its
 first history file holds the night run that died at 53 epochs). Plain SGD peaks at epoch 15 and decays, so the extra epochs hurt it.
 
 ## Generalise-vs-memorise data ladder (2026-12-03)
@@ -9473,7 +9473,7 @@ the threshold chosen on 5,000 validation examples with the test set read once:
 
 So the space, not the idea, was wrong: 21 named concepts are too coarse to express "this example is an exception", the patch features are not. Caveats: the gate
 is fitted and its threshold chosen on examples the model also trained on, and this is one checkpoint and one seed - promising, not replicated. Sources:
-`lens/runs/image/GATE-MEMORY-PATCH.json`, `GATE-MEMORY.json`, `lens/scripts/gate_memory.py`.
+`lens/runs/image/GATE-MEMORY-PATCH.json`, `GATE-MEMORY.json` *(not retained - see docs/CITATION-AUDIT.md)*, `lens/scripts/gate_memory.py`.
 
 ## REPLICATED: the gated memory beats the pure-pattern model, 3 seeds (2026-12-03 20:04)
 
@@ -9502,7 +9502,7 @@ Patch-space memory, seed 0, kept examples drawn at RANDOM from the training set,
 | 55,000 | 88.17% | +0.74 | 6.8% |
 
 Most of the gain arrives by 25,000; below 10,000 it is negative. Because the kept set is random, this is coverage rather than a smart choice: the gate solves WHEN to
-consult (+0.93 +-0.24 over three seeds), not WHAT to keep, which stays open. Source: `lens/scripts/gate_memory.py --bank-n`, `GATE-MEMORY-PATCH-s0.json`.
+consult (+0.93 +-0.24 over three seeds), not WHAT to keep, which stays open. Source: `lens/scripts/gate_memory.py --bank-n`, `GATE-MEMORY-PATCH-s0.json` *(not retained - see docs/CITATION-AUDIT.md)*.
 
 ## Parameter-efficiency sweep: the win is at small sizes, not at every size (2026-12-04 08:20)
 
@@ -10115,7 +10115,7 @@ precise label definitions. They are strong enough to rule out "it is secretly so
 ## 2026-12-05 15:20 - an audit of my own citations: 618 of them point at files a reader cannot open
 
 This project's rule is "no number without its subject, datum and source file". I wrote a checker for that rule and then had to fix the checker before believing it -
-`tools/check_numbers.py` first reported 989 broken citations, but most were its own error (it tested bare filenames like `history.jsonl` at the repository root
+`tools/check_numbers.py` first reported 989 broken citations, but most were its own error (it tested bare filenames like `history.jsonl` *(not retained - see docs/CITATION-AUDIT.md)* at the repository root
 instead of searching for them). Corrected counts over 461 markdown files:
 
 | | count |
@@ -10197,7 +10197,7 @@ systematic rather than being one lucky run.
 **Still not three seeds.** Seed 2 is training now (epoch 8, 41.68%) and its audit follows. The pre-registered bar for the claim to stand is the three-seed mean at
 or above **54.49%** with every concept robust in all three; anything less and the 3.61 figure is withdrawn.
 
-Sources: `lens/runs/chat/ours30lam06_s0_history.jsonl`, `ours30lam06_s1_history.jsonl`, `LAM06-REPL-LOG.txt` (field `val_asst_acc`, audit SUMMARY lines).
+Sources: `lens/runs/chat/ours30lam06_s0_history.jsonl`, `ours30lam06_s1_history.jsonl`, `LAM06-REPL-LOG.txt` *(not retained - see docs/CITATION-AUDIT.md)* (field `val_asst_acc`, audit SUMMARY lines).
 
 ## 2026-12-05 19:10 - the replication finished: full concept honesty costs 3.46 points, three seeds, every concept honest
 

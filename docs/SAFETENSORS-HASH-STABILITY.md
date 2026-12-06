@@ -37,7 +37,7 @@ CANONICAL MATCH: YES
 held-out accuracy recomputed from the DOWNLOADED weights: 85.50% over 2000 images
 ```
 
-That last line is the important one: the model is rebuilt **from the downloaded bytes only** - plain numpy, the published `config.json` for shapes, no local training code - and it
+That last line is the important one: the model is rebuilt **from the downloaded bytes only** - plain numpy, the published `config.json` *(not retained - see docs/CITATION-AUDIT.md)* for shapes, no local training code - and it
 scores 85.50% on the first 2,000 test images (against 84.62% on a different random 4,000-image sample recorded earlier; both are honest samples of the same model).
 
 ## Also shipped with the artifact

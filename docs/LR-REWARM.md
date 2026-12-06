@@ -33,7 +33,7 @@ re-warm is a **one-time lift, not a new regime**, and further re-warms should no
 Every arm in this line has been **one draw**, and it was structural: the scan trainer hardcoded **both** the weight initialisation (`SD.init(..., seed=0)`) and the batch shuffle
 (`np.random.default_rng(0)`). A second independent draw was impossible to run.
 
-Both now follow `SEED` (default `0`, so every existing arm is bit-identical and reproducible, and `SEED` is recorded in every checkpoint's metadata). `run_rewarm_seed1.sh` re-runs the
+Both now follow `SEED` (default `0`, so every existing arm is bit-identical and reproducible, and `SEED` is recorded in every checkpoint's metadata). `run_rewarm_seed1.sh` *(not retained - see docs/CITATION-AUDIT.md)* re-runs the
 identical recipe at `SEED=1`:
 
 - **P1** seed 1 also lands above the old band top (>26.01%)

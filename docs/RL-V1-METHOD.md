@@ -65,5 +65,5 @@ belongs to tasks where a checker exists but labels do not.
 
 ## Reproduction
 `tools/rl_compare.py --arm {supervised,rl} [--sft_steps N] [--entropy_beta B] --steps N --seed S`; arms launched in parallel by
-`lens/scripts/run_rl_compare.sh`, `run_rl_v2.sh`, `run_rl_v3.sh`; logs in `logs/rl/`, results in `runs/rl/*.jsonl`.
+`lens/scripts/run_rl_compare.sh`, `run_rl_v2.sh`, `run_rl_v3.sh` *(not retained - see docs/CITATION-AUDIT.md)*; logs in `logs/rl/`, results in `runs/rl/*.jsonl`.
 Gradient checks: `tools/gc_rl.py`, `tools/gc_entropy.py`, `tools/gc_entropy_floor.py`.

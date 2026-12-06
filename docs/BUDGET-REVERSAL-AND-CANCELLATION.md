@@ -46,7 +46,7 @@ direct path: the trained model uses it to stop the concept layer cancelling itse
 `run_custom_arch_direct.sh` tagged its checkpoints by ARM NAME only (`arch_direct_on`), so the 100k run **overwrote** the 20k
 checkpoints at 12:44 and 12:49. The attribution numbers published for the 20k budget (16.43x / 9.45x, `is_a_request +223.8%`,
 `mentions_technology -262.0%`) can no longer be re-derived from weights - only from the JSON records
-`lens/runs/CONCEPT-EXACT-ON.json` and `CONCEPT-EXACT-OFF.json` written at 12:41. Nothing was deleted; the newer, larger-budget
+`lens/runs/CONCEPT-EXACT-ON.json` and `CONCEPT-EXACT-OFF.json` *(not retained - see docs/CITATION-AUDIT.md)* written at 12:41. Nothing was deleted; the newer, larger-budget
 checkpoints are the ones that survive.
 
 Fix: the tag now carries the budget (`arch_$1_m${MAXW}w`), because an arm name is not a run identity. This is the third clobber of

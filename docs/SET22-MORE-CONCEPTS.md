@@ -2,7 +2,7 @@
 
 Date: 2026-11-14. Tool `gates/phase2_train.py` with a 22-feature set (correlation limit relaxed to 0.85, max pairwise 0.810), plus
 a matched plain control at the same parameter count from `tools/matched_plain_p2.py`. Predictions in
-`lens/runs/SET22-PREDICTIONS.txt`, outputs `SET22-RESULTS.txt`, `SET22-AUDIT.txt`.
+`lens/runs/SET22-PREDICTIONS.txt`, outputs `SET22-RESULTS.txt` *(not retained - see docs/CITATION-AUDIT.md)*, `SET22-AUDIT.txt`.
 
 ## The question
 

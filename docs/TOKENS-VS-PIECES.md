@@ -21,7 +21,7 @@ recur.
 
 ## What this means, and it argues against my own proposal
 I have spent the day arguing that the word vocabulary is a cap and that byte-level pieces are the fix. The cap is real
-(`VOCAB-IS-A-CAP.md`: `<unk>` is the model's first choice 13.73% of the time). But **switching the whole model to pieces
+(`VOCAB-IS-A-CAP.md` *(not retained - see docs/CITATION-AUDIT.md)*: `<unk>` is the model's first choice 13.73% of the time). But **switching the whole model to pieces
 would cost about 12% efficiency on in-domain text**, and this test is the first measurement that prices that trade
 instead of assuming it.
 

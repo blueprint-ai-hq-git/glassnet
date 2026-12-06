@@ -5,7 +5,7 @@ computed and thrown away (`docs/PARAM-BUDGET-RETRACTION.md`). The fix moves that
 chooses between (main + direct) and the pointer readout.
 
 ## The patch was applied, checked, and automatically reverted
-`lens/scripts/run_routefix.sh` waits for all trainers to stop, backs `model.py` up to `lens/model.py.before-routefix`, patches,
+`lens/scripts/run_routefix.sh` *(not retained - see docs/CITATION-AUDIT.md)* waits for all trainers to stop, backs `model.py` up to `lens/model.py.before-routefix`, patches,
 syntax-checks, then **tests its own behaviour**: on a route-on checkpoint, zeroing `dmix` must now cost more than 1.0 point of
 language accuracy (it cost 0.00 before the patch). The measurement:
 
@@ -35,4 +35,4 @@ it prevented an untrained pathway from being left enabled. The check's *wording*
 verdict now compares the ablation damage before and after the patch (`|damage_after|` above a threshold), not a signed difference.
 
 ## Reproduction
-`lens/scripts/run_routefix.sh`, output `logs/routefix/verify.log`, backup `lens/model.py.before-routefix`. Nothing is left patched.
+`lens/scripts/run_routefix.sh` *(not retained - see docs/CITATION-AUDIT.md)*, output `logs/routefix/verify.log`, backup `lens/model.py.before-routefix`. Nothing is left patched.

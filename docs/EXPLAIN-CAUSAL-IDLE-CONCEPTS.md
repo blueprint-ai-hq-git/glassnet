@@ -1,7 +1,7 @@
 # explain() is causal (verified against a random-rule control), but 5 of the 14 named concepts are read by no rule - and trimming them is not free
 
 Date: 2026-11-14. New tools: `tools/explain_verified.py`, `tools/rules_per_concept.py`. Predictions written before each run in
-`lens/runs/EXPLAIN-CAUSAL-PREDICTIONS.txt`, `COV-PREDICTIONS.txt`, `TRIM9-PREDICTIONS.txt`. Checkpoint under test:
+`lens/runs/EXPLAIN-CAUSAL-PREDICTIONS.txt`, `COV-PREDICTIONS.txt`, `TRIM9-PREDICTIONS.txt` *(not retained - see docs/CITATION-AUDIT.md)*. Checkpoint under test:
 `runs/phase2_sweep/LAMCONC_0p02/final_seed0.npz` (14 de-duplicated concepts, 32 single-concept rules, alpha 1.0, lam 0.02).
 
 ## 1. explain() now works on the new checkpoint, and its claims are checkable

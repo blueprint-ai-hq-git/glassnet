@@ -34,14 +34,14 @@ Six HIGH hits across the five files, all previously suppressed.
 
 ## The fix
 
-- Allow list: 6 `personal name` exemptions **removed** (4 entries remain: the intentional `LEAK.md` records of a mounted disk path,
+- Allow list: 6 `personal name` exemptions **removed** (4 entries remain: the intentional `LEAK.md` *(not retained - see docs/CITATION-AUDIT.md)* records of a mounted disk path,
   disk label, machine GPU and real email, which exist on purpose so the leak is documented rather than hidden).
 - Text: the five public files rewritten to say "the project owner" instead of the name. Public copies only; internal copies unchanged.
 - Gate re-run: **HITS: none**, and `grep -ri` for the name across the whole public tree returns **nothing**.
 
 ## The rule this establishes
 
-**An allow list may only exempt things that are allowed to be published, never a category that is banned.** `LEAK.md` documenting a
+**An allow list may only exempt things that are allowed to be published, never a category that is banned.** `LEAK.md` *(not retained - see docs/CITATION-AUDIT.md)* documenting a
 leaked disk label is legitimate. A `personal name` exemption is self-defeating: it exists to make a build pass, and it converts a
 blocking check into a silent one. If a public doc needs to say who asked for something, it says "the project owner".
 

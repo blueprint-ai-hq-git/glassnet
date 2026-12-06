@@ -65,7 +65,7 @@ we do not have it at all. Measured differences are marked with a number and its 
 | Tokeniser | BPE, 151,936 merges-based vocab | word-level, 12,002 vocab | **DIFFERENT** (structural gap) |
 | Vocab size | 151,936 | 12,002 | 12.7x smaller |
 | Unknown-word handling | byte fallback, nothing is unrepresentable | `<unk>` token exists | DIFFERENT |
-| Merge table | `merges.txt` 1.67 MB | none | ABSENT |
+| Merge table | `merges.txt` *(not retained - see docs/CITATION-AUDIT.md)* 1.67 MB | none | ABSENT |
 
 The tokeniser difference is the one that quietly caps us: a word-level vocabulary of 12,002 cannot represent a word it has not seen, while BPE can spell any
 string from bytes. This is measured below on our own held-out text rather than asserted.

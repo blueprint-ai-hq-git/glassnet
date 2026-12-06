@@ -12,6 +12,16 @@ cannot be re-derived. Editing the sentence that cites it is the only honest repa
 
 | document:line | cited file |
 |---|---|
+
+## Documented gaps - the page itself says this file was not retained
+
+Counted, not erased: annotating a sentence does not remove it from the total.
+
+| document:line | cited file |
+|---|---|
+| `README.md:125` | `LAM06-REPL-LOG.txt` |
+| `README.md:126` | `LAM06-LOG.txt` |
+| `README.md:126` | `LAM06-REPL-LOG.txt` |
 | `STATUS.md:146` | `history.jsonl` |
 | `STATUS.md:319` | `lens/scripts/run_routefix.sh` |
 | `STATUS.md:2450` | `wall_ab_grade.py` |
@@ -104,6 +114,7 @@ Fixable by publishing the file (after the publish gate) or by marking the citati
 
 ## Totals
 
-- dead: **74**
-- private: **8**
-- total missing: **82**
+- dead and silent (the worst case, nobody warns the reader): **0**
+- dead but documented at the point of use: **77**
+- private to the working tree: **8**
+- total citations a reader cannot open: **85**

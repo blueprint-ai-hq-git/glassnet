@@ -3,8 +3,8 @@
 Date: 2026-11-14. Readable arm `nodirect9_d512_s0` and matched control `direct9_d512_s0`: identical except `--direct
 --direct-mode tied`, both 9 epochs, d512, seed 0, 600k windows of the full 294,225,090-token corpus, each trained fresh inside one
 script so the comparison is matched in this run. Predictions `lens/runs/NODIRECT-9EP-PREDICTIONS.txt` written BEFORE launch.
-Logs `logs/exposure/{nodirect9,direct9}_d512_s0.log`, outputs `lens/runs/NODIRECT-9EP.txt`, `NODIRECT9-VS-CONTROL.json`,
-`DIVERSITY-nodirect9_d512_s0.json`.
+Logs `logs/exposure/{nodirect9,direct9}_d512_s0.log`, outputs `lens/runs/NODIRECT-9EP.txt`, `NODIRECT9-VS-CONTROL.json` *(not retained - see docs/CITATION-AUDIT.md)*,
+`DIVERSITY-nodirect9_d512_s0.json` *(not retained - see docs/CITATION-AUDIT.md)*.
 
 ## The matched pair
 
@@ -50,7 +50,7 @@ explanations              EXACT 100/100  not exact      exact
 
 **Accuracy is solved for this design at this size. The one remaining deficit is vocabulary breadth: the readable model speaks in 44
 distinct words where its control uses 191.** That is consistent with, and stronger evidence for, the capacity diagnosis: 15 of 36
-concepts fire on a median window at 9 epochs (`DIVERSITY-nodirect9_d512_s0.json`), and 36 half-saturated numbers cannot address
+concepts fire on a median window at 9 epochs (`DIVERSITY-nodirect9_d512_s0.json` *(not retained - see docs/CITATION-AUDIT.md)*), and 36 half-saturated numbers cannot address
 12,002 output tokens.
 
 ## What this changes

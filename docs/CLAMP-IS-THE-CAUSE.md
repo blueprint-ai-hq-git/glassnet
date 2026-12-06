@@ -41,7 +41,7 @@ unclamped one carries further but is less sensitive to single recent tokens. Tha
 Is the 3-point accuracy cost a property of the radius, or an artefact of training length? The clamped model has been trained for 1500 steps at a radius where its recurrent weights
 are comfortable; the unclamped one may simply need longer to find equally good weights while staying expansive.
 
-Two matched arms at **3000 steps**, radius 1.0 against radius 0.9 (`lens/scripts/run_scan_r100_3k.sh`, `run_scan_r090_3k.sh`):
+Two matched arms at **3000 steps**, radius 1.0 against radius 0.9 (`lens/scripts/run_scan_r100_3k.sh`, `run_scan_r090_3k.sh` *(not retained - see docs/CITATION-AUDIT.md)*):
 
 - **P1** radius 1.0 keeps at least **3x** the k=16 memory of radius 0.9
 - **P2** the teacher-forced gap narrows **below 1.5 points** - most of the 3.04-point cost was under-training, not the radius
