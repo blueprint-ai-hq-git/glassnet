@@ -10936,3 +10936,19 @@ linear in the cut - which is the honest shape of this trade and the reason the n
 that matter per word".
 
 Sources: `lens/runs/chat/READ-COST.json`, `lens/scripts/read_cost.py`.
+
+## 2026-12-07 17:48 - the "9 concepts per answer" figure is now measured on three seeds: 9, 9, 9, and contributors 11.67 +/- 0.47
+
+The reading-cost number published an hour ago was one seed. Re-ran it on all three dense checkpoints, 1,200 held-out windows each:
+
+| seed | concepts carrying >=5% | concepts for 90% of the answer | wires into the word |
+|---|---|---|---|
+| 0 | 12 [8-15] | **9** [6-11] | 42 |
+| 1 | 12 [8-16] | **9** [6-12] | 42 |
+| 2 | 11 [7-15] | **9** [6-11] | 42 |
+
+Across seeds: contributors **11.67 +/- 0.47**, and the count needed for 90% of a word is **9.00 +/- 0.00** - identical in all three runs.
+
+So "the dense model is already readable at about 9 concepts per answer" is a property of the design rather than of one lucky checkpoint. That matters because
+it is the number the whole transparency claim rests on: 42 wires, 9 concepts that matter. Source: `lens/runs/chat/READ-COST-DENSE-3SEED.json`.
+The sparse-arm replication (top-20, seed 1) is still training and will carry the same treatment.
