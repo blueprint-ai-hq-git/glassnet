@@ -10979,3 +10979,25 @@ Three dense seeds, 1,500 masked held-out windows each:
 ceiling of about **0.5020** for the same wire count. Pruning finds a much worse model than the one training can build inside the constraint.
 
 Source: `lens/runs/chat/MASS-PROJ-BASELINE.json`, `lens/scripts/mass_projection_baseline.py`.
+
+## 2026-12-07 18:47 - the concept vocabulary is portable across arms even though the weights are not (26 names, correlation +0.981)
+
+Earlier in this project, two runs of the identical configuration produced concept-input weights with cosine similarity **+0.001** - essentially
+orthogonal - so the wiring is not portable between checkpoints. A quieter question is whether the *names* still mean the same thing across arms.
+Now measured, by auditing all 26 scored names in three arms and correlating their AUROC vectors against the same independent label module:
+
+| comparison | names | correlation of AUROC vectors |
+|---|---|---|
+| dense vs hard top-20 | 26 | **+0.981** |
+| hard top-20 vs hard top-10 | 26 | **+0.970** |
+| dense vs hard top-10 | 26 | **+0.931** |
+
+Mean absolute AUROC shift between dense and top-20 is **0.015**, worst name **0.049** (`is_a_question` 0.683 to 0.638; `mentions_a_person`
+actually improves, 0.907 to 0.956).
+
+**What this means.** The numbers inside the model are not portable, but the **dictionary is**: `is_a_question` means a question in every arm, at
+every sparsity level, even though the weights behind it are unrelated. That is the property a reader actually needs - a name learned on one
+checkpoint still describes the same detectable thing on another - and it is the first portability result on this project that comes out positive.
+
+**What it does not mean:** it does not show the two arms compute the same function (correlation of audit scores is not weight equality), and each
+arm is one seed. Source: `lens/runs/chat/CONCEPT-IDENTITY.json` and `lens/runs/chat/v3/ident_{dense,top20,top10}.json`.
