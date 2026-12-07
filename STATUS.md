@@ -10641,3 +10641,16 @@ level of readability. That is a one-knob experiment like the concept floor was, 
 
 Caveat on the baseline: 0.6068 is over the 1,500 windows used here, against 0.6389 over the 7,130-window rebuild; the two are different samples of held-out data and both are
 reported with their window counts. Sources: `lens/runs/chat/WIRE-CUT.json`, `lens/scripts/wire_cut.py`.
+
+## 2026-12-07 09:35 - capacity-matched control, PROVISIONAL at epoch 29: 57.85% (neither pre-registered band fires)
+
+The widened 43-slot arm (63.42 +/-0.36) carries 16.5% more parameters than the plain control (59.02), so a 26-slot arm was built to
+match its parameter count exactly (2,560,778 vs 2,558,714, +0.08%). Readings were fixed before it ran: A >= 61.0% means capacity
+explains the gain, B <= 57.5% means the names carry it.
+
+At epoch 29 of 30 the matched arm reads **57.85%**, which is **in the gap between both bands**, so the pre-registered decision rule
+does not resolve it. The two complete comparisons point against capacity: the matched arm (57.85) did not beat the *smaller*
+26-slot arm (59.21) and is 5.96 behind the 43-slot arm (63.81, same seed, same by-position metric).
+
+This is **not a verdict**: one seed, and the epoch-30 line does not exist yet - a run without its last-step line is not finished.
+Full working: `lens/runs/chat/CAPACITY-MATCHED-VERDICT.md`, histories in `lens/runs/chat/ours30widecap_s0_res_history.jsonl`.
