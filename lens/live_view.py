@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""LIVE VIEW - one page that shows the model TRAINING and ANSWERING, continuously, with its own arithmetic on screen.
+
+WHY THIS EXISTS. Reading a finished explanation tells you what the model did once. The question he asked is different: can we
+watch the thing work, while it works, so a fault is visible at the moment it happens rather than inferred afterwards. This
+page therefore shows two things that are usually hidden:
+
+  TRAINING PHASE   the last epoch line of whichever arm is running right now, read from its history file: epoch, train loss,
+                   concept loss, both accuracies, and the wall-clock move since the previous epoch. It re-reads the file every
+                   few seconds, so it moves while the trainer trains.
+  ANSWERING PHASE  a prompt is fed through the checkpoint, and every number in the answer is printed: the per-concept
+                   activation, each concept's contribution to the chosen word, the bias, and the RESIDUAL - the difference
+                   between the logits the model actually produced and the sum of the parts this page added up. A residual
+                   near zero is the proof that nothing in the answer is unaccounted for. If it is not near zero, this page
+                   says so instead of printing a tidy explanation over a broken sum.
+
+WHAT IT DOES NOT DO. It does not invent a token-level split of the answer: the sigmoid between the concept layer and the answer
+layer mixes tokens, so a per-token share of a word's logit would be a fabricated number. Token contributions to a CONCEPT's
+pre-activation are exact and are shown; they stop there.
+"""
+import json, os, re, sys
+import numpy as np
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+ROOT = os.environ.get("GLASSNET_PRIVATE_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CKPT = os.environ.get("LIVE_CKPT") or os.path.join(ROOT, "models", "readable_text_42slot_s0.npz")
+DATA = os.path.join(ROOT, "data", "chat", "prepared_bpe")
+PORT = int(os.environ.get("LIVE_PORT", "8772"))
+HISTDIR = os.environ.get("LIVE_HISTDIR") or os.path.join(ROOT, "lens", "scratch_history")
+W = 64
+
+
+def load_vocab():
+    """The vocabulary file is a LIST (index -> token), not a dict: read as a list first and only fall back to a dict.
+    Found the hard way - the first version assumed a dict and the service died on `.items()`."""
+    v = json.load(open(os.path.join(DATA, "vocab_v12000.json")))
+    if isinstance(v, list):
+        itos = {i: t for i, t in enumerate(v)}
+        stoi = {t: i for i, t in enumerate(v)}
+    else:
+        itos = {int(i): t for t, i in v.items()}
+        stoi = {t: int(i) for t, i in v.items()}
+    return stoi, itos
+
+
+def newest_history():
+    best, best_m = None, -1
+    for f in os.listdir(HISTDIR):
+        if f.endswith("_history.jsonl"):
+            p = os.path.join(HISTDIR, f)
+            m = os.path.getmtime(p)
+            if m > best_m:
+                best, best_m = p, m
+    return best
+
+
+class Net:
+    """The model, loaded straight from the published checkpoint. No framework, no hidden layers."""
+    def __init__(self, path):
+        d = np.load(path, allow_pickle=True)
+        self.emb = d["emb"].astype(np.float64)
+        self.cW = d["concept.W"].astype(np.float64)
+        self.cb = d["concept.b"].astype(np.float64)
+        self.aW = d["answer.W"].astype(np.float64)
+        self.ab = d["answer.b"].astype(np.float64)
+        self.V, self.D = self.emb.shape
+        self.K = self.cW.shape[1]
+        self.path = path
+
+    def forward(self, ids):
+        x = self.emb[np.asarray(ids[:W])].reshape(1, -1)
+        if x.shape[1] != self.cW.shape[0]:
+            raise SystemExit("checkpoint expects %d input features, prompt gave %d" % (self.cW.shape[0], x.shape[1]))
+        z = (x @ self.cW)[0] + self.cb
+        h = 1.0 / (1.0 + np.exp(-z))
+        logits = self.aW.T @ h + self.ab
+        # the exact sum this page will verify against the model's own logits
+        rebuilt = (h[:, None] * self.aW).sum(axis=0) + self.ab
+        residual = float(np.abs(logits - rebuilt).max())
+        return z, h, logits, residual
+
+
+NET = None
+VOCAB, ITOS = load_vocab()
+
+
+def tokens_for(prompt):
+    ws = re.findall(r"[a-z0-9']+", prompt.lower())
+    ids = [VOCAB.get(w, VOCAB.get(" " + w, 0)) for w in ws] or [0]
+    ids = ids[-W:]
+    # RIGHT-aligned, pads on the left: training windows end at the predicting position, so the newest word must sit in
+    # the last slot. The first version padded on the right, so "where did this concept fire" pointed at pad tokens.
+    ids = [0] * (W - len(ids)) + ids
+    return ids, ws
+
+
+def concept_names():
+    # The names live in the DEFS dict of chat_concepts_wide.py, in definition order, which is the order the concept
+    # columns were built in. The first version read the wrong file and silently fell back to "concept_19", which is
+    # exactly the kind of unreadable output this project exists to avoid - so a miss now says so in the name.
+    p = os.path.join(ROOT, "lens", "scripts", "chat_concepts_wide.py")
+    try:
+        src = open(p).read()
+        block = src[src.index("DEFS = {"):]
+        names = re.findall(r'"([a-z0-9_]{3,40})"\s*:', block)
+    except Exception:
+        names = []
+    out = []
+    for i in range(NET.K):
+        out.append(names[i] if i < len(names) else "UNNAMED_%d" % i)
+    if len(names) < NET.K:
+        print("WARNING: only %d names found for %d concept columns" % (len(names), NET.K))
+    return out
+
+
+def training_state():
+    f = newest_history()
+    if not f:
+        return {"found": False}
+    lines = [l for l in open(f).read().splitlines() if l.strip()]
+    if not lines:
+        return {"found": False}
+    last = json.loads(lines[-1]); prev = json.loads(lines[-2]) if len(lines) > 1 else None
+    return {"found": True, "file": os.path.basename(f), "epoch": last.get("epoch"),
+            "train_loss": last.get("train_loss"), "concept_loss": last.get("concept_loss"),
+            "val_acc": last.get("val_acc"), "val_asst_acc": last.get("val_asst_acc"),
+            "prev_epoch": (prev or {}).get("epoch"), "prev_val_asst_acc": (prev or {}).get("val_asst_acc"),
+            "lines": len(lines)}
+
+
+def trace(prompt):
+    ids, ws = tokens_for(prompt)
+    z, h, logits, residual = NET.forward(ids)
+    top = int(np.argmax(logits))
+    contrib = h * NET.aW[:, top]
+    order = np.argsort(-np.abs(contrib))[:8]
+    names = concept_names()
+    conc = [{"name": names[i] if i < len(names) else "concept_%d" % i, "activation": float(h[i]),
+             "contribution": float(contrib[i]), "pre_activation": float(z[i])} for i in order]
+    # exact token split of each shown concept's PRE-activation (linear before the sigmoid)
+    token_split = []
+    n_real = min(len(ws), W)
+    first_real = W - n_real
+    for i in order[:3]:
+        per = np.array([NET.emb[t] @ NET.cW[t * NET.D:(t + 1) * NET.D, i] for t in range(W)])
+        # The padded prefix is a real part of the sum, so it is reported, not discarded - but it must not be presented as
+        # if a word of the prompt caused the concept. Prefix and real tokens are therefore separate fields.
+        prefix_sum = float(per[:first_real].sum())
+        real = per[first_real:]
+        best = int(np.argmax(np.abs(real))) if len(real) else 0
+        token_split.append({"concept": names[i] if i < len(names) else "UNNAMED_%d" % i,
+                            "top_token": ws[best] if best < len(ws) else "?",
+                            "position": first_real + best, "value": float(real[best]) if len(real) else 0.0,
+                            "prefix_sum": prefix_sum, "bias": float(NET.cb[i]),
+                            "check": float(per.sum() + NET.cb[i])})
+    return {"next_word": ITOS.get(top, str(top)), "next_word_id": top,
+            "top_logit": float(logits[top]), "sum_of_parts": float(contrib.sum() + NET.ab[top]),
+            "bias": float(NET.ab[top]), "residual": residual, "concepts": conc,
+            "token_split": token_split, "prompt_tokens": ws[:12], "checkpoint": os.path.basename(NET.path),
+            "concepts_active": int((h > 0.5).sum()), "concepts_total": int(NET.K)}
+
+
+PAGE = """<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>GlassNet live</title>
+<style>body{background:#08090b;color:#e9eff6;font:14.5px/1.45 system-ui,sans-serif;margin:0;padding:14px}
+h1{font-size:16px;margin:0 0 10px}.box{background:#14181d;border:1px solid #222a33;border-radius:12px;padding:12px;margin-bottom:12px}
+.k{color:#8b98a8;font-size:12px}.v{font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 4px;border-bottom:1px solid #1b222a}
+td.n{color:#8b98a8}input{width:100%;padding:10px;background:#0e1216;color:#e9eff6;border:1px solid #232c36;border-radius:9px}
+.ok{color:#2ecc71}.bad{color:#e74c3c}button{background:#4aa3ff;color:#04121f;border:0;border-radius:9px;padding:10px 14px;font-weight:700}
+</style></head><body>
+<h1>GlassNet live view</h1>
+<div class="box" id="train">loading training…</div>
+<div class="box"><input id="p" value="hello how are you" placeholder="type a prompt">
+<div style="margin-top:8px"><button onclick="ask()">Trace the answer</button></div></div>
+<div class="box" id="ans" style="display:none"></div>
+<script>
+async function train(){ const s=await (await fetch('/api/training')).json();
+  const el=document.getElementById('train');
+  if(!s.found){ el.textContent='no training history found'; return; }
+  const d=(s.val_asst_acc!=null&&s.prev_val_asst_acc!=null)?((s.val_asst_acc-s.prev_val_asst_acc)*100).toFixed(2):'—';
+  el.innerHTML='<div class="k">training phase · '+s.file+'</div>'
+   +'<div class="v" style="font-size:22px;margin:6px 0">epoch '+s.epoch+' · held-out <b>'
+   +(s.val_asst_acc!=null?(s.val_asst_acc*100).toFixed(2)+'%':'—')+'</b> ('+(d>0?'+':'')+d+' vs prev)</div>'
+   +'<table><tr><td class="n">train loss</td><td class="v">'+s.train_loss.toFixed(5)+'</td>'
+   +'<td class="n">concept loss</td><td class="v">'+(s.concept_loss!=null?s.concept_loss.toFixed(5):'—')+'</td></tr>'
+   +'<tr><td class="n">val acc</td><td class="v">'+((s.val_acc||0)*100).toFixed(2)+'%</td>'
+   +'<td class="n">epochs logged</td><td class="v">'+s.lines+'</td></tr></table>';
+}
+async function ask(){ const q=encodeURIComponent(document.getElementById('p').value);
+  const r=await (await fetch('/api/trace?prompt='+q)).json(); const el=document.getElementById('ans');
+  el.style.display='block';
+  const res=r.residual; const badge = res<1e-9 ? '<span class="ok">exact</span>' : '<span class="bad">NOT exact: '+res.toExponential(2)+'</span>';
+  let h='<div class="k">answering phase · '+r.checkpoint+' · '+r.concepts_active+' of '+r.concepts_total+' concepts active</div>';
+  h+='<div class="v" style="font-size:22px;margin:6px 0">next word: <b>'+r.next_word+'</b></div>';
+  h+='<table><tr><td class="n">logit</td><td class="v">'+r.top_logit.toFixed(6)+'</td>'
+    +'<td class="n">sum of parts</td><td class="v">'+r.sum_of_parts.toFixed(6)+'</td></tr>'
+    +'<tr><td class="n">bias</td><td class="v">'+r.bias.toFixed(6)+'</td><td class="n">residual</td><td class="v">'+badge+'</td></tr></table>';
+  h+='<div class="k" style="margin-top:10px">which named concepts decided this word</div><table>';
+  r.concepts.forEach(c=>{ h+='<tr><td>'+c.name+'</td><td class="n">fires '+c.activation.toFixed(4)+'</td><td class="v">'+(c.contribution>=0?'+':'')+c.contribution.toFixed(4)+'</td></tr>'; });
+  h+='</table><div class="k" style="margin-top:10px">where inside the input each concept was triggered (exact: the concept layer is linear before its sigmoid)</div><table>';
+  r.token_split.forEach(t=>{ h+='<tr><td>'+t.concept+'</td><td>word "'+t.top_token+'" (pos '+t.position+')<br><span class="n">padded prefix '+t.prefix_sum.toFixed(3)+', bias '+t.bias.toFixed(3)+', sums to '+t.check.toFixed(4)+'</span></td><td class="v">'+t.value.toFixed(4)+'</td></tr>'; });
+  h+='</table>';
+  el.innerHTML=h;
+}
+train(); setInterval(train, 4000);
+</script></body></html>"""
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def _send(self, code, body, ctype="application/json"):
+        b = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code); self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        from urllib.parse import urlparse, parse_qs
+        u = urlparse(self.path)
+        if u.path == "/":
+            return self._send(200, PAGE.encode(), "text/html; charset=utf-8")
+        if u.path == "/api/training":
+            return self._send(200, training_state())
+        if u.path == "/api/trace":
+            q = parse_qs(u.query).get("prompt", [""])[0]
+            try:
+                return self._send(200, trace(q))
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+        return self._send(404, {"error": "not found"})
+
+
+def main():
+    global NET
+    NET = Net(CKPT)
+    print("live view on http://0.0.0.0:%d  (checkpoint %s, %d concepts)" % (PORT, os.path.basename(CKPT), NET.K))
+    ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

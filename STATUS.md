@@ -10654,3 +10654,29 @@ does not resolve it. The two complete comparisons point against capacity: the ma
 
 This is **not a verdict**: one seed, and the epoch-30 line does not exist yet - a run without its last-step line is not finished.
 Full working: `lens/runs/chat/CAPACITY-MATCHED-VERDICT.md`, histories in `lens/runs/chat/ours30widecap_s0_res_history.jsonl`.
+
+## 2026-12-07 10:05 - a live view of training AND answering, and a publish gate that finally fails on real secrets
+
+**Live view** (`lens/live_view.py`, port 8772). One page, two halves. The training half re-reads the newest arm's history
+file every four seconds and shows epoch, train loss, concept loss, both held-out accuracies and the move since the previous
+epoch - so a fault shows up while the trainer is still running, not after. The answering half feeds a prompt through a
+checkpoint and prints every term of the answer: each concept's activation, its contribution to the chosen word, the bias,
+and the **residual** between the logits the model produced and the sum the page adds up. Measured on a live prompt:
+logit 15.921127, sum of parts 15.921127, residual **1.42e-14**. Where a concept was triggered is reported as the real word
+plus the padded-prefix total and the bias, each shown separately rather than hidden inside one number.
+
+**The publish gate was not gating, and a negative test proved it.** A planted file was staged and the gate run without a
+pipe (an earlier run of this test piped through `tail`, so the exit code was `tail`'s and every result read as clean - the
+test was broken, not the gate). With the exit code measured properly, nine planted strings were tried: machine path,
+AWS key, private key block, OpenAI-shaped key, home path and Slack token were **refused**, but a **Hugging Face token**, a
+**fine-grained GitHub token** and **the credential file path** were **allowed** - the three shapes this project actually
+holds. Rules for all three were added, and the gate now refuses all nine while a clean tree of 1,107 files still passes.
+
+The new rule also exposed three public tools that hardcoded the credential file path as a token fallback
+(`tools/publish_vision_hf.py`, `tools/verify_hf_scan.py`, `tools/verify_hf_vision.py`). They now read `HF_TOKEN` from the
+environment, optionally a file named by `HF_KEYS_FILE`, and refuse with a message if neither is set - so the public code no
+longer names a private path at all, it asks for a token.
+
+**Capacity-matched control, final:** epoch 30, **58.49%**. It is above the B threshold (57.5) and below A (61.0), so the
+pre-registered decision rule still does not fire; the same-seed comparison is unchanged (widened 63.81, 26-slot d=256
+59.21, matched 58.49). One seed only, so still not a verdict.

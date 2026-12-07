@@ -70,6 +70,16 @@ DENY_TEXT = [
     (r"api[_-]?key\s*[:=]", "an API key in content"),
     (r"secret[_-]?key\s*[:=]|password\s*[:=]", "a secret or password in content"),
     (r"sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}", "a credential-shaped string"),
+    # ADDED 2026-12-07 after a negative test refused machine paths and AWS keys but ALLOWED three things this project
+    # actually holds: a Hugging Face token, a fine-grained GitHub token, and the path of the credential file. A gate that
+    # misses the exact credential shape the project uses is not a gate. Proven by tests/tools/negative test, see
+    # docs below in this file's sibling test.
+    (r"hf_[A-Za-z0-9]{30,}", "a Hugging Face token"),
+    (r"github_pat_[A-Za-z0-9_]{20,}", "a fine-grained GitHub token"),
+    (r"xox[baprs]-[A-Za-z0-9-]{10,}", "a Slack token"),
+    (r"sk-ant-[A-Za-z0-9_-]{20,}", "an Anthropic key"),
+    (r"AIza[0-9A-Za-z_-]{35}", "a Google API key"),
+    (r"keys\.env|\.config/glassnet", "the credential file location"),
     (r"-----BEGIN [A-Z ]*PRIVATE KEY-----", "a private key block"),
 ]
 

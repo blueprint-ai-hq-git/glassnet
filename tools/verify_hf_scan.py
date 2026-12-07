@@ -5,7 +5,15 @@ from huggingface_hub import HfApi, hf_hub_download
 from safetensors.numpy import load_file
 
 REPO = sys.argv[1] if len(sys.argv) > 1 else "blueprint-ai-hq-main/glassnet-scan-r9-recurrent"
-tok = [l.split("=", 1)[1].strip() for l in open(os.path.expanduser("~/.config/glassnet/keys.env")) if l.startswith("HF_TOKEN=")][0]
+tok = os.environ.get("HF_TOKEN", "").strip()
+if not tok:
+    _kf = os.environ.get("HF_KEYS_FILE")
+    if _kf and os.path.exists(os.path.expanduser(_kf)):
+        for _l in open(os.path.expanduser(_kf)):
+            if _l.startswith("HF_TOKEN="):
+                tok = _l.split("=", 1)[1].strip()
+if not tok:
+    raise SystemExit("set HF_TOKEN to a Hugging Face token before running this script")
 api = HfApi(token=tok)
 print("remote files: %s" % ", ".join(sorted(f.rfilename for f in api.model_info(REPO, files_metadata=True).siblings)))
 st = hf_hub_download(REPO, "model.safetensors", token=tok)

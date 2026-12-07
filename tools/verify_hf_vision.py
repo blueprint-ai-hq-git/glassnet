@@ -10,7 +10,15 @@ import os, sys, json, hashlib, subprocess
 import numpy as np
 from huggingface_hub import HfApi, hf_hub_download
 REPO = sys.argv[1] if len(sys.argv) > 1 else "blueprint-ai-hq-main/glassnet-readable-vision-21"
-tok = [l.split("=", 1)[1].strip() for l in open(os.path.expanduser("~/.config/glassnet/keys.env")) if l.startswith("HF_TOKEN=")][0]
+tok = os.environ.get("HF_TOKEN", "").strip()
+if not tok:
+    _kf = os.environ.get("HF_KEYS_FILE")
+    if _kf and os.path.exists(os.path.expanduser(_kf)):
+        for _l in open(os.path.expanduser(_kf)):
+            if _l.startswith("HF_TOKEN="):
+                tok = _l.split("=", 1)[1].strip()
+if not tok:
+    raise SystemExit("set HF_TOKEN to a Hugging Face token before running this script")
 api = HfApi(token=tok)
 files = sorted(f.rfilename for f in api.model_info(REPO, files_metadata=True).siblings)
 print("remote files: %s" % ", ".join(files))

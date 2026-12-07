@@ -1,3 +1,4 @@
+import os
 ROOT = os.path.dirname(os.path.abspath(__file__))  # resolved from this file; no machine path
 """Publish the READABLE vision model: weights in a standard container, and the concept formulas alongside them.
 
@@ -197,7 +198,15 @@ print("  staging %s" % a.stage)
 
 if a.push:
     from huggingface_hub import HfApi
-    tok = [l.split("=", 1)[1].strip() for l in open(os.path.expanduser("~/.config/glassnet/keys.env")) if l.startswith("HF_TOKEN=")][0]
+    tok = os.environ.get("HF_TOKEN", "").strip()
+    if not tok:
+        _kf = os.environ.get("HF_KEYS_FILE")
+        if _kf and os.path.exists(os.path.expanduser(_kf)):
+            for _l in open(os.path.expanduser(_kf)):
+                if _l.startswith("HF_TOKEN="):
+                    tok = _l.split("=", 1)[1].strip()
+    if not tok:
+        raise SystemExit("set HF_TOKEN to a Hugging Face token before running this script")
     api = HfApi(token=tok)
     repo = "blueprint-ai-hq-main/%s" % a.repo_name
     api.create_repo(repo, repo_type="model", exist_ok=True)
