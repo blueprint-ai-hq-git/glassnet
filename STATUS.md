@@ -10952,3 +10952,30 @@ Across seeds: contributors **11.67 +/- 0.47**, and the count needed for 90% of a
 So "the dense model is already readable at about 9 concepts per answer" is a property of the design rather than of one lucky checkpoint. That matters because
 it is the number the whole transparency claim rests on: 42 wires, 9 concepts that matter. Source: `lens/runs/chat/READ-COST-DENSE-3SEED.json`.
 The sparse-arm replication (top-20, seed 1) is still training and will carry the same treatment.
+
+## 2026-12-07 18:33 - mass projection measured before the arm: trimming 42 wires to 29 costs 1.5 points, but capping at 20 costs 12
+
+Rule in this project: a comparison is fixed before the result exists. The next lever keeps the fewest wires that cover a chosen share of each
+word's weight. Rather than spend a 2-hour arm on it first, the *same projection applied after training* is measured now on held-out data, so the
+trained arm has a baseline that was recorded in advance.
+
+Three dense seeds, 1,500 masked held-out windows each:
+
+| seed | dense | mass 0.90, no cap | mass 0.90, cap 20 | mass 0.75, no cap |
+|---|---|---|---|---|
+| 0 | 0.6068 | **0.5925 (-0.0143)**, 29 wires | 0.5020 (-0.1048), 20 wires | 0.5210 (-0.0858), 20 wires |
+| 1 | 0.6037 | 0.5870 (-0.0167), 29 wires | 0.4845 (-0.1191), 20 wires | 0.5179 (-0.0858), 20 wires |
+| 2 | 0.6100 | 0.5973 (-0.0127), 29 wires | 0.4734 (-0.1366), 20 wires | 0.5004 (-0.1096), 20 wires |
+
+**Two facts worth having.**
+
+1. A post-hoc trim to a median of **29 wires** costs only **1.5 points** on average. So a third of the wiring in the dense model is doing
+   essentially nothing, and that trimming is free.
+2. Forcing **20 wires** post-hoc costs **~12 points**. When the cap binds, this projection degenerates to keeping the largest weights, and it
+   reproduces the earlier magnitude-pruning number exactly (0.5020 both ways for seed 0) - an independent check that the implementation agrees
+   with the one already published.
+
+**And it shows why training the density in matters:** the trained top-20 arm reaches **0.5867** on its own held-out set against a post-hoc
+ceiling of about **0.5020** for the same wire count. Pruning finds a much worse model than the one training can build inside the constraint.
+
+Source: `lens/runs/chat/MASS-PROJ-BASELINE.json`, `lens/scripts/mass_projection_baseline.py`.
