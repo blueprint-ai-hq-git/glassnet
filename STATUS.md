@@ -10913,3 +10913,26 @@ still pass their audit (26 of 26 at both sparsity levels).
 
 **What is not established:** one seed per point. The project's own rule is that one seed is not a result, so seed 1 of the top-20 arm is now
 running; the 10-wire point needs the same treatment before any of this is a curve with error bars rather than a set of points.
+
+## 2026-12-07 17:33 - the real reading cost per answer: 9 concepts explain 90% of a word even in the DENSE model, and the constraint only takes that to 4-5
+
+"Wires per word" was standing in for readability and it overstated the reader's burden. A weight can be non-zero and contribute almost
+nothing to a particular prediction, and nobody has to read those. So this counts, per held-out window, on the word the model itself chose:
+
+| arm | wires into the word | concepts carrying >=5% of the word's contribution | concepts for 90% of it |
+|---|---|---|---|
+| dense 42-concept | 42 | **12** [8-15] | **9** [6-11] |
+| hard top-20 | 20 | **7** [4-9] | **5** [4-7] |
+| hard top-10 | 10 | **5** [3-6] | **4** [2-5] |
+
+(medians with 10th-90th percentile across 1,200 held-out windows)
+
+**What this changes.** The dense model was already readable at about **9 concepts per answer** - not 42. So the earlier framing "a human must
+read 42 rules" was wrong, and the sparsity constraint's real benefit is **12 contributors to 5**, a factor of 2.4, not 42 to 10.
+
+**What it costs, now priced correctly.** Going 42 wires to 10 wires buys 2.4x fewer concepts to read and costs **11.57 accuracy points**
+(63.81 to 52.23). Going to 20 wires buys 12 to 7 and costs **5.13**. So the reader's gain is sublinear while the accuracy bill is close to
+linear in the cut - which is the honest shape of this trade and the reason the next lever is probably not "fewer wires" but "fewer concepts
+that matter per word".
+
+Sources: `lens/runs/chat/READ-COST.json`, `lens/scripts/read_cost.py`.
