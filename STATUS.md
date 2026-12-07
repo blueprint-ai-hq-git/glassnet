@@ -11066,3 +11066,27 @@ word keep the fewest wires covering 90% of its absolute weight. No retraining, a
 **What the card refuses to hide:** one seed for the trimmed file (the untrimmed arm has two, 58.67 and 58.37); readability at that wire count
 costs about 4.9 +/-0.3 points against the dense arm; 6,256-word vocabulary and 64-token window, so it is a research model with no conversation
 ability; and the projection uses weights only, never labels.
+
+## 2026-12-07 20:33 - the published 13-wire model now verifies from the HUB BYTES: every card figure reproduces
+
+A card is only worth the check behind it. `tools/verify_hf_13wire.py` downloads the published file from Hugging Face, hashes it, loads it, and
+recomputes every figure the card claims - from the downloaded bytes, not from the local copy that was uploaded:
+
+```
+downloaded from blueprint-ai-hq-main/glassnet-readable-13wire
+  sha256          d26eceeb...c408f47   MATCH
+  bytes           8915482              MATCH
+  wires_median    13                   MATCH
+  wires_p90       15                   MATCH
+  wires_max       17                   MATCH
+  zero_fraction   0.6865675618073316   MATCH
+  masked acc      0.558380 over 1259 positions   MATCH
+
+PASS: the published file reproduces every figure on its card.
+```
+
+So the claim "median 13 wires per word at 0.5584" is now checkable by anyone with the repository and a Hugging Face token: download, hash,
+recompute. That is a stronger form of the project's published-number rule than quoting a figure that was measured only before the upload.
+
+The first run of this tool failed with `ModuleNotFoundError: No module named 'lens'` because it resolved the project root three levels up instead
+of two (it lives in `tools/`). Fixed, and the tool is published so a reader can run it.
