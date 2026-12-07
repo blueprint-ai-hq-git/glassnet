@@ -10868,3 +10868,26 @@ property of the design, not a lucky checkpoint - sparsity is paid for in accurac
 
 For completeness on the same checkpoint: the top-20 arm reads **54.86%** at epoch 19 with a gap of **-5.74** to the dense arm, against
 **-8.68** for the top-10 arm at epoch 12. Arm still running.
+
+## 2026-12-07 16:34 - one tool now produces the sparse-arm table, and it refuses to quote a half-run
+
+`lens/scripts/density_report.py TAG [REF]` prints, per epoch: accuracy, the **wires per word actually present in that epoch's checkpoint**, the
+zero fraction, and the gap to the reference arm **at the same epoch**. It exists because three numbers nearly got published today from the
+wrong instrument (a piped exit code, a centred fit applied to uncentred activations, and a shrink budget whose realised value saturated), so
+the comparison is now generated from the artefacts instead of by hand.
+
+Built-in refusals, not courtesies:
+- a missing checkpoint prints `no checkpoint` rather than being skipped silently
+- a run whose last logged epoch is under 30 prints **INCOMPLETE**, so a half-run cannot be quoted as a result
+- the reference arm is named in the output, so a gap cannot be read against the wrong baseline
+
+**Current reading on the in-flight arm** (`ours30topk20_s0`, epoch 25 of 30):
+
+```
+wires/word  20 of 42      weights zero  52.38%      (constant at every epoch, as a projection should be)
+best        57.72% at epoch 25      last-3 mean 57.55%      gap -5.13 vs dense
+INCOMPLETE: last logged epoch is 25
+```
+
+For comparison, the finished arms: dense **63.81%**, hard top-10 **52.23%** (gap -11.57). So 20 readable wires is currently tracking around
+**58%**, which prices readability far more cheaply than the 10-wire result suggested. Final number when the arm writes its epoch-30 line.
