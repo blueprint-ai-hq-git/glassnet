@@ -10601,3 +10601,43 @@ Source: `ours30wide_s0_best.npz` vs `ours30wide_s1_best.npz`, measured this sess
 
 The widened arm is ahead from the **earliest** epoch and widens its lead through training, so it is not merely reaching the same place faster. The honest nuance is that the gap
 **peaks around epoch 20 (+8.98) and narrows to +7.86 by epoch 30** as the 26-slot arm keeps climbing - the published figure is the epoch-30 number, since that is the budget both arms were given.
+
+## 2026-12-07 08:45 - reading became control: we predict the effect of cutting a wire, then cut it, and the measurement agrees
+
+Transparency so far meant "you can read why". The stronger claim is "you can act, and the result is what we said it would be". `lens/scripts/wire_cut.py` tests exactly that
+on the 42-slot arm (`ours30wide_s0_best.npz`):
+
+**1. Predict, then cut.** For 25 held-out windows the tool finds the largest wire into the model's own predicted word, states the logit change that cutting it must cause, then
+performs the cut and measures:
+
+| concept cut | word | predicted change | measured change |
+|---|---|---|---|
+| `mentions_clothing` | 366 | **-7.335246** | **-7.335249** |
+| `mentions_weather` | 156 | **-7.802949** | **-7.802947** |
+| `contains_profanity` | 5786 | **-3.650144** | **-3.650143** |
+
+Worst disagreement across all 25 cuts: **4.403e-06**, which is float32 resolution on a logit of order ten. The whole computation is accounted for.
+
+**2. Cutting a single wire barely hurts.** The three most-contributing wires in the whole model cost only **-0.0032 / -0.0016 / -0.0071** accuracy when cut. Individual wires
+are not the load-bearing object, which is why "delete the bad neuron" is not a strategy by itself.
+
+**3. The answer layer is DENSE - the sparse rule layer of the original spec does not survive it.** Keeping only the m strongest wires per word:
+
+| wires kept per word | accuracy (baseline 0.6068) | change |
+|---|---|---|
+| 1 | 0.0413 | **-0.5655** |
+| 2 | 0.0492 | -0.5576 |
+| 3 | 0.0826 | -0.5242 |
+| 5 | 0.1319 | -0.4750 |
+| 10 | 0.2820 | -0.3249 |
+| 20 | 0.5020 | -0.1048 |
+
+**This is the honest answer to "why aren't we fully transparent yet".** Reading is exact, and control is exact. What is missing is **sparsity**: every word is wired to all 42
+concepts, and cutting that down to the 2-3 rules a human could literally read costs more than half the accuracy. A reader therefore reads a median of 7 named concepts per answer
+rather than "rule #a and rule #b" - and no amount of extra explanation changes that, because the density is in the weights, not in the presentation.
+
+**Next lever, now specified:** make density itself an objective - a penalty that pushes each word towards a small number of concepts - and measure the accuracy paid for each
+level of readability. That is a one-knob experiment like the concept floor was, and it is the only path from "exact but dense" to "exact and sparse".
+
+Caveat on the baseline: 0.6068 is over the 1,500 windows used here, against 0.6389 over the 7,130-window rebuild; the two are different samples of held-out data and both are
+reported with their window counts. Sources: `lens/runs/chat/WIRE-CUT.json`, `lens/scripts/wire_cut.py`.
