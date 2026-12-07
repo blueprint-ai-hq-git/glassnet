@@ -10830,3 +10830,25 @@ numbers as shares of the whole would be inventing a decomposition the maths does
 
 Both live views were also restarted after I broke them with a bad quoting change (ports 8772 and 8773 verified 200 again).
 Tool: `lens/live_view.py`, endpoint `/api/attrib?prompt=...`.
+
+## 2026-12-07 15:33 - wires buy accuracy: 10 vs 20 wires at matched epochs, gap to the dense arm halves
+
+Second point on the readability curve, same seed, same data, same flags, run in flight at epoch 12 of 30. All three arms are compared at
+identical epochs on the by-position held-out metric, so nothing here is extrapolated:
+
+| epoch | dense (42 wires) | top-10 | top-20 | 20 minus 10 |
+|---|---|---|---|---|
+| 1 | 21.14% | 21.39% | 21.59% | +0.20 |
+| 6 | 43.00% | 39.74% | 40.98% | **+1.24** |
+| 9 | 50.14% | 43.54% | 46.25% | **+2.71** |
+| 12 | 54.46% | 45.78% | **50.06%** | **+4.28** |
+
+The two sparsity levels are indistinguishable for the first three epochs, then separate steadily: doubling the wires from 10 to 20 buys
+**4.28 points** at epoch 12, and the cost of readable wiring against the dense arm halves at the same epoch, from **-8.68** to **-4.40**.
+
+That makes the transparency trade a **priced curve rather than a cliff**: each wire buys accuracy, and the final top-20 number will say what
+20 readable rules per word cost. Verified in the arm's own checkpoints: exactly 20 wires per word at every epoch, 52.38% of answer weights at
+zero, which is exactly `1 - 20/42`.
+
+**Not a verdict** - the arm is at epoch 12 of 30, one seed, and the top-10 arm's own gap widened late (it closed at -11.57). Log:
+`lens/runs/chat/DENSITY-TOPK20-S0-LOG.txt`.
