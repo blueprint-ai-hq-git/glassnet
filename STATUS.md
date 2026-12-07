@@ -10736,3 +10736,29 @@ not an identity - measured realised fraction falls from 96.8% at budget 0.1 to 2
 
 **Running:** the 30-epoch density arm at budget 2.0, seed 0, same flags as the 63.81% widened arm with the density knob as the only
 difference (`gn-density`, log `lens/runs/chat/DENSITY-ARM-S0-LOG.txt`).
+
+## 2026-12-07 12:32 - hard 10-wires-per-word constraint holds in every checkpoint; early accuracy cost is 3.26 points at epoch 6 (run still going)
+
+The shrink-budget route was stopped on its own evidence: at budget 2.0 the running arm had only 2.23% zero answer weights by epoch 7 of
+30 (median still 42 of 42 wires), because 1.04e-06 per step over 334,620 steps is less than the gradient regrows between steps.
+A budget cannot promise a wire count, so the lever is now a **hard projection**: after every update only the 10 largest `|w|` in each
+word's column survive (`--density-topk 10`, projected gradient descent).
+
+**The constraint is verified in the artefacts, not assumed** - every checkpoint written so far:
+
+| checkpoint | wires per word | answer weights exactly zero |
+|---|---|---|
+| epochs 1-6 | min **10**, max **10** | **76.19%** |
+
+76.19% is exactly `1 - 10/42`, so the projection is doing precisely what it says at every step.
+
+**Matched cost so far** (same seed, same flags, same epoch; reference is the 63.81% widened arm):
+
+| epoch | top-10 arm | widened arm | gap |
+|---|---|---|---|
+| 1 | 21.39% | 21.14% | +0.25 |
+| 3 | 32.15% | 33.22% | -1.07 |
+| 6 | **39.74%** | **43.00%** | **-3.26** |
+
+**Not a verdict**: the arm is at epoch 6 of 30, so this is an in-flight trajectory and the gap may open or close. Written down now so the
+final number cannot be presented as a surprise either way. Log: `lens/runs/chat/DENSITY-TOPK10-S0-LOG.txt`.
