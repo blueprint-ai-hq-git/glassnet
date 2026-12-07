@@ -10805,3 +10805,28 @@ dense arm). It is not a communication problem being solved by pruning - the wiri
 at 30), so the constrained arm was still losing ground when it stopped rather than converging to the dense arm's curve. A second point at
 20 wires is now running on the same recipe, which is what makes any statement about the price of readability a curve instead of a single
 number. Logs: `lens/runs/chat/DENSITY-TOPK10-S0-LOG.txt`, `DENSITY-TOPK20-S0-LOG.txt`.
+
+## 2026-12-07 15:04 - "what goes where": exact per-token causal effects on the predicted word, with the non-additivity printed
+
+The X-ray so far answered "which named concepts made this word". It could not answer "which *word in the input* did that", because the
+sigmoid between the layers makes token-level shares non-additive. Rather than invent shares, the model is now **re-run with one token's
+contribution removed** and the exact change in the predicted word's logit is reported. That is a causal effect, measured, not weighted.
+
+Live result on the 10-wire checkpoint, prompt "hello how are you i am fine thank you please tell me about the weather", predicted word `at`,
+base logit **29.8012**:
+
+| token | position | exact change in that word's logit |
+|---|---|---|
+| `thank` | 56 | **-9.8856** |
+| `you` | 52 | -3.2327 |
+| `weather` | 63 | -2.6160 |
+| `you` | 57 | -2.3135 |
+| `i` | 53 | -0.9008 |
+| `the` | 62 | -0.8208 |
+
+**And the honest part, printed by the tool itself:** those single-token effects are **not additive**. Their sum is **-21.7084**, while
+removing every real token at once changes the logit by **-30.4652** - a non-additivity of **+8.7568**. Any tool that presented the six
+numbers as shares of the whole would be inventing a decomposition the maths does not support. This one reports the gap instead.
+
+Both live views were also restarted after I broke them with a bad quoting change (ports 8772 and 8773 verified 200 again).
+Tool: `lens/live_view.py`, endpoint `/api/attrib?prompt=...`.
