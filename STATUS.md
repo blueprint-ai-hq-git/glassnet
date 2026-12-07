@@ -10706,3 +10706,33 @@ discarding a per-word constant. Corrected; the conclusion survived the correctio
 
 **Reading:** sparsity has to be trained in, not bolted on. That justifies the density-penalty arm whose gradient was verified this morning in
 float64 (elementwise L1 4.004e-11, per-word L1 7.369e-11). Source: `lens/runs/chat/SPARSE-FRONTIER.json`.
+
+## 2026-12-07 11:32 - density penalty measured: sparsity is nearly free when trained in, and one budget actually reaches readable wires
+
+The answer layer was measured near-uniform (Herfindahl 0.0369 against 0.0238 flat; a word needs a median of 29 of 42 concepts for
+90% of its weight) and pruning afterwards collapses (10 wires/word costs 0.36 accuracy). So the density was moved into training as a
+proximal L1 step, `W <- soft(W - lr*grad, t)`, where `t` comes from a budget measured in multiples of the initial mean `|answer.W|`.
+
+**Calibration (2 epochs each, matched control, `lens/runs/chat/DENSITY-PROBE2-LOG.txt`):**
+
+| budget | answer weights exactly zero | wires per word (median) | words with <=3 | best masked acc |
+|---|---|---|---|---|
+| 0.0 (control) | 0.00% | 26 of 26 | 0 | 26.54% |
+| 0.5 | 6.90% | 26 of 26 | 0 | **26.58%** (+0.04) |
+| 1.0 | 24.23% | 21 of 26 | 0 | 26.41% (-0.13) |
+| 2.0 | **53.15%** | **10 of 26** | 1,065 | 26.17% (-0.37) |
+
+At budget 2.0 half of the answer weights are exactly zero and the median word falls from 26 wires to **10**, for **0.37 points**. That is
+the opposite of the pruning result, where 10 wires cost 0.36 on a mature model without reaching that sparsity - trained-in density buys a
+structure that pruning cannot find afterwards.
+
+**Two honest limits.** These are 2-epoch runs, so the 26.5% level is early training, not the 63% the mature arm reaches; the cost is
+measured against its own control at the same epoch, which is the fair comparison but not a final one. And one seed, one configuration.
+
+**Also fixed in this pass:** the budget was first written as `t = lr*lam` and 1e-3 erased the layer (96.18% zero, median 0 wires, 20.11%
+accuracy) because the shrink per epoch was 4.46 weight units against a mean `|w|` of 1.13. And the budget is a *requested upper bound*,
+not an identity - measured realised fraction falls from 96.8% at budget 0.1 to 25.0% at 4.0 as weights saturate at zero, which
+`lens/scripts/test_density_budget.py` now asserts, along with `lam=0` being bit-identical and the old formula being correctly failed.
+
+**Running:** the 30-epoch density arm at budget 2.0, seed 0, same flags as the 63.81% widened arm with the density knob as the only
+difference (`gn-density`, log `lens/runs/chat/DENSITY-ARM-S0-LOG.txt`).
