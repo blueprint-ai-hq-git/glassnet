@@ -10680,3 +10680,29 @@ longer names a private path at all, it asks for a token.
 **Capacity-matched control, final:** epoch 30, **58.49%**. It is above the B threshold (57.5) and below A (61.0), so the
 pre-registered decision rule still does not fire; the same-seed comparison is unchanged (widened 63.81, 26-slot d=256
 59.21, matched 58.49). One seed only, so still not a verdict.
+
+## 2026-12-07 10:20 - sparsity cannot be added after training: two independent selectors both collapse
+
+Before spending an arm on a density penalty, this asks whether the penalty is even necessary - maybe the dense answer layer can just be
+sparsified afterwards. Checkpoint `ours30wide_s0_best.npz`, 3,000 held-out windows split **1,500 to choose the structure / 1,500 to score
+it**, dense baseline on the scoring half **0.6341**.
+
+| wires per word | keep the largest weights | choose to preserve the logits, then refit |
+|---|---|---|
+| 1 | 0.0355 (-0.5986) | 0.0229 (-0.6112) |
+| 2 | 0.0418 (-0.5923) | 0.0118 (-0.6222) |
+| 3 | 0.0773 (-0.5568) | 0.0300 (-0.6041) |
+| 5 | 0.1222 (-0.5118) | 0.0662 (-0.5678) |
+| 10 | 0.2744 (-0.3596) | 0.1632 (-0.4708) |
+
+The second column is the stronger test: it picks the concepts that best reconstruct each word's logit across the selection half and refits
+their coefficients, so it is not fooled by weight magnitude. **It does not beat plain magnitude pruning anywhere**, which was suspicious
+enough to check the instrument: the concept Gram matrix has condition number **48.9** and the coefficients are sane, so this is not a
+numerical blow-up. It is the least-squares objective disagreeing with the accuracy objective - reconstruction can be close while the ranking
+among 6,256 words still flips.
+
+**One of my own bugs on the way:** the first version fitted on centred activations and then applied those coefficients to uncentred ones,
+discarding a per-word constant. Corrected; the conclusion survived the correction, which is why it is stated with the corrected numbers.
+
+**Reading:** sparsity has to be trained in, not bolted on. That justifies the density-penalty arm whose gradient was verified this morning in
+float64 (elementwise L1 4.004e-11, per-word L1 7.369e-11). Source: `lens/runs/chat/SPARSE-FRONTIER.json`.
