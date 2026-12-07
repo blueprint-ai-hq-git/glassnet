@@ -10783,3 +10783,25 @@ pair, within 0.015 AUROC of the dense arm. Names and accuracy are separate ledge
 
 **Not a verdict:** the arm is still training (epoch 26 of 30); the accuracy cost is in flight, the name audit is complete for this checkpoint.
 Sources: `lens/runs/chat/DENSITY-TOPK10-S0-LOG.txt`, audit output above, and `lens/live_view.py` on port 8773.
+
+## 2026-12-07 14:33 - FINAL: the hard 10-wire arm closes at 52.23%, costing 11.57 points. The wiring and the names survive; the accuracy is the price
+
+The arm finished all 30 epochs. Same seed, same data, same flags as the 63.81% dense 42-concept arm; the only difference is the hard
+projection that keeps the 10 largest wires into each word.
+
+| | wires/word | answer weights zero | final accuracy | best (epoch) | matched gap |
+|---|---|---|---|---|---|
+| dense 42-concept arm | 42 | 0% | **63.81%** | 63.89% (29) | — |
+| **hard top-10 arm** | **10** | **76.19%** | **52.23%** | 52.28% (29) | **-11.57** |
+
+Verified in the final checkpoint itself: every word has exactly 10 wires (min 10, max 10), 76.19% of answer weights are exactly zero -
+which is `1 - 10/42` - and 40 of 42 concepts still carry weight somewhere.
+
+**What the 11.57 points buy.** A human reads **10 named concepts** behind a word instead of 42, the answer is still an exact sum (residual
+3.553e-15 on a live prompt), and the concept names are still honest (26 of 26 testable names pass, weakest pair within 0.015 AUROC of the
+dense arm). It is not a communication problem being solved by pruning - the wiring is genuinely sparser and still means what it says.
+
+**What is honestly unresolved.** One seed. One sparsity level. And the gap widened through training (-3.26 at epoch 6, -8.78 at 13, -11.57
+at 30), so the constrained arm was still losing ground when it stopped rather than converging to the dense arm's curve. A second point at
+20 wires is now running on the same recipe, which is what makes any statement about the price of readability a curve instead of a single
+number. Logs: `lens/runs/chat/DENSITY-TOPK10-S0-LOG.txt`, `DENSITY-TOPK20-S0-LOG.txt`.
