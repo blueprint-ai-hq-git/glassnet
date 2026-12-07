@@ -236,6 +236,25 @@ if os.path.isdir(CHAT):
         if ctrl:
             check("honest concept names, control (worst seed)", 25.0, float(min(ctrl)), tol=0.01)
 
+
+# ---- 2026-12-07: the sparse arms (hard top-k projection on the answer layer) -------------------------------
+# These figures are on the public page, so they are recomputed from the arm histories here. A run that has not
+# written its last-step line is NOT verified: it is reported and the verifier fails, because a half-run is not a
+# number that belongs on a front page.
+for _tag, _claim in (("ours30wide_s0", 63.81), ("ours30topk10_s0", 52.23)):
+    _p = os.path.join(CHAT, _tag + "_history.jsonl")
+    if not os.path.exists(_p):
+        problems.append("missing history for %s" % _tag)
+        print("%-46s MISSING (no history file)" % ("final accuracy, " + _tag))
+        continue
+    _rows = [json.loads(l) for l in open(_p) if l.strip()]
+    _accs = [r["val_asst_acc"] * 100 for r in _rows if r.get("val_asst_acc") is not None]
+    if len(_accs) < 30:
+        problems.append("%s has only %d epochs" % (_tag, len(_accs)))
+        print("%-46s INCOMPLETE (%d epochs)" % ("final accuracy, " + _tag, len(_accs)))
+        continue
+    check("final accuracy, " + _tag, _claim, _accs[-1], tol=0.02)
+
 print("\n%d figures checked, %d mismatched." % (checked, len(problems)))
 if problems:
     print("FAIL: " + "; ".join(problems))
