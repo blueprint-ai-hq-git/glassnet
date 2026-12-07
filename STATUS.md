@@ -10891,3 +10891,25 @@ INCOMPLETE: last logged epoch is 25
 
 For comparison, the finished arms: dense **63.81%**, hard top-10 **52.23%** (gap -11.57). So 20 readable wires is currently tracking around
 **58%**, which prices readability far more cheaply than the 10-wire result suggested. Final number when the arm writes its epoch-30 line.
+
+## 2026-12-07 17:03 - FINAL readability curve on seed 0: 63.81 / 58.67 / 52.23 for 42 / 20 / 10 wires, and the price per wire rises as you go sparser
+
+Both sparse arms are finished, 30 epochs each, same seed, same data, same flags, and the only difference is how many wires into each word are
+kept. Every figure below is recomputed by `tools/verify_headline.py` from the arm histories, not typed:
+
+| wires per word | final accuracy | best | gap vs dense | cost per wire removed |
+|---|---|---|---|---|
+| 42 (dense) | **63.81%** | 63.89% | — | — |
+| 20 | **58.67%** | 58.67% | **-5.13** | 0.23 pts per wire |
+| 10 | **52.23%** | 52.28% | **-11.57** | 0.64 pts per wire |
+
+**The shape of the trade.** Going from 42 wires to 20 costs **0.23 points per wire removed**; going from 20 to 10 costs **0.64 points per wire** -
+**2.8x more expensive per wire** for the second half of the cut. Readability is therefore not a linear currency: the first wires are nearly
+free and the last ones are the expensive ones. Any future claim about "N readable rules" has to be priced at N, not averaged.
+
+**What is true at every point on the curve:** a word's answer is still an exact sum of named concept contributions (residual 3.553e-15 on a
+live prompt), the wires present are exactly the number advertised (20 of 42, 10 of 42 - min equals max at every epoch), and the concept names
+still pass their audit (26 of 26 at both sparsity levels).
+
+**What is not established:** one seed per point. The project's own rule is that one seed is not a result, so seed 1 of the top-20 arm is now
+running; the 10-wire point needs the same treatment before any of this is a curve with error bars rather than a set of points.
