@@ -10762,3 +10762,24 @@ word's column survive (`--density-topk 10`, projected gradient descent).
 
 **Not a verdict**: the arm is at epoch 6 of 30, so this is an in-flight trajectory and the gap may open or close. Written down now so the
 final number cannot be presented as a surprise either way. Log: `lens/runs/chat/DENSITY-TOPK10-S0-LOG.txt`.
+
+## 2026-12-07 14:03 - cutting to 10 wires per word does NOT damage the concept names: 26 of 26 still honest at epoch 26
+
+The question this answers: does the hard sparsity constraint cost the project its transparency claim, not just its accuracy? Audited the
+constrained arm's own checkpoint (`ours30topk10_s0_ep26.npz`, 10 wires per word, 76.19% of answer weights at zero) with the same
+label-honesty audit used on the dense arms:
+
+| arm | wires per word | testable names honest | weakest names |
+|---|---|---|---|
+| widened 43/42-slot dense | 42 (all) | 26 of 26 | `is_a_question` 0.639, `is_a_request` 0.642 |
+| **hard top-10** | **10** | **26 of 26** | `is_a_question` 0.625, `is_a_request` 0.627 |
+
+So sparsity is not paid for in honesty: every name that a human would read still detects what its name says, and the weakest pair is the same
+pair, within 0.015 AUROC of the dense arm. Names and accuracy are separate ledgers, and only the second one is being charged so far
+(gap to the dense arm was -8.78 at epoch 13).
+
+**Also confirmed on this arm:** the X-ray stays exact under the constraint. A live prompt gives logit 23.279166 against a sum of parts of
+23.279166, residual **3.553e-15**, with exactly **10 of 42** named concepts contributing instead of 42.
+
+**Not a verdict:** the arm is still training (epoch 26 of 30); the accuracy cost is in flight, the name audit is complete for this checkpoint.
+Sources: `lens/runs/chat/DENSITY-TOPK10-S0-LOG.txt`, audit output above, and `lens/live_view.py` on port 8773.
