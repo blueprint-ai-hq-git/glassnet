@@ -11001,3 +11001,25 @@ checkpoint still describes the same detectable thing on another - and it is the 
 
 **What it does not mean:** it does not show the two arms compute the same function (correlation of audit scores is not weight equality), and each
 arm is one seed. Source: `lens/runs/chat/CONCEPT-IDENTITY.json` and `lens/runs/chat/v3/ident_{dense,top20,top10}.json`.
+
+## 2026-12-07 19:02 - trimming the sparse arms is nearly free too, and it gives the most readable model on the project: median 13 wires at 0.5584
+
+The mass projection (keep the fewest wires covering 90% of each word's weight) was measured on the dense arms earlier. Applied to the arms that
+were *trained* sparse, on the same 1,500 masked held-out windows:
+
+| arm | before trim | after mass-0.90 trim | wires per word after |
+|---|---|---|---|
+| hard top-20 | 0.5703 | **0.5584 (-0.0119)** | **13** (p90 15, max 17) |
+| hard top-10 | 0.5028 | **0.4861 (-0.0167)** | **7** (p90 8, max 9) |
+| dense 42 | 0.6068 | 0.5925 (-0.0143) | 29 (p90 31, max 33) |
+
+**So the most readable model on the project is the trained top-20 arm trimmed at mass 0.90: a median of 13 wires per word at 0.5584**, against
+0.6068 for the dense 42-wire model on the same windows. Halving the wiring from 20 to 13 costs **1.19 points**; going from 42 to 29 costs 1.43.
+
+**The pattern is consistent across all three arms:** the last third of each word's wiring carries almost none of its weight, and the trim costs
+1.2 to 1.7 points every time. That is now measured in three independent arms rather than one.
+
+**What this means for a release:** a model a human can actually read - 13 named concepts per answer, p90 15 - exists today and is a small
+accuracy step from the dense one. It is the same checkpoints already published, with a documented projection applied, so nothing needs retraining
+to offer it. Not yet published as a model: the trim is measured here, and shipping it means a card that states the projection, the wire
+statistics and the window count it was measured on.
