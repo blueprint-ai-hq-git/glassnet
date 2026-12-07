@@ -11041,3 +11041,28 @@ concept audit 26 of 26.
 
 **Still open:** the 10-wire point has one seed. Its replication is now running, because the published curve should not have one unpaired point on it.
 Both figures above are recomputed by `tools/verify_headline.py` from the arm histories.
+
+## 2026-12-07 20:18 - shipped the most readable readable model: 13 wires per word, 0.5584 masked, uploaded and size-verified
+
+A model a human can actually read is now published rather than described.
+
+**`blueprint-ai-hq-main/glassnet-readable-13wire`** - https://huggingface.co/blueprint-ai-hq-main/glassnet-readable-13wire
+
+| quantity | value |
+|---|---|
+| masked held-out accuracy | **0.5584** (1,500 windows, 1,259 masked positions) |
+| parameters | 2,558,714 |
+| wires per word | median **13**, p90 15, max 17 of 42 concepts |
+| answer weights exactly zero | 68.66% |
+| file | 8,915,482 bytes, sha256 `d26eceeb...c408f47` |
+
+The remote file size equals the local one exactly (8,915,482 bytes both), and the card states how the file was made, what it costs, and what it is
+not. The verification is a reload of the shipped file: it reproduces **0.5583796664019063**, the same figure the projection script measured before
+saving - so the artefact on the hub is the artefact that was measured.
+
+**Recipe, stated on the card:** `ours30topk20_s0_best` (trained with a hard top-20 projection, 30 epochs) plus one post-training step - for each
+word keep the fewest wires covering 90% of its absolute weight. No retraining, and the trim costs **1.19 points** (0.5703 to 0.5584).
+
+**What the card refuses to hide:** one seed for the trimmed file (the untrimmed arm has two, 58.67 and 58.37); readability at that wire count
+costs about 4.9 +/-0.3 points against the dense arm; 6,256-word vocabulary and 64-token window, so it is a research model with no conversation
+ability; and the projection uses weights only, never labels.
