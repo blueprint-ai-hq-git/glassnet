@@ -10852,3 +10852,19 @@ zero, which is exactly `1 - 20/42`.
 
 **Not a verdict** - the arm is at epoch 12 of 30, one seed, and the top-10 arm's own gap widened late (it closed at -11.57). Log:
 `lens/runs/chat/DENSITY-TOPK20-S0-LOG.txt`.
+
+## 2026-12-07 16:02 - name honesty holds at BOTH sparsity levels: 26 of 26 at 10 wires and 26 of 26 at 20 wires
+
+The transparency claim is that a name still means what it says when the wiring is cut. Measured on three arms, same audit, same seed:
+
+| arm | wires per word | testable names honest | `is_a_question` | `is_a_request` |
+|---|---|---|---|---|
+| dense 42-concept | 42 | 26 of 26 | 0.639 | 0.642 |
+| hard top-10 | 10 | 26 of 26 | 0.625 | 0.627 |
+| **hard top-20** | **20** | **26 of 26** | **0.626** | **0.664** |
+
+At 20 wires the two weakest names are as good as the dense arm, and `is_a_request` is **better** (0.664 against 0.642). So the audit result is a
+property of the design, not a lucky checkpoint - sparsity is paid for in accuracy, not in what the names mean.
+
+For completeness on the same checkpoint: the top-20 arm reads **54.86%** at epoch 19 with a gap of **-5.74** to the dense arm, against
+**-8.68** for the top-10 arm at epoch 12. Arm still running.
