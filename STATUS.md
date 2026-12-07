@@ -11023,3 +11023,21 @@ were *trained* sparse, on the same 1,500 masked held-out windows:
 accuracy step from the dense one. It is the same checkpoints already published, with a documented projection applied, so nothing needs retraining
 to offer it. Not yet published as a model: the trim is measured here, and shipping it means a card that states the projection, the wire
 statistics and the window count it was measured on.
+
+## 2026-12-07 19:33 - replicated: 20 readable wires costs 4.93 +/- 0.29 points (paired, two seeds)
+
+The top-20 arm now has two seeds, and the dense reference has three, so the gap can be given as a paired difference instead of a single number:
+
+| arm | seed 0 | seed 1 | seed 2 | mean |
+|---|---|---|---|---|
+| dense 42 wires | 63.81% | 63.09% | 63.36% | **63.42 +/- 0.30** |
+| hard top-20 | 58.67% | 58.37% | - | **58.52 +/- 0.15** |
+
+Paired on seed: **-5.13** (seed 0) and **-4.72** (seed 1), so **4.93 +/- 0.29 points** for cutting 42 wires to 20. The seed-to-seed spread of the
+sparse arm (0.15) is smaller than the dense arm's (0.30), and the gap is more than ten times its own spread - so this is a real cost, not noise.
+
+Both sparse seeds hold **exactly 20 wires per word** at every epoch (52.38% of answer weights zero, which is `1 - 20/42`), and both pass the
+concept audit 26 of 26.
+
+**Still open:** the 10-wire point has one seed. Its replication is now running, because the published curve should not have one unpaired point on it.
+Both figures above are recomputed by `tools/verify_headline.py` from the arm histories.
