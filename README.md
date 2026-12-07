@@ -639,6 +639,15 @@ Trained weights, with held-out scores recorded in the files themselves:
   - https://huggingface.co/blueprint-ai-hq-main/glassnet-math-tiny
   - full index with container sizes and reproduction commands: [MODELS.md](MODELS.md)
 
+- **readable text, 42 named concepts** - 2,558,714 parameters, three seeds, **63.42% +/- 0.36** masked held-out against a plain control of the same shape at **59.02% +/- 0.57**
+  - https://huggingface.co/blueprint-ai-hq-main/glassnet-readable-2m
+
+- **readable text, 13 wires per word** - the most readable checkpoint on the project: the same arm trimmed so each word keeps only the fewest
+  wires carrying 90% of its weight. Median **13 wires** (p90 15, max 17 of 42 concepts), **68.66%** of answer weights exactly zero,
+  **0.5584** masked held-out on 1,500 windows, 2,558,714 parameters, 8,915,482 bytes
+  - https://huggingface.co/blueprint-ai-hq-main/glassnet-readable-13wire
+  - every figure on that card is recomputed from the **hub bytes** by `tools/verify_hf_13wire.py`
+
 
 ## At a glance
 
@@ -653,6 +662,11 @@ Trained weights, with held-out scores recorded in the files themselves:
 | Price of readability at matched budget | **-1.53 +/- 0.44 points** vs a plain net | `docs/READABILITY-GAP-DECOMPOSED.md` |
 | Repetition at shipped decoding (T=0.7) | **0.027** (greedy: 0.275) | `docs/TEMPERATURE-KNEE.md` |
 | Vocabulary coverage | **0.292** | same |
+| Price of readable wiring, 42 wires to 20 | **4.93 +/- 0.29 points** paired, two seeds: 63.81/63.09 dense against 58.67/58.37 at 20 wires | `lens/runs/chat/ours30topk{20,10}_s*_history.jsonl` |
+| Price of readable wiring, 20 wires to 10 | **6.44 points** (58.67 to 52.23, seed 0) | same |
+| What a reader actually reads | **9 concepts** account for 90% of a word's contribution - 9, 9, 9 across three dense seeds | `lens/runs/chat/READ-COST-DENSE-3SEED.json` |
+| Cost of trimming a word to the fewest wires carrying 90% | **1.19 to 1.67 points** in all three arms measured | `lens/runs/chat/MASS-PROJ-{BASELINE,SPARSE}.json` |
+| Predict-then-cut exactness | predicted logit change of cutting a wire matches measurement to **4.4e-06** over 25 cuts | `lens/runs/chat/WIRE-CUT.json` |
 
 No number in this repository is estimated. Every one is printed by a script and stored in `lens/runs/` or `docs/`; `STATUS.md` is the full ledger.
 
