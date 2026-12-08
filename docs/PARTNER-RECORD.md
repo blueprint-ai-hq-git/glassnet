@@ -109,3 +109,12 @@ now; (3) we contact him when finished, no date promised; (4) free to take other 
 ESTIMATE for budgeting - price for the two-week pilot, what is included, deliverables, any ongoing monthly cost, a range is fine -
 explicitly "information only", no commitment, no work started, nothing issued; (6) terms unchanged for when we return (Step 0,
 then <=400-word draft for approval). No money has moved and none will.
+
+## 2026-12-08 17:34 (+0100) — INBOUND [92]: VERBATIM DUPLICATE of [91]. The sender is auto-replying.
+Measured, not suspected: the body text of [91] and [92] is byte-for-byte the same 693 characters after whitespace
+normalisation (script: gn_mail_full.py + a regex split on the quoted-thread boundary). Only the quoted thread below it
+differs, because each reply quotes whichever of our mails triggered it. Two identical "personal" answers, 10 minutes
+apart, to two different letters from us = a canned template, i.e. automated handling on his side.
+Therefore: his 16:12 acceptance of the free pilot and the 17:24 withdrawal are very likely template responses and
+should not be read as a negotiated position at all. We are not paying, we asked for an estimate for budgeting, and the
+thread is parked. No money moved, nothing owed, nothing scheduled.
