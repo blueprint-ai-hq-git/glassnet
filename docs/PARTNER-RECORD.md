@@ -69,3 +69,24 @@ developers", 2026-12-06) — we replied 2026-12-07 with the same condition; **no
 
 - Awaiting: Step 0 identity + references, then the Week-1 positioning draft (≤400 words) for approval.
 - Not done and deliberately: no push to the public repo, no money, no credentials, no contract signed.
+
+## 2026-12-08 17:24 (+0100) — INBOUND [91]: THE FREE PILOT IS WITHDRAWN. Steps 0 is ignored.
+He replied only to our CORRECTION mail (he was sent the full-terms mail 16:52 CET and the consolidated mail 17:05 CET
+before this arrived at 17:24 CET). Verbatim, in order:
+
+  [90] 2026-12-08 16:12 (+0100):
+    "Yes, I'm comfortable with your condition. I can offer the initial two-week pilot completely free, with no
+     retainer, card details, invoice, or payment obligation afterward."
+
+  [91] 2026-12-08 17:24 (+0100) - 72 minutes later:
+    "My research, positioning, and outreach work are professional services, so I'm unable to commit to a two-week
+     campaign on an entirely unpaid basis. I'm certainly open to working with you if there's room for a paid pilot
+     with a clearly defined scope and deliverables."
+
+WHAT IS ABSENT FROM [91]: no answer to Step 0. No full name beyond "Yetunde", no city, no company, no site, no
+LinkedIn, no GitHub, no past projects, no client references, no case studies, no numbers. Also no price, no scope,
+no deliverables despite offering a "paid pilot with clearly defined scope and deliverables".
+
+WHAT THIS MEANS FOR US: the one condition we stated in writing three times ("initial work genuinely free for us - no
+retainer, no card, no invoice, nothing owed afterwards") is now not met by his own words. Per the standing decision
+in this file, no money leaves us and no engagement starts. Nothing has been paid, sent or promised.
