@@ -99,3 +99,13 @@ answer; (3) paused, not closed - the terms stand for a future milestone (Step 0 
 (4) explicitly: no invoice, no payment from us, nothing owed by him, engagement ends.
 Owner's decision (2026-12-08, verbatim intent): he asks for a bit of pay - we are not paying; ask him to pause until the
 project is finished, then talk again.
+
+## 2026-12-08 ~22:05 - OUTBOUND: correction to the close-out. Door left open, ESTIMATE requested.
+Owner's instruction (verbatim intent): the previous mail shut it too hard; keep him active; ask for the estimate so we know the
+price for budgeting; tell him the project is still under progress and we will contact him when finished; if he does not want to
+wait he is free to move on to other projects - politely, not forcing him to stop.
+Sent: (1) correction, read harder than intended, nothing personal; (2) project still under development, no outreach now, no payment
+now; (3) we contact him when finished, no date promised; (4) free to take other work, nothing owed either way; (5) ASK FOR AN
+ESTIMATE for budgeting - price for the two-week pilot, what is included, deliverables, any ongoing monthly cost, a range is fine -
+explicitly "information only", no commitment, no work started, nothing issued; (6) terms unchanged for when we return (Step 0,
+then <=400-word draft for approval). No money has moved and none will.
