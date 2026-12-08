@@ -758,6 +758,37 @@ print(net.explain("can you tell me how long the essay has to be"))
 
 ---
 
+## Try it in one command
+
+```
+pip install numpy huggingface_hub
+python3 demo/explain.py "is this thing working or should i be worried about the weather tomorrow"
+```
+
+It downloads the published 13-wire checkpoint on first run, then prints the word it would say and the exact arithmetic behind it - every named
+concept's contribution, the bias, and the residual that proves nothing is missing. Real output from this repository, not an illustration:
+
+```
+read:      is thing or i be the
+ignored:   this working should worried about weather tomorrow   (not in this model's 6,256-word vocabulary)
+says next: ' and'   (logit +24.072966)
+
+because, in order of how much each concept moved that word:
+   mentions_sport      activation +0.9878  x weight +10.3956  = +10.2691
+   mentions_a_number   activation +0.7853  x weight +10.3750  =  +8.1479
+   ...
+   bias                                              -16.3968
+   sum of 14 wired concepts                          +24.0730
+   residual                                          +1.52e-06   EXACT
+```
+
+Two honest notes about that output. **Half those words are outside the vocabulary**, which is 6,256 words - the model ignores them, and it says so
+rather than pretending. And **`' and'` is not a good continuation**: this is a research artefact for reading a model's reasoning, not a chatbot, and
+an exact explanation of a weak answer is still a weak answer.
+
+**Read the number that means something.** `activation x weight` is the honest figure. `activation` alone is not: in this trimmed checkpoint about one
+loud concept in six contributes nothing, because its wire to that word was one of the ones cut (`STATUS.md`, 0.48% dense against 18.1% trimmed).
+
 ## Why this exists
 
 Most "explainable AI" produces a second model that guesses at the first one. I wanted the explanation to *be* the model. That means giving up
