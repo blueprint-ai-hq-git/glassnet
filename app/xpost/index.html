@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>XPost — GlassNet</title>
+<style>
+  :root{ --bg:#0b0d10; --card:#151a20; --ink:#e8eef5; --mut:#8b98a8; --ok:#2ecc71; --warn:#f39c12; --bad:#e74c3c; --acc:#4aa3ff; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent }
+  body{ margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; padding:14px 14px 90px }
+  h1{ font-size:17px; margin:0 0 2px }
+  .sub{ color:var(--mut); font-size:12.5px; margin-bottom:14px }
+  .card{ background:var(--card); border-radius:14px; padding:14px; margin-bottom:12px }
+  textarea{ width:100%; min-height:150px; background:#0e1216; color:var(--ink); border:1px solid #232c36; border-radius:10px; padding:11px; font:15px/1.5 inherit; resize:vertical }
+  .row{ display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap }
+  button{ background:#1d2530; color:var(--ink); border:1px solid #2b3a49; padding:11px 14px; border-radius:10px; font-size:15px; font-weight:600 }
+  button.primary{ background:var(--acc); color:#04121f; border-color:var(--acc) }
+  button:active{ transform:scale(.98) }
+  .pill{ font-size:12px; padding:3px 8px; border-radius:20px; background:#1d2530; color:var(--mut) }
+  .ok{ color:var(--ok) } .warn{ color:var(--warn) } .bad{ color:var(--bad) }
+  .chunk{ border:1px solid #232c36; border-radius:10px; padding:10px; margin-top:8px; font-size:14px; white-space:pre-wrap }
+  .chunk .meta{ color:var(--mut); font-size:11.5px; margin-bottom:6px }
+  .draft{ display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-bottom:1px solid #1e262f; font-size:13.5px; color:#c9d4e0 }
+  .draft:last-child{ border-bottom:0 }
+  .draft div{ flex:1 }
+  a{ color:var(--acc) }
+</style>
+</head>
+<body>
+<h1>XPost</h1>
+<div class="sub">Post to X from this browser. <span id="mode" class="pill">checking…</span></div>
+
+<div class="card">
+  <textarea id="text" placeholder="Write a post, or a thread separated by blank lines…"></textarea>
+  <div class="row">
+    <span id="counter" class="pill">0 / 280</span>
+    <span id="threadinfo" class="pill">1 post</span>
+    <span style="flex:1"></span>
+    <button id="clear">Clear</button>
+    <button id="copy">Copy</button>
+  </div>
+  <div class="row">
+    <button id="open" class="primary">Open in X →</button>
+    <button id="api">Post directly</button>
+  </div>
+  <div id="chunks"></div>
+</div>
+
+<div class="card">
+  <div class="sub" style="margin-bottom:8px">Prepared posts — tap to load</div>
+  <div id="drafts"></div>
+</div>
+
+<script>
+const DRAFTS = ["Our model has 2,558,714 numbers and is 10.23 MB on disk. GPT-2 small is 124M, so ours is 48.5x smaller. It scores 63.42% vs 59.02% for a plain model of the same shape, three seeds. No pretrained weights anywhere.\n\nhttps://github.com/blueprint-ai-hq-git/glassnet\nhttps://huggingface.co/blueprint-ai-hq-main/glassnet-readable-2m", "All 42 middle neurons are named: is a question, mentions weather, contains profanity. The answer is an exact sum of those parts, residual 1.6e-15. An audit that plants a fake name fails 11 of 39. 16 of 42 columns untested.\n\nhttps://github.com/blueprint-ai-hq-git/glassnet\nhttps://huggingface.co/blueprint-ai-hq-main/glassnet-readable-2m", "We predicted what cutting one wire does, then cut it. Predicted -7.335246, measured -7.335249. Worst error over 25 cuts was 4.4e-06, float32 rounding. Nothing here is a guess: it is an exact sum, not an approximation.\n\nhttps://github.com/blueprint-ai-hq-git/glassnet\nhttps://huggingface.co/blueprint-ai-hq-main/glassnet-readable-2m", "Honest flaw: every word is wired to all 42 concepts, so answers read well but are not sparse. Keep 3 wires per word and accuracy falls 0.6068 to 0.0826. Next is a density penalty, and we publish its cost. Median 29 of 42.\n\nhttps://github.com/blueprint-ai-hq-git/glassnet\nhttps://huggingface.co/blueprint-ai-hq-main/glassnet-readable-2m", "Trained from scratch in NumPy: own tensors, own backward pass, own optimiser. No PyTorch, no pretrained weights. Every gradient checked against finite differences in float64, error 4.0e-11. The wheel installs with pip.\n\nhttps://github.com/blueprint-ai-hq-git/glassnet\nhttps://huggingface.co/blueprint-ai-hq-main/glassnet-readable-2m"];
+const $ = s => document.querySelector(s);
+const text = $('#text'), counter = $('#counter'), threadinfo = $('#threadinfo'), chunks = $('#chunks');
+
+function count(t){
+  let n = 0;
+  for (const tok of t.split(/(\s+)/)) n += /^https?:\/\//.test(tok) ? 23 : tok.length;
+  return n;
+}
+function split(t){ return t.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean); }
+function weightOk(t){ return count(t) <= 280; }
+
+function refresh(){
+  const n = count(text.value), parts = split(text.value);
+  counter.textContent = n + ' / 280';
+  counter.className = 'pill ' + (n > 280 ? 'bad' : (n > 250 ? 'warn' : ''));
+  threadinfo.textContent = parts.length + (parts.length === 1 ? ' post' : ' posts');
+  chunks.innerHTML = parts.map((p,i)=>
+    '<div class="chunk"><div class="meta">post ' + (i+1) + ' · ' + count(p) + ' / 280 ' +
+    (count(p) > 280 ? '<span class="bad">too long</span>' : '<span class="ok">ok</span>') +
+    '</div>' + p.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</div>').join('');
+}
+text.addEventListener('input', refresh);
+
+$('#clear').onclick = () => { text.value=''; refresh(); };
+$('#copy').onclick = async () => { try { await navigator.clipboard.writeText(text.value); $('#copy').textContent='Copied'; setTimeout(()=>$('#copy').textContent='Copy',1200);} catch(e){ alert('Copy blocked — select the text manually'); } };
+
+$('#open').onclick = async () => {
+  const parts = split(text.value);
+  if (!parts.length) return alert('Nothing to post');
+  const tooLong = parts.find(p => count(p) > 280);
+  if (tooLong) return alert('A post is over 280 characters — shorten it first');
+  // threads open one at a time: X's intent cannot chain replies, so each opens in turn
+  for (const p of parts){
+    const r = await fetch('/api/intent', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text:p})});
+    const d = await r.json();
+    window.open(d.url, '_blank');
+    await new Promise(res => setTimeout(res, 400));
+  }
+};
+
+$('#api').onclick = async () => {
+  const parts = split(text.value);
+  if (!parts.length) return alert('Nothing to post');
+  const btn = $('#api'); btn.disabled = true; btn.textContent = 'Posting…';
+  try {
+    for (const p of parts){
+      const r = await fetch('/api/post', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text:p})});
+      const d = await r.json();
+      if (!d.posted){
+        if (d.fallback){ window.open(d.fallback, '_blank'); }
+        else { alert('Not posted: ' + (d.reason||'unknown')); }
+      }
+    }
+  } finally { btn.disabled = false; btn.textContent = 'Post directly'; }
+};
+
+fetch('/api/state').then(r=>r.json()).then(s=>{
+  $('#mode').textContent = s.mode_label;
+  $('#drafts').innerHTML = (DRAFTS.length ? DRAFTS : s.drafts).map((p,i)=>
+    '<div class="draft"><div>' + p.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</div>' +
+    '<button data-i="'+i+'">Use</button></div>').join('');
+  document.querySelectorAll('.draft button').forEach(b=>{
+    b.onclick = () => { text.value = DRAFTS[+b.dataset.i]; refresh(); text.scrollIntoView({behavior:'smooth'}); };
+  });
+  refresh();
+});
+</script>
+</body>
+</html>

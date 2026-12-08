@@ -89,7 +89,9 @@ def main():
     aucs = {concepts[c]: round(TA.auroc(Y[va, c].astype(np.float32), vh[:, c]), 4) for c in range(K)}
 
     log = json.load(open(os.path.join(PROJ, "lens", "runs", "audio", "audio_v1_log.json")))
-    ep = os.path.basename(a.ckpt).replace("audio_v1_ep", "").replace(".npz", "")
+    # the file may be audio_v1_ep{N}.npz (best) or audio_v1_full_ep{N}.npz (every epoch); strip both,
+    # otherwise the lookup found no row and reported NO COMPARISON while the measurement itself was fine
+    ep = os.path.basename(a.ckpt).replace(".npz", "").split("_ep")[-1]
     rec = next((r for r in log["history"] if str(r["epoch"]) == ep), None)
 
     print("\n  recomputed val accuracy : %.6f" % acc)

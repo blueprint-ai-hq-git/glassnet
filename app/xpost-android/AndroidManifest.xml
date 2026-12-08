@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.glassnet.xpost">
+    <!-- No INTERNET permission: every intent URL is opened by the phone's own browser, so this app never touches
+         the network itself and needs no credentials. That is also why it works on LineageOS with no Play services. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <application android:label="XPost" android:allowBackup="false"
+                 android:supportsRtl="true" android:usesCleartextTraffic="false">
+        <activity android:name=".MainActivity" android:exported="true"
+                  android:configChanges="orientation|screenSize|keyboardHidden"
+                  android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

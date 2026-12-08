@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.json">
+<title>XWeb</title>
+<style>
+  :root{ --bg:#08090b; --card:#14181d; --ink:#e9eff6; --mut:#8b98a8; --line:#222a33; --acc:#4aa3ff; --ok:#2ecc71; --bad:#e74c3c; --warn:#f5a623 }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent }
+  html,body{ margin:0; height:100% }
+  body{ background:var(--bg); color:var(--ink); font:15.5px/1.45 system-ui,-apple-system,Roboto,sans-serif;
+        padding-bottom:env(safe-area-inset-bottom) }
+  .wrap{ max-width:620px; margin:0 auto; padding:0 12px 78px }
+  .top{ position:sticky; top:0; z-index:5; background:rgba(8,9,11,.92); backdrop-filter:blur(10px);
+        border-bottom:1px solid var(--line); padding:10px 0 8px; margin:0 -12px 8px; padding-left:12px; padding-right:12px }
+  .brand{ font-size:17px; font-weight:800; letter-spacing:.2px }
+  .pill{ font-size:11.5px; padding:2px 8px; border-radius:20px; background:#171c22; color:var(--mut) }
+  .demo{ background:#2a1f0d; color:#f5c56b; border:1px solid #4a3512; padding:8px 10px; border-radius:10px; font-size:12.5px; margin:8px 0 }
+  .tweet{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px }
+  .who{ display:flex; gap:8px; align-items:center; color:var(--mut); font-size:12.5px; margin-bottom:6px }
+  .txt{ white-space:pre-wrap; font-size:15px }
+  .acts{ display:flex; gap:6px; margin-top:10px }
+  .acts button{ background:#1a2028; border:1px solid #263039; color:var(--mut); border-radius:9px; padding:7px 10px; font-size:12.5px; font-weight:600 }
+  .acts button:active{ transform:scale(.97) }
+  textarea{ width:100%; min-height:110px; background:#0e1216; color:var(--ink); border:1px solid #232c36;
+            border-radius:12px; padding:11px; font:15px/1.45 inherit; resize:vertical }
+  input[type=search]{ width:100%; background:#0e1216; color:var(--ink); border:1px solid #232c36; border-radius:11px; padding:11px }
+  .btn{ background:var(--acc); color:#04121f; border:0; border-radius:11px; padding:11px 16px; font-size:15px; font-weight:700 }
+  .btn.ghost{ background:#1a2028; color:var(--ink); border:1px solid #263039 }
+  .bar{ position:fixed; bottom:0; left:0; right:0; background:rgba(10,12,15,.96); border-top:1px solid var(--line);
+        display:flex; padding:6px 6px calc(6px + env(safe-area-inset-bottom)) }
+  .bar button{ flex:1; background:none; border:0; color:var(--mut); font-size:11.5px; font-weight:700; padding:8px 2px }
+  .bar button.on{ color:var(--acc) }
+  .row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+  .cost{ font-size:11.5px; color:var(--mut) }
+  .err{ background:#2a1214; border:1px solid #4a1a1e; color:#ff9a9a; padding:9px 10px; border-radius:10px; font-size:12.5px; margin:8px 0 }
+</style></head>
+<body><div id="root"></div>
+<script src="/vendor/react.js"></script>
+<script src="/vendor/react-dom.js"></script>
+<script>
+const e = React.createElement, { useState, useEffect, useCallback } = React;
+const US = 'USD';
+
+function getJSON(u){ return fetch(u).then(r=>r.json()); }
+function post(u, b){ return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json()); }
+
+function Tweet({t, onReply, onLike, onRepost, note}){
+  return e('div',{className:'tweet'},
+    e('div',{className:'who'}, e('b',null,t.author||'unknown'), e('span',null,(t.created_at||'').replace('T',' ').slice(0,16))),
+    e('div',{className:'txt'}, t.text),
+    e('div',{className:'acts'},
+      e('button',{onClick:()=>onReply(t)},'Reply'),
+      e('button',{onClick:()=>onLike(t)},'Like' + (t.metrics&&t.metrics.like_count!=null?' · '+t.metrics.like_count:'')),
+      e('button',{onClick:()=>onRepost(t)},'Repost' + (t.metrics&&t.metrics.retweet_count!=null?' · '+t.metrics.retweet_count:''))),
+    note ? e('div',{className:'cost'}, note) : null);
+}
+
+function App(){
+  const [tab,setTab] = useState('home');
+  const [feed,setFeed] = useState([]);
+  const [mode,setMode] = useState(null);
+  const [q,setQ] = useState('');
+  const [text,setText] = useState('');
+  const [replyTo,setReplyTo] = useState(null);
+  const [msg,setMsg] = useState('');
+  const [cost,setCost] = useState(0);
+
+  useEffect(()=>{ getJSON('/api/mode').then(setMode); },[]);
+
+  const loadHome = useCallback(()=>{
+    getJSON('/api/home').then(d=>{
+      setFeed(d.data||[]); setMsg(d.error||''); if (d.est_cost_usd) setCost(c=>c+d.est_cost_usd);
+      setMode(m=>Object.assign({},m,{demo:d.demo}));
+    });
+  },[]);
+  useEffect(()=>{ if (tab==='home') loadHome(); },[tab]);
+
+  const doSearch = ()=>{ if(!q.trim()) return;
+    getJSON('/api/search?q='+encodeURIComponent(q)).then(d=>{ setFeed(d.data||[]); setMsg(d.error||''); if(d.est_cost_usd) setCost(c=>c+d.est_cost_usd); });
+  };
+
+  const send = ()=>{
+    post('/api/post',{text, reply_to: replyTo && replyTo.id}).then(d=>{
+      if (d.posted) { setText(''); setReplyTo(null); setMsg('posted'); setTab('home'); loadHome(); }
+      else setMsg('not posted: ' + (d.reason || (d.response && d.response.detail) || 'unknown'));
+    });
+  };
+
+  const weight = (s)=>{ let n=0; for (const tok of s.split(/(\s+)/)) n += /^https?:\/\//.test(tok)?23:tok.length; return n; };
+
+  return e('div',{className:'wrap'},
+    e('div',{className:'top'},
+      e('div',{className:'row'}, e('div',{className:'brand'},'XWeb'),
+        e('span',{className:'pill'}, mode ? (mode.demo ? 'DEMO mode' : 'live · X API v2') : '…'),
+        e('span',{style:{flex:1}}),
+        e('span',{className:'cost'}, 'session reads ≈ ' + cost.toFixed(3) + ' ' + US))),
+
+    mode && mode.demo ? e('div',{className:'demo'},
+      'DEMO data, not live posts. Add API credentials to ~/.config/glassnet/x-keys.env (mode 600) and restart to go live. ' +
+      'X charges ' + (mode.pricing? mode.pricing.post_read_usd : 0.005) + ' USD per post read and ' +
+      (mode.pricing? mode.pricing.user_read_usd : 0.01) + ' USD per user read.') : null,
+    msg ? e('div',{className:'err'}, msg) : null,
+
+    tab==='home' ? e('div',null,
+      e('div',{className:'row',style:{margin:'8px 0'}}, e('button',{className:'btn ghost',onClick:loadHome},'Refresh timeline')))
+      : null,
+
+    tab==='search' ? e('div',null,
+      e('div',{className:'row',style:{margin:'8px 0'}},
+        e('input',{type:'search',value:q,placeholder:'search recent posts…',onChange:ev=>setQ(ev.target.value),onKeyDown:ev=>{if(ev.key==='Enter')doSearch();}}),
+        e('button',{className:'btn',onClick:doSearch},'Search')))
+      : null,
+
+    tab==='compose' ? e('div',null,
+      replyTo ? e('div',{className:'cost',style:{margin:'6px 0'}},'replying to '+replyTo.author+' — '+replyTo.text.slice(0,60)+'…') : null,
+      e('textarea',{value:text,placeholder:'What is happening?',onChange:ev=>setText(ev.target.value)}),
+      e('div',{className:'row',style:{marginTop:'8px'}},
+        e('span',{className:'pill',style:{color: weight(text)>280?'var(--bad)':'var(--mut)'}}, weight(text)+' / 280'),
+        e('span',{style:{flex:1}}),
+        replyTo ? e('button',{className:'btn ghost',onClick:()=>setReplyTo(null)},'Cancel reply') : null,
+        e('button',{className:'btn',onClick:send}, replyTo?'Reply':'Post')))
+      : null,
+
+    (tab==='home'||tab==='search') ? e('div',null,
+      feed.length ? feed.map(t=>e(Tweet,{key:t.id,t,
+        onReply:(tw)=>{setReplyTo(tw);setTab('compose');},
+        onLike:(tw)=>post('/api/like',{id:tw.id}).then(d=>setMsg(d.ok?'liked':'like failed: '+JSON.stringify(d.response||d.reason||{}).slice(0,160))),
+        onRepost:(tw)=>post('/api/repost',{id:tw.id}).then(d=>setMsg(d.ok?'reposted':'repost failed: '+JSON.stringify(d.response||d.reason||{}).slice(0,160)))}))
+        : e('div',{className:'cost',style:{padding:'20px 0'}},'nothing loaded yet')) : null,
+
+    e('div',{className:'bar'},
+      ['home','search','compose'].map(k=>e('button',{key:k,className:tab===k?'on':'',onClick:()=>setTab(k)}, k==='home'?'Timeline':(k==='search'?'Search':'Compose'))))
+  );
+}
+ReactDOM.createRoot(document.getElementById('root')).render(e(App));
+</script></body></html>

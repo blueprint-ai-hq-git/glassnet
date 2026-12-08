@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>XPost</title>
+<style>
+  :root{ --bg:#0b0d10; --card:#151a20; --ink:#e8eef5; --mut:#8b98a8; --ok:#2ecc71; --warn:#f39c12; --bad:#e74c3c; --acc:#4aa3ff }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent }
+  body{ margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,sans-serif; padding:14px 14px 100px }
+  h1{ font-size:18px; margin:2px 0 4px } .sub{ color:var(--mut); font-size:12.5px; margin-bottom:12px }
+  .card{ background:var(--card); border-radius:14px; padding:13px; margin-bottom:12px }
+  textarea{ width:100%; min-height:150px; background:#0e1216; color:var(--ink); border:1px solid #232c36; border-radius:10px; padding:11px; font:15px/1.5 inherit; resize:vertical }
+  .row{ display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap }
+  button{ background:#1d2530; color:var(--ink); border:1px solid #2b3a49; padding:12px 15px; border-radius:10px; font-size:15px; font-weight:600 }
+  button.primary{ background:var(--acc); color:#04121f; border-color:var(--acc) }
+  button:active{ transform:scale(.98) }
+  .pill{ font-size:12px; padding:3px 8px; border-radius:20px; background:#1d2530; color:var(--mut) }
+  .ok{ color:var(--ok) } .warn{ color:var(--warn) } .bad{ color:var(--bad) }
+  .chunk{ border:1px solid #232c36; border-radius:10px; padding:10px; margin-top:8px; font-size:14px; white-space:pre-wrap }
+  .chunk .meta{ color:var(--mut); font-size:11.5px; margin-bottom:6px }
+  .draft{ display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-bottom:1px solid #1e262f; font-size:13.5px; color:#c9d4e0 }
+  .draft:last-child{ border-bottom:0 } .draft div{ flex:1 }
+</style></head><body>
+<h1>XPost</h1>
+<div class="sub">Compose, count, split a thread — then open X in your browser.</div>
+
+<div class="card">
+  <textarea id="text" placeholder="Write a post, or a thread separated by blank lines…"></textarea>
+  <div class="row">
+    <span id="counter" class="pill">0 / 280</span>
+    <span id="threadinfo" class="pill">1 post</span>
+    <span style="flex:1"></span>
+    <button id="clear">Clear</button>
+    <button id="copy">Copy</button>
+  </div>
+  <div class="row"><button id="open" class="primary">Open in X →</button></div>
+  <div id="chunks"></div>
+</div>
+
+<div class="card">
+  <div class="sub" style="margin-bottom:8px">Prepared posts — tap to load</div>
+  <div id="drafts"></div>
+</div>
+
+<script>
+const DRAFTS = ["A readable language model now beats a plain one of the same shape: 63.42% vs 59.02% held-out, three seeds (\u00b10.36). Every middle neuron is a named concept \u2014 26/26 audited honest \u2014 and the answer is an exact sum of their contributions, residual 1.6e-15.\n\nhttps://github.com/blueprint-ai-hq-git/glassnet", "Transparency you can act on: we predict what cutting a wire does, then cut it and measure. Predicted \u22127.335246, measured \u22127.335249. Worst error over 25 cuts: 4.4e-06, i.e. float32 resolution.\n\nhttps://github.com/blueprint-ai-hq-git/glassnet", "Our open model's remaining flaw, stated plainly: reading and control are exact, but the answer layer is dense \u2014 every word wires to all 42 concepts. Keep 3 wires per word and 0.6068 falls to 0.0826. Next: a density penalty.\n\nhttps://huggingface.co/blueprint-ai-hq-main"];
+const $ = s => document.querySelector(s);
+const text=$('#text'), counter=$('#counter'), threadinfo=$('#threadinfo'), chunks=$('#chunks');
+
+function count(t){ let n=0; for (const tok of t.split(/(\s+)/)) n += /^https?:\/\//.test(tok) ? 23 : tok.length; return n; }
+function split(t){ return t.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean); }
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function native(fn, arg){ try { if (window.Android && window.Android[fn]) { window.Android[fn](arg); return true; } } catch(e){} return false; }
+
+function refresh(){
+  const n=count(text.value), parts=split(text.value);
+  counter.textContent = n+' / 280';
+  counter.className = 'pill ' + (n>280?'bad':(n>250?'warn':''));
+  threadinfo.textContent = parts.length + (parts.length===1?' post':' posts');
+  chunks.innerHTML = parts.map((p,i)=>'<div class="chunk"><div class="meta">post '+(i+1)+' · '+count(p)+' / 280 '+(count(p)>280?'<span class="bad">too long</span>':'<span class="ok">ok</span>')+'</div>'+esc(p)+'</div>').join('');
+}
+text.addEventListener('input', refresh);
+$('#clear').onclick = ()=>{ text.value=''; refresh(); };
+$('#copy').onclick = ()=>{ if (!native('copy', text.value)) { if (navigator.clipboard) navigator.clipboard.writeText(text.value); else text.select(); } };
+$('#open').onclick = ()=>{
+  const parts = split(text.value);
+  if (!parts.length) { native('toast','Nothing to post'); return; }
+  if (parts.some(p=>count(p)>280)) { native('toast','A post is over 280 characters'); return; }
+  parts.forEach((p,i)=>setTimeout(()=>{
+    const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(p);
+    if (!native('openUrl', url)) window.open(url, '_blank');   // works when opened in a plain browser too
+  }, i*600));
+};
+$('#drafts').innerHTML = DRAFTS.map((p,i)=>'<div class="draft"><div>'+esc(p)+'</div><button data-i="'+i+'">Use</button></div>').join('');
+document.querySelectorAll('.draft button').forEach(b=>{ b.onclick = ()=>{ text.value = DRAFTS[+b.dataset.i]; refresh(); window.scrollTo({top:0,behavior:'smooth'}); }; });
+refresh();
+</script></body></html>

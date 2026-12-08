@@ -287,3 +287,30 @@ Synthetic-prompt note: cosmopedia subsets carry genuine source prompts, so their
 Gutenberg book text has no questions in it, so its prompt side is generated from the passage's own
 opening words and is labelled synthetic in the corpus meta file.
 \n| HuggingFaceH4/MATH-500 | MIT | TEST ONLY, never trained on | data/benchmarks/math500/test.jsonl |\n
+
+## VIDEO TRACK - licence homework done 2026-12-05 (nothing downloaded yet)
+
+Checked because the video line was blocked awaiting his decision on a source. Every entry below is what the HOSTING PAGE states, which is all I can verify
+without a lawyer; the original rights chain is noted where it matters.
+
+### CLEAN ENOUGH TO USE - recommended first
+- **Indoor Action Dataset** - Zenodo record 14551902 (Universidad de Granada, published 2024-12-24), DOI 10.5281/zenodo.14551902.
+  - **Licence: CC BY 4.0** (stated on the Zenodo record's Rights section).
+  - **Content: real video**, HD 720p, deliberately cut into **3-5 second labelled clips** of indoor daily actions - lying on the floor (101), sitting down (117),
+    standing up (166), walking (282), watching tv (122), no-action (103). Train/validation/test split provided, with all clips from one source video kept in the
+    same split (no leakage by construction).
+  - **Why it fits**: small enough for a 6 GB card and a readable model, already segmented into short clips (a video front-end can treat a clip as a window of frames),
+    and the classes are *actions a person can name* - which is exactly the shape a readable concept layer needs.
+  - **Size**: the record's own archive; must be checked against the 20 GB disk-growth rule before download.
+
+### FEATURES, NOT VIDEO - usable only as a comparison arm
+- **Breakfast Actions** (HF `Serrelab/breakfast-actions`, CC BY 4.0): the HF archive holds **reduced Fisher-vector features and annotations, not raw video**
+  (the card says so explicitly). Fine for a feature-based baseline, useless for a from-scratch pixel front-end.
+
+### SKIPPED - licence chain is not clean even though a page claims CC BY 4.0
+- **Kinetics-400 mirrors** that advertise CC BY 4.0: the original Kinetics videos are **YouTube links**, so a mirror cannot grant a licence the original rights
+  holders never gave. Per the project rule ("SKIP any dataset whose licence is unclear"), not used.
+- **UCF101 mirrors** advertising CC BY 4.0: the original UCF101 release is research-use, and a third-party upload does not relicense it. Not used.
+- **ESK_action_recognition** (HF, CC BY 4.0): the hosted material is poses/features plus checkpoints, not raw video; revisit only if a pose-based arm is wanted.
+
+**Status: BLOCKED on his approval of a download** (Indoor Action Dataset). No video data has been fetched and no disk space committed.
