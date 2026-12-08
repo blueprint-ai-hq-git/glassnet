@@ -241,7 +241,7 @@ if os.path.isdir(CHAT):
 # These figures are on the public page, so they are recomputed from the arm histories here. A run that has not
 # written its last-step line is NOT verified: it is reported and the verifier fails, because a half-run is not a
 # number that belongs on a front page.
-for _tag, _claim in (("ours30wide_s0", 63.81), ("ours30topk20_s0", 58.67), ("ours30topk20_s1", 58.37), ("ours30topk10_s0", 52.23)):
+for _tag, _claim in (("ours30wide_s0", 63.81), ("ours30topk20_s0", 58.67), ("ours30topk20_s1", 58.37), ("ours30topk10_s0", 52.23), ("ours30topk10_s1_res", 53.07)):
     _p = os.path.join(CHAT, _tag + "_history.jsonl")
     if not os.path.exists(_p):
         problems.append("missing history for %s" % _tag)

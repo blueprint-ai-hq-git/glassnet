@@ -11090,3 +11090,23 @@ recompute. That is a stronger form of the project's published-number rule than q
 
 The first run of this tool failed with `ModuleNotFoundError: No module named 'lens'` because it resolved the project root three levels up instead
 of two (it lives in `tools/`). Fixed, and the tool is published so a reader can run it.
+
+## 2026-12-08 08:47 - the readability curve now has two seeds at every point: 10 wires costs 10.80 +/- 0.78 points
+
+The seed-1 top-10 arm finished all 30 epochs (exit 0, verdict block printed, 40 of 42 concepts passing, coverage 100%). It resumed from its
+epoch-22 checkpoint after the machine was shut down mid-run, and the trajectory continued cleanly - epoch 23 at 51.50% takes over from epoch 22 at
+50.76% with no jump, which is what a faithful checkpoint resume looks like.
+
+| wires per word | seed 0 | seed 1 | mean | paired cost vs dense |
+|---|---|---|---|---|
+| 42 (dense) | 63.81 | 63.09 | 63.42 +/- 0.30 | - |
+| 20 | 58.67 | 58.37 | 58.52 +/- 0.15 | **-4.93 +/- 0.29** |
+| 10 | 52.23 | 53.07 | 52.65 +/- 0.42 | **-10.80 +/- 0.78** |
+
+So the price of readable wiring is now measured twice at each point instead of once, paired on seed, and every seed moves the same direction.
+Going from 42 to 20 wires costs about 5 points; 20 to 10 costs another 6; the concept audit survives both (26/26 at 20 wires, 40/42 at 10 on the
+seed-1 run).
+
+**Honest note on the seed-1 number:** it is a resumed run - epochs 1-22 came from the interrupted process, epochs 23-30 from the resume, which
+continues the same weights rather than restarting. The run was not published while it was incomplete; the earlier 50.76% at epoch 22 was withdrawn
+for exactly that reason.
