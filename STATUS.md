@@ -11121,3 +11121,25 @@ that does not gate is the fault this project has already recorded once before (2
 The verifier now accepts a resumed arm **only** if a sidecar declares which epoch it resumed from, the history's first row really is the next epoch,
 and the last row really is epoch 30 (source: `lens/runs/chat/TOPK10-S1-RESUME.json`). Negative-tested: with the declaration removed it refuses again
 (`FAIL: ... has only 8 epochs and no valid resume declaration`), and with it restored it passes (**28 figures checked, 0 mismatched**).
+
+## 2026-12-08 09:04 - the misleading-activation problem is caused by the TRIM, not by training: 18.1% vs 0.48%
+
+The demo showed concepts reading 0.99 while contributing nothing. I measured how often that happens instead of trusting one example, with the
+thresholds fixed before measuring (loud = activation >= 0.90; silent = contribution below 1% of that word's largest contribution; misleading = loud
+and silent at once). 200 held-out windows, 42 concepts:
+
+| checkpoint | loud concept slots | misleading (loud but silent) | misleading rate of loud |
+|---|---|---|---|
+| dense 42-wire (`ours30wide_s0_best`) | 1,043 | **5** | **0.48%** |
+| shipped 13-wire (mass-0.90 trim) | 817 | **148** | **18.1%** |
+
+So my first reading of the demo was wrong in an important way. The concept layer is not saturated garbage - in the dense model a loud concept almost
+always does say something (**0.48%** misleading). The misleading effect appears **when the wiring is trimmed**: 28 of 42 wires become exactly zero, so a
+concept can still be loud while its connection to that word has been cut. Trimming multiplied the misleading rate by **38x**.
+
+**What that means, concretely.** `activation x weight` was always the honest number; **activation alone is honest only in the untrimmed model**. So the
+13-wire model's card must say this, and the fix is not to change how we display it - it is to train with the wire budget instead of trimming
+afterwards, so the concept layer learns not to be loud where its wire is gone. That turns "train the sparsity in" from a preference into a measured
+requirement.
+
+Sources: `lens/runs/chat/ACTIVATION-AUDIT-{13WIRE,DENSE}.json`, tool `tools/audit_activation_vs_contribution.py`.
