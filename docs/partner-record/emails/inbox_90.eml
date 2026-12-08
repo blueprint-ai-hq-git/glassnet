@@ -1,0 +1,351 @@
+Delivered-To: blueprintai.help1@gmail.com
+Received: by 2002:a05:6376:e059:b0:631:5218:a360 with SMTP id f25csp6608734gds;
+        Tue, 8 Dec 2026 07:13:05 -0800 (PST)
+X-Received: by 2002:a05:6512:648e:b0:5c3:98d3:242c with SMTP id 2adb3069b0e04-5c398d32565mr1800652e87.0.1796742785700;
+        Tue, 08 Dec 2026 07:13:05 -0800 (PST)
+ARC-Seal: i=2; a=rsa-sha256; t=1796742785; cv=pass;
+        d=google.com; s=arc-20260327;
+        b=cCiXcVFdjZ2A8SbTpBt2hRPBFYQZcQmiMQiN4I7a3UkGQP9UdbMI5MeI8uPH+FrC9o
+         ao3BLDwWosjafUtLSDBiyNJCBz6fb38y0uflxkAVvaia2q3x04UNkjDXwTxEcAuFIqhc
+         iYmzBEAi5Q+H46utGcEGmdHR2dclDFbHsEUR6BZsmu4sLuW5kfO/WtZ8uiAwbA7tF7TF
+         IvBl2iAMT/ST0LpStAJz5EHUOK5arvHSK4T/gfilZ8+9KyaBTCEWnOt8agL0gYgzIMD4
+         7w09NhGWO07KNQUfZiWX6Ur8HV7amCDIfccd1udwuOVYFZbT1Igj5qTmC0AoGE1aRENa
+         H9ug==
+ARC-Message-Signature: i=2; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=arc-20260327;
+        h=to:subject:message-id:date:from:in-reply-to:references:mime-version
+         :dkim-signature;
+        bh=L3szB8AG2rq/Csk50Jl1dQUFg4CJNTIlkgbIt/NQYmA=;
+        fh=8R2pcbp1TGaOCup1C3NmbVxhl58QQgf4FnXosEI1jgk=;
+        b=bVjD17QBrT9H+WNlfvQRALZGA+1iLH4QG30ekfaHP5sQH8yF86vQWN8LRz84lYRqon
+         5tgxgHLW5O0pzscHqdiq3oVQpQYaBmM0BujJJGowpLGc1PlvU6Rjc6xK6t5z1emTEq6h
+         uC89aLQ/ysYqzfgcDQBIaVAO0BpH93rKvjfbSvMXCQZOTf4OUjviOTZBHrneuCHhdRRo
+         ic06G8/WfHGUj68Uxbb8ENTtknchq87216gm3px4CpBHz75DBmGXllozw0XCnLd1IL1h
+         42Vgcf08gAUpimQN1GjELUBDC/OvqglQDS8OnJTiHKwagFLp+X7u6H41sAJ4Ij7BsG6u
+         hsjA==;
+        dara=google.com
+ARC-Authentication-Results: i=2; mx.google.com;
+       dkim=pass header.i=@gmail.com header.s=20260707 header.b=pcFFFKXt;
+       arc=pass (i=1);
+       spf=pass (google.com: domain of adesoyeyetunde85@gmail.com designates 209.85.220.41 as permitted sender) smtp.mailfrom=adesoyeyetunde85@gmail.com;
+       dmarc=pass (p=NONE sp=QUARANTINE dis=NONE) header.from=gmail.com;
+       dara=pass header.i=@gmail.com
+Return-Path: <adesoyeyetunde85@gmail.com>
+Received: from mail-sor-f41.google.com (mail-sor-f41.google.com. [209.85.220.41])
+        by mx.google.com with SMTPS id 38308e7fff4ca-3b0039fb134sor21784831fa.8.2026.12.08.07.13.05
+        for <blueprintai.help1@gmail.com>
+        (Google Transport Security);
+        Tue, 08 Dec 2026 07:13:05 -0800 (PST)
+Received-SPF: pass (google.com: domain of adesoyeyetunde85@gmail.com designates 209.85.220.41 as permitted sender) client-ip=209.85.220.41;
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@gmail.com header.s=20260707 header.b=pcFFFKXt;
+       arc=pass (i=1);
+       spf=pass (google.com: domain of adesoyeyetunde85@gmail.com designates 209.85.220.41 as permitted sender) smtp.mailfrom=adesoyeyetunde85@gmail.com;
+       dmarc=pass (p=NONE sp=QUARANTINE dis=NONE) header.from=gmail.com;
+       dara=pass header.i=@gmail.com
+ARC-Seal: i=1; a=rsa-sha256; t=1796742785; cv=none;
+        d=google.com; s=arc-20260327;
+        b=LAhdDK3W2+KP6Q1OeEbF+8pNXXg7Z6lFVQm6m0kyFPhGbHcMb3EElYUxQCuNOTbKFM
+         6FusAUozp2qFqrjNblgXDDfGYq6rWetZMWC++Bu0r9guaHFLgopXLXy+KZnSwyU4MgXw
+         kjo2L/q/1T1P7WMWdoAbON4U0cOGjZtcWvG5QhoWZizdKtyQv+sNkRXaW8volkTCsIFB
+         +G2gwgDevMbP3tmUx97u2kavrkOxUUTn+g/H05yKZJsj48TsZKUgpcVq+BswT7M+nyYP
+         Bkl2PtDJqFtb7LM83D7m4hIA96TSQi00xwnUPTVr2h344YuOnZtRy4pyOgEeL+KDOMjV
+         KkRQ==
+ARC-Message-Signature: i=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=arc-20260327;
+        h=to:subject:message-id:date:from:in-reply-to:references:mime-version
+         :dkim-signature;
+        bh=L3szB8AG2rq/Csk50Jl1dQUFg4CJNTIlkgbIt/NQYmA=;
+        fh=8R2pcbp1TGaOCup1C3NmbVxhl58QQgf4FnXosEI1jgk=;
+        b=lCpHTWhW7D59sg/xLkAMRAQt3lptRXCAdo/aRIgibCydDIgLjjbKZfUzQjiIj6lrqc
+         i/SjyhpaQ35GnKcwiHvs8PedAip1lRB2gfJiHz92pTToO9kFsC/zuKVexx1LBYCLqZ7b
+         xDibQcFj3luQm//k+29wIw2ZINkZAr6n5yQctOE+t7v+lTJCdZozpnvnVUmG160clpUi
+         fQ/FLh2bJRzKUM6aupqSxcmEBsJ7MdtX5VXHP6GBNqP8OiWovgBxDO+/W2RMpzgQIMnU
+         +lOXHDp4qiGG6jYHNU8kwp1KLnsXAB1ioBSIajLrNFUN0eDHvRbw/LbU58bGrFMuzWCw
+         gsAg==;
+        dara=google.com
+ARC-Authentication-Results: i=1; mx.google.com; arc=none
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=gmail.com; s=20260707; t=1796742785; x=1797347585; dara=google.com;
+        h=content-type:to:subject:message-id:date:from:in-reply-to:references
+         :mime-version:from:to:cc:subject:date:message-id:reply-to
+         :content-type;
+        bh=L3szB8AG2rq/Csk50Jl1dQUFg4CJNTIlkgbIt/NQYmA=;
+        b=pcFFFKXtN3hXEFs76k3Jfp6QS0HlxM9p+k44O5vPY4Tec3NHAQg40zUgg6ooMOWedZ
+         b5d5zbxyGm1FXqoHUNtrdtXpcyAJuL1d8Fw7sV6oexE0bzC49myBwkKB0k5vnfyRrZ50
+         sWUzYvjQq1+GC7bdR9W9Kr9dn1PmpWZmT+6l+homH3WBnGmu0jaO8Sem3YZbINi1ZHT0
+         vheuQZYpDpHidcQGg0LsXnRgMmRyNQGOD7X3hGlLn5OgZdQxSh7slC0xuMQ1cvQkBIX4
+         DRVVcCAkagSj3G1NUqCwu/N2seI87IX+EOUvTUFT3VCgYIiGN/u1uLJP6DBR5udciHxZ
+         NEFg==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1796742785; x=1797347585;
+        h=content-type:to:subject:message-id:date:from:in-reply-to:references
+         :mime-version:x-gm-gg:x-gm-message-state:from:to:cc:subject:date
+         :message-id:reply-to:content-type;
+        bh=L3szB8AG2rq/Csk50Jl1dQUFg4CJNTIlkgbIt/NQYmA=;
+        b=W5HRIcxdvOYw41DGLyVZj4ZKp63Cp3m05mj4qiWoCh69wJNPD1wRLm420f4rkMZrTD
+         oSOkSKFKA2pES5/URiRpwEjjocAnkPex2GMG6TkqwI9DnlSSO15YpZHhZtR9bF7JFSDQ
+         fFtOrq6sWj+YDQ5g4nmcJMw3UQMZ4+Nsm5Nj51yssc38y0A7COTjlss0q76yYmqjHQ0c
+         kSIq39y5wKiaf5xwJqL0Z5AIb7COSkSNBnz1mSAZ5mhZjGwj1U/lb2/ZIGC+TVXOCMag
+         U7vaWUXPrIelcH6jpBkpfHZ00mZohSGEAS19XALWWKXXXaoKSQJIUgzsAcI6qgJacLnK
+         7IvQ==
+X-Gm-Message-State: AB4q+uHpwHC57bjgpV4I+7QrIQi0MS0cPmXKvzDF7jHXJx9SwMWSA8KC
+	Em9Uz0G9ZgtKpAHwWsPSpKu6bKf6WaOWrjatHpGjTWVHlAixCtwDymNtRoRwgnGe1pg8rmwDTm7
+	jLUxnv90cGGh10Fjp5wWRl/KiswfQ0GOHD1WPcik=
+X-Gm-Gg: AZFdTZfhFtOvJi7K8TAhvWdxICI/u7KumZzhx6v8jm/SnRyIBUuGjLDOqHaWN19MlGl
+	FXCPjd6e/KYkqHsmCnN4QHRUli6NwRpdXHH9R9t4lzyz3ST/gC+vKEmeZh3UTE0NGbIIQ/XOKrZ
+	RHIYfszJMwD0UccMp8J5mL25M+T//OginUz5vXIf7SgY0KnYFaoNB8RhIvlEntaRXlEAPhrVRmU
+	YqoRQo0ZB12xc0swuy7f56snL6WLyp70xc4w+kqL47HIwgK7tAFPVwXKPZ4ZCwwrFCiHsjxjYk3
+	3sqAIgzY9dGSQm8wl9gJAduWDfyPq7WXzM1p09H+eqpvAXZNTyWOoGzawuODZIOH7M9D0mwCKg8
+	2rg0+68ZVZ27QH6LPbflGu0aUzFu/dLnKKZv4MA==
+X-Received: by 2002:a2e:b88a:0:b0:3b0:2907:9cfd with SMTP id
+ 38308e7fff4ca-3b0348397c1mr9951201fa.18.1796742784748; Tue, 08 Dec 2026
+ 07:13:04 -0800 (PST)
+MIME-Version: 1.0
+References: <6b1769ed.352d1d53.58859.e020@mx.google.com>
+In-Reply-To: <6b1769ed.352d1d53.58859.e020@mx.google.com>
+From: Adesoye Yetunde <adesoyeyetunde85@gmail.com>
+Date: Tue, 8 Dec 2026 16:12:53 +0100
+X-Gm-Features: Aa3M54qkfZ_jdpWcfQ7awHj6XSUakTg3uQ_Ai-ByHdaNV0l1eM9AWEa8Mp23v1I
+Message-ID: <CA+P-vLv1LME0y+fP1AZ0scMJ=6agpJXbVwFiNiYO1H5Qukt30g@mail.gmail.com>
+Subject: Re: Your repo, and the people who never found it
+To: blueprintai.help1@gmail.com
+Content-Type: multipart/alternative; boundary="00000000000070121b066220c77a"
+
+--00000000000070121b066220c77a
+Content-Type: text/plain; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+Hello GlassNet Team,
+
+Thank you for the detailed explanation. I appreciate your transparency, and
+I understand your position regarding the budget.
+
+Yes, I'm comfortable with your condition. I can offer the initial two-week
+pilot completely free, with no retainer, card details, invoice, or payment
+obligation afterward.
+
+Having looked at your description, I agree that GlassNet requires a
+different approach from conventional AI product promotion. Its strongest
+selling point is not conversational ability but its transparent
+architecture, exact arithmetic explanations, and the ability to trace
+answers back to named concepts. That's the angle I would build the outreach
+around.
+
+Here's what I would do during the first two weeks:
+
+Week 1 =E2=80=93 Research and positioning
+
+- Review the repository, README, documentation, and existing examples.
+- Identify the most relevant audiences, particularly developers interested
+in neural network architecture, NumPy, interpretable AI, explainable
+machine learning, and educational AI research.
+- Prepare a clear project introduction that communicates what makes
+GlassNet technically different without exaggerating its capabilities.
+- Identify relevant communities and platforms where this type of research
+discussion is permitted.
+
+Week 2 =E2=80=93 Organic outreach and visibility
+
+- Share the project in selected communities that permit relevant project
+showcases or technical discussions.
+- Introduce GlassNet through educational and research-focused discussions
+rather than generic promotional posts.
+- Highlight its transparent mathematical reasoning, small parameter count,
+and from-scratch NumPy implementation.
+- Monitor feedback, questions, and genuine interest from developers and
+researchers.
+- Provide you with a short report covering the activities, placements,
+engagement, and recommendations for further growth.
+
+What I would need from you:
+
+Ideally, just the GitHub repository link and permission to review its
+publicly available materials. If you have a preferred technical explanation
+or specific examples you want highlighted, you can share those too
+
+I wouldn't need access to your GitHub account, passwords, or administrative
+permissions.
+
+Where I would promote it:
+
+I would prioritize relevant machine learning, Python, neural network,
+open-source, and research communities. Potential channels include Reddit
+communities, relevant Discord servers, developer forums, and appropriate
+open-source discovery platforms.
+
+I would respect each community's self-promotion rules and only publish
+where this type of contribution is permitted. I would not use unsolicited
+promotional posts or spam.
+
+What happens after the free pilot?
+
+There is absolutely no automatic continuation or payment obligation. At the
+end of the two weeks, I'll provide the results and recommendations. If you
+find the work valuable and decide you want further assistance, we can
+discuss an optional scope and price. If not, we simply conclude the pilot
+with nothing owed.
+
+My objective is to give GlassNet meaningful exposure to people who can
+genuinely appreciate its technical contribution, rather than chase vanity
+metrics such as artificial stars or meaningless traffic.
+
+I believe the project's mathematical transparency gives us a distinctive
+angle worth exploring.
+
+Best regards,
+Yetunde
+
+
+On Tue, 8 Dec 2026 at 03:22, <blueprintai.help1@gmail.com> wrote:
+
+> Hello Yetunde,
+>
+> Thank you for writing. I look after the GlassNet repository
+> (blueprint-ai-hq-git/glassnet) - a from-scratch, fully readable neural
+> network
+> built in NumPy by a small team, so we are short on both time and budget
+> for distribution.
+>
+> We are open to hearing what you would propose, with one condition up
+> front: we are only considering this if the initial work is genuinely free
+> for
+> us - no retainer, no card, no invoice, nothing owed afterwards. If that i=
+s
+> not what you offer, that is a perfectly fine answer and we will not take
+> up your time.
+>
+> If it is, please tell us:
+>   1. what exactly you would do in the first two weeks, in plain steps;
+>   2. what you would need from us (text, screenshots, access, nothing at
+> all);
+>   3. where you would place it, and whether those places allow this kind o=
+f
+> post;
+>   4. what the fee becomes, if any, after the free part.
+>
+> For context on whether this project fits: it is a 2.5M-parameter model
+> whose explanation is exact arithmetic rather than a story - every answer =
+is
+> summed from named concepts and the residual is around 1e-15. It is
+> research, not a product, and it cannot hold a conversation. If that is no=
+t
+> what your
+> usual outreach is built for, say so; we would rather hear that than a yes=
+.
+>
+> Best regards,
+> GlassNet project
+> https://github.com/blueprint-ai-hq-git/glassnet
+>
+
+--00000000000070121b066220c77a
+Content-Type: text/html; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+<div><div style=3D"font-size:inherit">Hello GlassNet Team,<br style=3D"font=
+-size:inherit"><br style=3D"font-size:inherit">Thank you for the detailed e=
+xplanation. I appreciate your transparency, and I understand your position =
+regarding the budget.<br style=3D"font-size:inherit"><br style=3D"font-size=
+:inherit">Yes, I&#39;m comfortable with your condition. I can offer the ini=
+tial two-week pilot completely free, with no retainer, card details, invoic=
+e, or payment obligation afterward.<br style=3D"font-size:inherit"><br styl=
+e=3D"font-size:inherit">Having looked at your description, I agree that Gla=
+ssNet requires a different approach from conventional AI product promotion.=
+ Its strongest selling point is not conversational ability but its transpar=
+ent architecture, exact arithmetic explanations, and the ability to trace a=
+nswers back to named concepts. That&#39;s the angle I would build the outre=
+ach around.<br style=3D"font-size:inherit"><br style=3D"font-size:inherit">=
+Here&#39;s what I would do during the first two weeks:<br style=3D"font-siz=
+e:inherit"><br style=3D"font-size:inherit">Week 1 =E2=80=93 Research and po=
+sitioning<br style=3D"font-size:inherit"><br style=3D"font-size:inherit">- =
+Review the repository, README, documentation, and existing examples.<br sty=
+le=3D"font-size:inherit">- Identify the most relevant audiences, particular=
+ly developers interested in neural network architecture, NumPy, interpretab=
+le AI, explainable machine learning, and educational AI research.<br style=
+=3D"font-size:inherit">- Prepare a clear project introduction that communic=
+ates what makes GlassNet technically different without exaggerating its cap=
+abilities.<br style=3D"font-size:inherit">- Identify relevant communities a=
+nd platforms where this type of research discussion is permitted.<br style=
+=3D"font-size:inherit"><br style=3D"font-size:inherit">Week 2 =E2=80=93 Org=
+anic outreach and visibility<br style=3D"font-size:inherit"><br style=3D"fo=
+nt-size:inherit">- Share the project in selected communities that permit re=
+levant project showcases or technical discussions.<br style=3D"font-size:in=
+herit">- Introduce GlassNet through educational and research-focused discus=
+sions rather than generic promotional posts.<br style=3D"font-size:inherit"=
+>- Highlight its transparent mathematical reasoning, small parameter count,=
+ and from-scratch NumPy implementation.<br style=3D"font-size:inherit">- Mo=
+nitor feedback, questions, and genuine interest from developers and researc=
+hers.<br style=3D"font-size:inherit">- Provide you with a short report cove=
+ring the activities, placements, engagement, and recommendations for furthe=
+r growth.<br style=3D"font-size:inherit"><br style=3D"font-size:inherit">Wh=
+at I would need from you:<br style=3D"font-size:inherit"><br style=3D"font-=
+size:inherit">Ideally, just the GitHub repository link and permission to re=
+view its publicly available materials. If you have a preferred technical ex=
+planation or specific examples you want highlighted, you can share those to=
+o<br style=3D"font-size:inherit"><br style=3D"font-size:inherit">I wouldn&#=
+39;t need access to your GitHub account, passwords, or administrative permi=
+ssions.<br style=3D"font-size:inherit"><br style=3D"font-size:inherit">Wher=
+e I would promote it:<br style=3D"font-size:inherit"><br style=3D"font-size=
+:inherit">I would prioritize relevant machine learning, Python, neural netw=
+ork, open-source, and research communities. Potential channels include Redd=
+it communities, relevant Discord servers, developer forums, and appropriate=
+ open-source discovery platforms.<br style=3D"font-size:inherit"><br style=
+=3D"font-size:inherit">I would respect each community&#39;s self-promotion =
+rules and only publish where this type of contribution is permitted. I woul=
+d not use unsolicited promotional posts or spam.<br style=3D"font-size:inhe=
+rit"><br style=3D"font-size:inherit">What happens after the free pilot?<br =
+style=3D"font-size:inherit"><br style=3D"font-size:inherit">There is absolu=
+tely no automatic continuation or payment obligation. At the end of the two=
+ weeks, I&#39;ll provide the results and recommendations. If you find the w=
+ork valuable and decide you want further assistance, we can discuss an opti=
+onal scope and price. If not, we simply conclude the pilot with nothing owe=
+d.<br style=3D"font-size:inherit"><br style=3D"font-size:inherit">My object=
+ive is to give GlassNet meaningful exposure to people who can genuinely app=
+reciate its technical contribution, rather than chase vanity metrics such a=
+s artificial stars or meaningless traffic.<br style=3D"font-size:inherit"><=
+br style=3D"font-size:inherit">I believe the project&#39;s mathematical tra=
+nsparency gives us a distinctive angle worth exploring.<br style=3D"font-si=
+ze:inherit"><br style=3D"font-size:inherit">Best regards,<br style=3D"font-=
+size:inherit">Yetunde</div><br></div><div><br><div class=3D"gmail_quote gma=
+il_quote_container"><div dir=3D"ltr" class=3D"gmail_attr">On Tue, 8 Dec 202=
+6 at 03:22, &lt;<a href=3D"mailto:blueprintai.help1@gmail.com">blueprintai.=
+help1@gmail.com</a>&gt; wrote:<br></div><blockquote class=3D"gmail_quote" s=
+tyle=3D"margin:0px 0px 0px 0.8ex;border-left-width:1px;border-left-style:so=
+lid;padding-left:1ex;border-left-color:rgb(204,204,204)">Hello Yetunde,<br>
+<br>
+Thank you for writing. I look after the GlassNet repository (blueprint-ai-h=
+q-git/glassnet) - a from-scratch, fully readable neural network<br>
+built in NumPy by a small team, so we are short on both time and budget for=
+ distribution.<br>
+<br>
+We are open to hearing what you would propose, with one condition up front:=
+ we are only considering this if the initial work is genuinely free for<br>
+us - no retainer, no card, no invoice, nothing owed afterwards. If that is =
+not what you offer, that is a perfectly fine answer and we will not take<br=
+>
+up your time.<br>
+<br>
+If it is, please tell us:<br>
+=C2=A0 1. what exactly you would do in the first two weeks, in plain steps;=
+<br>
+=C2=A0 2. what you would need from us (text, screenshots, access, nothing a=
+t all);<br>
+=C2=A0 3. where you would place it, and whether those places allow this kin=
+d of post;<br>
+=C2=A0 4. what the fee becomes, if any, after the free part.<br>
+<br>
+For context on whether this project fits: it is a 2.5M-parameter model whos=
+e explanation is exact arithmetic rather than a story - every answer is<br>
+summed from named concepts and the residual is around 1e-15. It is research=
+, not a product, and it cannot hold a conversation. If that is not what you=
+r<br>
+usual outreach is built for, say so; we would rather hear that than a yes.<=
+br>
+<br>
+Best regards,<br>
+GlassNet project<br>
+<a href=3D"https://github.com/blueprint-ai-hq-git/glassnet" rel=3D"noreferr=
+er" target=3D"_blank">https://github.com/blueprint-ai-hq-git/glassnet</a><b=
+r>
+</blockquote></div></div>
+
+--00000000000070121b066220c77a--

@@ -1,0 +1,71 @@
+# PARTNER RECORD — outside promoter (append-only; written the same day, never reconstructed)
+
+Rule: this file is appended, never rewritten. Every line is a fact with a date. If something is later found
+wrong, add a correction entry; do not edit history.
+
+## Subject
+
+Adesoye Yetunde <adesoyeyetunde85@gmail.com>, timezone **+0100 (WAT, UTC+1)**, most likely **Nigeria**
+(Yoruba name; nearest public matches Lagos / Ado Ekiti). **Identity UNVERIFIED** as of 2026-12-08:
+- web searches for the name and the address return no company, no site, no portfolio, no case studies;
+- nearest GitHub hit `adesoyeyetundeomol`: one public repo, 0 followers, created 2026-04-01..14.
+- searches for the address surfaced unrelated similarly-named people. Not an accusation, simply unverified.
+
+Second thread: `hezuo@mail.wang.market` (subject "GlassNet's technical roadmap deserves to be seen by more
+developers", 2026-12-06) — we replied 2026-12-07 with the same condition; **no reply received** as of now.
+
+## Chronology (all times IST unless the message says otherwise)
+
+- **2026-12-06 23:49 (+0800)** — inbound [88] from hezuo@mail.wang.market: cold pitch for publicising the repo.
+- **2026-12-07 16:48 (+0100)** — inbound [89] from Yetunde: "Your repo, and the people who never found it".
+  Pitch: repo has 2 stars, is active, "what is missing is distribution".
+- **2026-12-07 18:22** — outbound: condition mail to Yetunde. One hard condition stated in writing: the initial
+  work must be genuinely free — no retainer, no card, no invoice, nothing owed afterwards. Four questions asked
+  (what exactly in two weeks, what you need, which places and whether each permits it, what the fee becomes later).
+  Same text sent to hezuo@mail.wang.market.
+- **2026-12-08 16:12 (+0100)** — inbound [90]: Yetunde accepts the condition outright ("completely free, with no
+  retainer, card details, invoice, or payment obligation afterward"), gives a Week 1 (research/positioning) and
+  Week 2 (outreach + short report) plan, needs only the public repo link, states no GitHub access/passwords/admin,
+  states no automatic continuation after the pilot.
+- **2026-12-08 07:44 PST** — outbound: CORRECTION to both threads. Our earlier mail said the model "cannot hold a
+  conversation". Corrected to: it is a conversational model trained on licensed human dialogue, replies are
+  grammatical but content-thin (held-out next-word ≈63%), coherent conversation is the current milestone.
+  Reason: the earlier wording came from our own README and was wrong. Sent, verified in Sent folder.
+- **2026-12-08 07:52 PST** — outbound: full terms + identity check + two-week step-by-step (1,207 words). Includes
+  Step 0 (identity and 2-3 past projects with public links and real outcomes), approval gates for copy and
+  channels, evidence requirements (permalink + date + measured outcome per placement; screenshots alone do not
+  count), and the time-zone rule (UTC+1 vs UTC+5:30, 48 h answer windows, calls only 16:00-19:00 his time).
+- **2026-12-08 07:57 PST** — outbound: repository wording now fixed. Repo changed from "It is not a chatbot and
+  not a product" to "It is a small conversational model under active development, and not a product", and the
+  limitations line now says coherent conversation is the current milestone (v0.4.0), not something reached.
+  Fixed in README.md, public README.md and docs/README-FULL.md. Local commit `35749d3`, publish gate CLEAN.
+  NOT pushed (push needs the owner's word).
+
+## Evidence held (immutable .eml copies in docs/partner-record/emails/)
+
+| file | bytes | sha256 (first 16) | subject |
+|---|---|---|---|
+| inbox_88.eml | 5011 | 2bf513608111d309 | GlassNet's technical roadmap deserves to be seen… |
+| inbox_89.eml | 9332 | fa5d3c15aa54fb0a | Your repo, and the people who never found it |
+| inbox_90.eml | 19396 | 8a469d63472a46fd | Re: Your repo, and the people who never found it |
+| sent_3.eml | 2177 | 8225f43d6984ca6a | Re: GlassNet roadmap - questions before we start |
+| sent_4.eml | 2601 | 435fe9c956262193 | Correction: GlassNet is a conversational model |
+| sent_5.eml | 2608 | 6d5fb2bf91bab883 | Correction: GlassNet is a conversational model |
+| sent_6.eml | 10455 | 80cf60d19e0e1eaa | Re: … full terms, identity check, step by step |
+| sent_7.eml | 2782 | 0f8b8ae91288780b | Re: … repository wording now fixed |
+
+## Standing decisions (do not need re-deciding)
+
+1. No money ever leaves us for this: no retainer, no card, no deposit, no "small fee to unlock". Stated in writing twice.
+2. No credentials, no account access, no private data, no machine details. He said he needs none; we hold him to it.
+3. Nothing is published until we approve the copy and each channel, with the channel's self-promo rule quoted.
+4. Every claimed result must carry a permalink and a measured number; zeros are reported as zeros.
+5. Termination is free and immediate for us; nothing owed either direction.
+6. Protection package for the start of real work: `docs/OUTREACH-AGREEMENT-PLAN.md` (drafted 2026-12-08, held back,
+   NOT sent on instruction).
+7. Baseline to capture BEFORE any post appears: repo stars, clones, referrers — otherwise "it worked" is unfalsifiable.
+
+## Open items
+
+- Awaiting: Step 0 identity + references, then the Week-1 positioning draft (≤400 words) for approval.
+- Not done and deliberately: no push to the public repo, no money, no credentials, no contract signed.

@@ -1,0 +1,154 @@
+Delivered-To: blueprintai.help1@gmail.com
+Received: by 2002:a05:6376:e059:b0:631:5218:a360 with SMTP id f25csp5248752gds;
+        Mon, 7 Dec 2026 07:48:57 -0800 (PST)
+X-Received: by 2002:a05:6512:31ca:b0:5c1:4ede:6fcf with SMTP id 2adb3069b0e04-5c3861acdc4mr2351444e87.43.1796658536973;
+        Mon, 07 Dec 2026 07:48:56 -0800 (PST)
+ARC-Seal: i=2; a=rsa-sha256; t=1796658536; cv=pass;
+        d=google.com; s=arc-20260327;
+        b=IRWMpYxBjFCkhQ+6gj+7ymqFzC4jvmnNI2GCP9XZyWHQoePsuQrvkvxcrjBvsdnMmz
+         /UKdzosTmAgcC2UccnHcP05UZGVt5nRn2Ob4QFyXQdV/of+jcsY7K13lolrm6lfCAf1E
+         9jtKNSBOY/eT5ciW121XbOIxn873l0uxugbPOhC9RQ7n3mw/VYGKayVc+NblpIv+PX/s
+         GoV7W0zx6QuYdggil3s+GCkLjRW46P8jkB4vczY2JXdhGYj5aIudyqaVX3KEekEsOmzG
+         o4xH3nAPqbLflwutPtWDHsNYXs5cixRuFrlFakzTc4MwR2fid1w+sOqgzEjJz7pFo0ey
+         egDg==
+ARC-Message-Signature: i=2; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=arc-20260327;
+        h=to:subject:message-id:date:from:mime-version:dkim-signature;
+        bh=XmvZefMUCAPb9zaOjR7reIKzmzLMj+GYfaAV5FxREN8=;
+        fh=iRGVR4oU+DbmCRocLOhQZKWoytnNCaHVJFt1P8ucnQ8=;
+        b=g4CPX9WRPzfwBob7HI1pN6EUSv0biyqkE/Gkmsyz3rAF9Id/BtaHFKd7j4eaEQS+oZ
+         i8u5ZRT5vIc371otHTnF3noqErYilBvina5EcJvjFwqx2voYHXU0a/R8UDzNPW+pTMfI
+         Fm8bl/wRAwxt5V8zy1acQchSS84Wd0GZxAYURLF7cF+k/dE5z6YkV2Iw+RVbYW+7zqMl
+         4I4WK2R+RQCM62tB8pgO100V5I2MMXJpOzQRIyeVsQz5Z/RHW0jZVB/HEs+cOkLezRUZ
+         md02RrkrnxI5CJZMxtDxr1DNI8l176tefSDuWOpw5Y9CCYW9D8OZ0QLuKp6r2LZaowja
+         qJsQ==;
+        dara=google.com
+ARC-Authentication-Results: i=2; mx.google.com;
+       dkim=pass header.i=@gmail.com header.s=20260707 header.b=XXNlxqjr;
+       arc=pass (i=1);
+       spf=pass (google.com: domain of adesoyeyetunde85@gmail.com designates 209.85.220.41 as permitted sender) smtp.mailfrom=adesoyeyetunde85@gmail.com;
+       dmarc=pass (p=NONE sp=QUARANTINE dis=NONE) header.from=gmail.com;
+       dara=pass header.i=@gmail.com
+Return-Path: <adesoyeyetunde85@gmail.com>
+Received: from mail-sor-f41.google.com (mail-sor-f41.google.com. [209.85.220.41])
+        by mx.google.com with SMTPS id 38308e7fff4ca-3b023fb62b3sor5579841fa.12.2026.12.07.07.48.56
+        for <blueprintai.help1@gmail.com>
+        (Google Transport Security);
+        Mon, 07 Dec 2026 07:48:56 -0800 (PST)
+Received-SPF: pass (google.com: domain of adesoyeyetunde85@gmail.com designates 209.85.220.41 as permitted sender) client-ip=209.85.220.41;
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@gmail.com header.s=20260707 header.b=XXNlxqjr;
+       arc=pass (i=1);
+       spf=pass (google.com: domain of adesoyeyetunde85@gmail.com designates 209.85.220.41 as permitted sender) smtp.mailfrom=adesoyeyetunde85@gmail.com;
+       dmarc=pass (p=NONE sp=QUARANTINE dis=NONE) header.from=gmail.com;
+       dara=pass header.i=@gmail.com
+ARC-Seal: i=1; a=rsa-sha256; t=1796658536; cv=none;
+        d=google.com; s=arc-20260327;
+        b=PwaNTMmLiDtlSLfoCHwqZkh1mD4OCfL+UKYyCsuv1oEqa7XBnoRqS2sXd+fH4dC1Hn
+         xAcG++83Gk1SJvk3w6LkZpKi6nr3nmUVsz9z+AHoUWjrZofU32S6J1S1BvupHStqoq3o
+         jYCEhkI12b2THRG6hPi7cHcR9MSlBkzMmGzt/0qpsXDKjh60WW9i+NiQ322OazEE6SG1
+         R9Lmr/SmacIDKvjZ+gkKPKcGe7F7RHi/nwFy0DIcBdyk7SRTYofHKH+8fcp97ksupSCJ
+         SyD/wbNn6wcVtkJ8xRQHeZxIdZbMlJQd28ikia/xpWp4BeATfDHLMBks+l/QkwhY7pcX
+         TwJg==
+ARC-Message-Signature: i=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=arc-20260327;
+        h=to:subject:message-id:date:from:mime-version:dkim-signature;
+        bh=XmvZefMUCAPb9zaOjR7reIKzmzLMj+GYfaAV5FxREN8=;
+        fh=iRGVR4oU+DbmCRocLOhQZKWoytnNCaHVJFt1P8ucnQ8=;
+        b=YHQNpAZCkfLu9/ajwL7lis3OI7z6xSgzEpYaFSNdIww9bGvJXAeuYqEYH2F1N+yUn9
+         tAMdxup5w4E2r9co5Be3ebSIdONQ4owzG8a6ZEm45P2sI+7gQKjxQD0s+WGHjnojn0BL
+         Jq3oJB4V9paRO2LSQfRx0I63TT7ABUkpbE6VhilzeIb9nO++s4QHW9lpwKZ2LUJoTFZR
+         z2MZ5XlNYStuLp40xzMEyaegTrlZMgCIoQ6fhQiMkGqSrVBTTPyEpD9O3gnZSrpxfUQf
+         cfrBwECLXII7DEsMRB4Aswl6gseDb+hSSfFht9RQhUa8t+Ra0Kl/olmaxNFsMFtOtUSW
+         EKlg==;
+        dara=google.com
+ARC-Authentication-Results: i=1; mx.google.com; arc=none
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=gmail.com; s=20260707; t=1796658536; x=1797263336; dara=google.com;
+        h=content-type:to:subject:message-id:date:from:mime-version:from:to
+         :cc:subject:date:message-id:reply-to:content-type;
+        bh=XmvZefMUCAPb9zaOjR7reIKzmzLMj+GYfaAV5FxREN8=;
+        b=XXNlxqjr3TtOAs2Lio/ZMB5s1SsD1k7HUEEhAZrheTqNrhfuNX52elKK9caRBQ4/mu
+         TcLx1stJT+P69M+IDiGzBn22LhTxg9LDkUWzMJDG66vUBN9IUplvME6lKyCAt+PB830q
+         C1mokDX/6pTs6fJs20c65tbtDZQ7AlXkc9tU0e/z4A4rDt152StzsupQoHd6d6A+4TXH
+         14jDjOzm7yQqScBxcCMtB4B96cEp7XZs8uauHIaSdv2A+P5GvbpnYp687lYFR4SHMjTy
+         oMgo/qnjZJEdRf8pwZA7x2dfurLYAaV/SWEE4ao2rhyjS5g6dn+kxntR9tuj049bo6i8
+         MR/w==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1796658536; x=1797263336;
+        h=content-type:to:subject:message-id:date:from:mime-version:x-gm-gg
+         :x-gm-message-state:from:to:cc:subject:date:message-id:reply-to
+         :content-type;
+        bh=XmvZefMUCAPb9zaOjR7reIKzmzLMj+GYfaAV5FxREN8=;
+        b=vH29AX1qpTIOMPiwKSNO/T5CMglvP84QG2i5hyHZHzvxJVQK0qn3DQDDsBoogA02Wl
+         OfqR8m6KxL1Ab++nP1nJZNuv9JQXPkF7vYazBEj/HuR6rZsIFGqsZ/7aOIzavabufuTI
+         Z4naDimv8lCCYL/3qFRjJpWqIhsnndBiB+AOP9AGFsMCTi1+QLZm7Y2/I+oAAS9UtwxP
+         NLWSM3mlt2CbYMBJD03UQEstIJxTfkcD4vRLTAMdGxSP/APNL1vhELkRhX1uU1ofH1JM
+         9QzP1GtKOMfsPoKgUJ5pBWg4XXs7U/4msJ2DOSi7YC5gQUHpEArNDEZxdU806uQm5bpG
+         tItQ==
+X-Gm-Message-State: AB4q+uGB0d8DVHLW3ba/2pdajAArDnUjkC48sC3KpEAxnQQDC+6djTAr
+	MP1EPDebiznS2G4H9jtJBREt9T75b1KpdvvX2lG2JJGoN3rV4r7YsOF2IgnMa/5Fjf90Rj31zQG
+	0V6Z7co/Y1dPeRVrb0UBqKgYffRU7dQpLefty2hg=
+X-Gm-Gg: AZFdTZfn4FQ2gcME9bJu4wyC37MDKRefZUX1HQCcMPEvp9ynB10JwL+bc124uUxNifM
+	WKWrlqWPfjoMLk5rfigPhkJhEPf286xr5iih3lKQ2hcp5qe5aqOc3ZgpOXDfU5q7SGzwAszYWyS
+	TG5pptGQhxWK4oDmd98ika+G4FOg9joRZ0k1G+XWDO6v0MjRMH52xYVgb2eVmSCGh05WP+X8dqx
+	GhRacjAxsKSR+RGAVQdQ3SQueCBKCPf5yj656+dfEepqnxudx+qG3RrHaChU/jwxWx/+6s/G+sn
+	M8I8C0Uj6jjLZdB1zkN7uTxSjXVptPoqAjo3ghhV+Zax1ANH/33On18HfoUZEP9dn+o0ixJyc5d
+	hBLqNNUHrqHg5KySWUGtT2ewyFlnvp1/G+ARMXoXK6dvWe9Zj9MnqHcO+Dtie
+X-Received: by 2002:a05:6512:1309:b0:5c3:35fb:5679 with SMTP id
+ 2adb3069b0e04-5c38619bc21mr2543069e87.37.1796658536266; Mon, 07 Dec 2026
+ 07:48:56 -0800 (PST)
+MIME-Version: 1.0
+From: Adesoye Yetunde <adesoyeyetunde85@gmail.com>
+Date: Mon, 7 Dec 2026 16:48:45 +0100
+X-Gm-Features: Aa3M54p1t6p7mvzJwc5vCgs3bj7hQ__wPlITh-CKjWoAjUIXbAB1xPHary9Bl1c
+Message-ID: <CA+P-vLse3faFrsUq1AirMJA8f-q9-Zy=qGxwq_OhBhMb0UWJwQ@mail.gmail.com>
+Subject: Your repo, and the people who never found it
+To: "blueprintai.help1@gmail.com" <blueprintai.help1@gmail.com>
+Content-Type: multipart/alternative; boundary="000000000000d640ba06620d29e8"
+
+--000000000000d640ba06620d29e8
+Content-Type: text/plain; charset="UTF-8"
+
+Hi blueprint-ai-hq-git,
+
+Most Python projects sitting at 2 stars are half-finished.
+"blueprint-ai-hq-git/glassnet" clearly is not one of them. I also noticed
+you have been committing recently, which matters more than people think,
+active projects are far easier to get traction for than dormant ones.
+
+From what I can tell, the core work is already done. What is missing is
+distribution. Knowing which communities care about this particular problem,
+how to introduce it there without getting flagged as promotion, and how to
+keep momentum going after the initial spike fades.
+
+What I do is straightforward. I audit how the project presents itself,
+sharpen the positioning so the value is immediately clear, identify the
+specific communities and newsletters where your users already are, and run
+consistent outreach there over several weeks rather than in one burst.
+
+Let me know if you are happy to proceed and I will get started. Everything
+can run through messages, whatever is easiest for you.
+
+Best,
+Yetunde
+
+--000000000000d640ba06620d29e8
+Content-Type: text/html; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+<div>Hi blueprint-ai-hq-git,<br><br>Most Python projects sitting at 2 stars=
+ are half-finished. &quot;blueprint-ai-hq-git/glassnet&quot; clearly is not=
+ one of them. I also noticed you have been committing recently, which matte=
+rs more than people think, active projects are far easier to get traction f=
+or than dormant ones.<br><br>From what I can tell, the core work is already=
+ done. What is missing is distribution. Knowing which communities care abou=
+t this particular problem, how to introduce it there without getting flagge=
+d as promotion, and how to keep momentum going after the initial spike fade=
+s.<br><br>What I do is straightforward. I audit how the project presents it=
+self, sharpen the positioning so the value is immediately clear, identify t=
+he specific communities and newsletters where your users already are, and r=
+un consistent outreach there over several weeks rather than in one burst.<b=
+r><br>Let me know if you are happy to proceed and I will get started. Every=
+thing can run through messages, whatever is easiest for you.<br><br>Best,<b=
+r>Yetunde</div>
+
+--000000000000d640ba06620d29e8--

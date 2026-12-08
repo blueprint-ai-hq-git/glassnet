@@ -1,0 +1,61 @@
+Delivered-To: blueprintai.help1@gmail.com
+Received: by 2002:a05:6376:e059:b0:631:5218:a360 with SMTP id f25csp4087509gds;
+        Sun, 6 Dec 2026 07:49:29 -0800 (PST)
+X-Received: by 2002:a17:903:3886:b0:2ed:146c:cbad with SMTP id d9443c01a7336-2f1ba148ca5mr78615485ad.19.1796572169717;
+        Sun, 06 Dec 2026 07:49:29 -0800 (PST)
+ARC-Seal: i=1; a=rsa-sha256; t=1796572169; cv=none;
+        d=google.com; s=arc-20260327;
+        b=TkJPUFawHnHUkmYYVV9GxALkcG24JaR3Z6T2o2GcehNQjjL1lZa0kAwbpU2aMg4o9K
+         jon84HdBI/xGVgfY2TmXmOtG4aPgUz1jy5uY3L1xLzBBecWBIErihPK6VfNqIS3Z8CmU
+         XLzy8aLsE+p2pjByIbf0qOj7uOua2CTgYYPI04hSfb5IZFSiWN2bUl5YJeRwaPfSXUah
+         PV6HGo4JeRwUJCw+7h7jg5T1CZP0wDgSoTZhkH5NuxI9G3FqjDRWc00yQlU7iIdul003
+         P/0tk8ruNrXiNq9k1hsdxI3Tvq3wCvXQXz6DtQQBYc7R3mOrcupCbVwalUhgIvQhOo1X
+         c7EQ==
+ARC-Message-Signature: i=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=arc-20260327;
+        h=content-transfer-encoding:mime-version:subject:message-id:to
+         :reply-to:from:date:list-unsubscribe:list-unsubscribe-post
+         :feedback-id;
+        bh=YaeQgO6qIPoQY1jX6+P7Bs6D9obKFIhIMltBhatkn84=;
+        fh=8R2pcbp1TGaOCup1C3NmbVxhl58QQgf4FnXosEI1jgk=;
+        b=rYGLVNsRxIB074TCnN5Q/AXlbvdvjgowCBqo8LuqtHtQhcoA3RIm9H9Dy5aycq3NW6
+         h/iOPa6nefzwKoIsH2Z8Vjs+rtio8F+bjKeT6jtTILiJkYr/0foIE/vU47KpiiBotPmF
+         fYZ8/UAWmwjc/1NNDG5tO62AnPZDnEBjnumsI/BK10WpkOtUH8QXBE2PRsuyVsDTmAm+
+         k7t8RcO+7UJ7+mGn2PRlFMEF9RVWj9AX2Icu6cd2e2/EGgZVsi+tjmxhCsENsvQgMEJZ
+         B9BBpJMDfaFEAtoOi+KYzAMovbyTx9NQ5zjPDrpZRkRJVr0XH9ADI493NkuFxZonm/OF
+         tr7Q==;
+        dara=google.com
+ARC-Authentication-Results: i=1; mx.google.com;
+       spf=pass (google.com: domain of hezuo@mail.wang.market designates 47.90.196.21 as permitted sender) smtp.mailfrom=hezuo@mail.wang.market
+Return-Path: <hezuo@mail.wang.market>
+Received: from out196-21.us.a.dm.aliyun.com (out196-21.us.a.dm.aliyun.com. [47.90.196.21])
+        by mx.google.com with ESMTPS id d9443c01a7336-2f1b792e3aasi178109815ad.66.2026.12.06.07.49.28
+        for <blueprintai.help1@gmail.com>
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Sun, 06 Dec 2026 07:49:29 -0800 (PST)
+Received-SPF: pass (google.com: domain of hezuo@mail.wang.market designates 47.90.196.21 as permitted sender) client-ip=47.90.196.21;
+Authentication-Results: mx.google.com;
+       spf=pass (google.com: domain of hezuo@mail.wang.market designates 47.90.196.21 as permitted sender) smtp.mailfrom=hezuo@mail.wang.market
+X-AliDM-RcptTo: Ymx1ZXByaW50YWkuaGVscDFAZ21haWwuY29t
+Feedback-ID: default:hezuo@mail.wang.market:alibabak_SmtpBatch:23154
+List-Unsubscribe-Post: List-Unsubscribe=One-Click
+List-Unsubscribe: <https://dm-cn.aliyuncs.com/trace/v2/unsubscribe?lang=en-us&sign=7dbc2fccc237ae9068fbac1fbbf10faf&token=eyJjYW1wYWlnbl90aW1lIjoxNzk2NTcyMTY2LCJlZG1faWQiOjIzMTU0LCJlbnZpZCI6IjYwMDAwMDM4MDU0NjQzNDM3OSIsIm1haWxfZnJvbSI6ImhlenVvQG1haWwud2FuZy5tYXJrZXQiLCJtYWlsX3RvIjoiYmx1ZXByaW50YWkuaGVscDFAZ21haWwuY29tIiwidGFza2lkIjoiIn0%3D&version=1.0>
+Received: from 677b208b2007(mailfrom:hezuo@mail.wang.market fp:SMTPD_-VHcGf9YQJ0 cluster:AY35D)
+          by smtpdm.aliyun.com(127.0.0.1);
+          Sun, 06 Dec 2026 23:49:25 +0800
+X-EnvId: 600000380546434379
+Date: Sun, 6 Dec 2026 23:49:25 +0800 (CST)
+From: hezuo@mail.wang.market
+Reply-To: 921153866@qq.com
+To: blueprintai.help1@gmail.com
+Message-ID: <1530870855.38682.1796572165697@677b208b2007>
+Subject: =?UTF-8?Q?GlassNet=E2=80=99s_technical_roadmap_dese?=
+ =?UTF-8?Q?rves_to_be_seen_by_more_developers?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 7bit
+
+The GlassNet project impressed me deeply. It used NumPy to implement tensor operations and backpropagation completely from scratch, without relying on PyTorch or pre-trained weights. It truly achieved transparent and readable language modeling - this insistence on interpretability is particularly valuable in the current AI ecosystem.
+
+ I am a business cooperation specialist at Weifang Leiming Cloud Network Technology Co., Ltd. Our team has developed an independently run AI promotion system BizBot. It can automatically scan the entire network for developers and research teams that meet technical routes such as GlassNet, identify potential points of interest and proactively initiate communication to help you reach more peers with high-quality technical results. Many open source developers are very skilled, but often lack effective communication methods, making it difficult for good projects to be seen. This is also a pitfall we have stepped on in the past.
+
+ BizBot is free and can be used directly after installation. You can find it directly by searching xnx3/bizbot in GitHub. If you also want to let more AI researchers and technology developers know about GlassNet, we can help you achieve automated reach and promotion through this set of tools. You are welcome to try it at any time.
