@@ -30,7 +30,7 @@ print("L2 OPS GATE — every op, GPU vs our own CPU kernels")
 print("=" * 96)
 
 from lens import _capi as C     # noqa: E402
-from lens import cuda as G      # noqa: E402
+from lens import cudakern as G      # noqa: E402
 
 i = G.info()
 print(f"device: {i['device']}  ({i['total_mib']:.0f} MiB)   PTX {i['ptx_bytes']} bytes")

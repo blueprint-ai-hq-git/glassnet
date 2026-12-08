@@ -22,7 +22,7 @@ print("=" * 88)
 print("GPU LAUNCH DIAGNOSTIC — one tiny kernel, every step printed")
 print("=" * 88)
 
-from lens.cuda import driver, nvrtc   # noqa: E402
+from lens.cudakern import driver, nvrtc   # noqa: E402
 
 print("1. device + context")
 d = driver.Device(0)

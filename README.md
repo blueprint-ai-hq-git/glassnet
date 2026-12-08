@@ -22,7 +22,7 @@ text, you get text back, and nothing in between is inspectable. GlassNet is buil
 gradient is derived by hand, every layer can be opened, every middle neuron carries a human-readable name
 like `is_a_question`, and every claim in this repository traces back to a log file you can read.
 
-It is **not a chatbot and not a product**. It is a working research system: about 105,000 lines of Python, no
+It is **a small conversational model under active development, and not a product**. It is a working research system: about 105,000 lines of Python, no
 PyTorch, no autograd library, no pretrained weights - a complete training and inspection stack written from
 zero, published at the stage it is actually in.
 
@@ -205,7 +205,7 @@ including the ones that killed our own ideas.
 
 ## What does not work yet
 
-- **Coherent conversation.** The model produces grammatical text with weak content. It is not a chatbot.
+- **Coherent conversation.** The model produces grammatical text with weak content: it *is* a conversational model today, trained on licensed human dialogue, but sustained coherent conversation is the current milestone (roadmap v0.4.0), not something it has reached.
 - **Arithmetic generalisation.** Addition trained on operands `< 50` scores **0.0%** exact on unseen
   operands `50-99`, across three separate implementations (feed-forward, hand-written recurrent, and our
   own autograd path). A per-digit diagnostic is the useful result here: **digit 0 reaches 100% on unseen

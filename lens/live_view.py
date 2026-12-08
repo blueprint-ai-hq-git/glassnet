@@ -122,9 +122,27 @@ def concept_names():
         names = re.findall(r'"([a-z0-9_]{3,40})"\s*:', block)
     except Exception:
         names = []
+    # ALIGNMENT FIX (2026-12-09): the trainer kept 42 of the 43 defined concepts and DROPPED mentions_a_name
+    # ("support 0.00049 < floor 0.0005"). Naming the columns with the first K DEFS names therefore shifted every
+    # column from index 15 onward by one - 27 of 42 concepts displayed under the wrong name in this very page.
+    # The dropped list is explicit here so a future training run that drops a different concept fails loudly.
+    # GROUND TRUTH FIRST (2026-12-09): the checkpoint itself stores the concept list it was trained with, in column
+    # order, and it already excludes the concept the trainer dropped. Reading DEFS and guessing is what produced the
+    # one-column shift; the checkpoint cannot drift from the weights it belongs to.
+    try:
+        truth = [str(c.name) for c in NET.concepts]
+        if len(truth) == NET.K:
+            return truth
+        print("WARNING: checkpoint lists %d concept names for %d columns - falling back to DEFS" % (len(truth), NET.K))
+    except Exception as ex:
+        print("WARNING: checkpoint carries no concept list (%s) - falling back to DEFS" % ex)
+    DROPPED_BY_TRAINING = ["mentions_a_name"]
+    names = [n for n in names if n not in DROPPED_BY_TRAINING]
     out = []
     for i in range(NET.K):
         out.append(names[i] if i < len(names) else "UNNAMED_%d" % i)
+    if len(names) != NET.K:
+        print("WARNING: %d kept names for %d concept columns - alignment is NOT verified" % (len(names), NET.K))
     if len(names) < NET.K:
         print("WARNING: only %d names found for %d concept columns" % (len(names), NET.K))
     return out

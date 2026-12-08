@@ -1,4 +1,4 @@
-"""lens.cuda — our own GPU layer.
+"""lens.cudakern — our own GPU layer.
 
 The stack, bottom to top:
     driver.py   ctypes -> CUDA driver API (cuInit, cuMemAlloc, cuLaunchKernel, ...)
@@ -9,7 +9,7 @@ The stack, bottom to top:
 Nothing is imported from cupy, torch, or cuda-python. NVRTC is a compiler, the GPU equivalent
 of gcc; the compute is entirely ours.
 
-LAZY BY DESIGN: importing lens.cuda does not touch the GPU. The device and the compiled module
+LAZY BY DESIGN: importing lens.cudakern does not touch the GPU. The device and the compiled module
 are created on first use, so the CPU layers keep working on a machine with no GPU.
 """
 import os
@@ -18,7 +18,7 @@ import ctypes
 
 import numpy as np
 
-from lens.cuda import driver, nvrtc
+from lens.cudakern import driver, nvrtc
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _KERNEL_SRC = os.path.join(_HERE, "kernels.cu")

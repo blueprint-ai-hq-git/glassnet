@@ -25,8 +25,17 @@ def load_vocab():
 
 def concept_names():
     try:
+        # GROUND TRUTH FIRST: prefer the concept list carried by the checkpoint itself.
+        try:
+            if NET is not None and getattr(NET, "concepts", None) and len(NET.concepts) == NET.K:
+                return [str(c.name) for c in NET.concepts]
+        except Exception:
+            pass
         from chat_concepts_wide import DEFS
-        return [str(d.get("name", "concept_%d" % i)) if isinstance(d, dict) else str(d) for i, d in enumerate(DEFS)]
+        # ALIGNMENT FIX (2026-12-09): the trainer kept 42 of 43 concepts and dropped mentions_a_name, so taking the
+        # first K names shifts every column from index 15 onward by one. Drop the dropped concept explicitly.
+        DROPPED_BY_TRAINING = ["mentions_a_name"]
+        return [n for n in DEFS if n not in DROPPED_BY_TRAINING]
     except Exception as ex:
         return None
 
