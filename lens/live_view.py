@@ -23,7 +23,24 @@ import numpy as np
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.environ.get("GLASSNET_PRIVATE_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CKPT = os.environ.get("LIVE_CKPT") or os.path.join(ROOT, "models", "readable_text_42slot_s0.npz")
+def _default_ckpt():
+    """Pick a checkpoint that EXISTS. The old default named models/readable_text_42slot_s0.npz, which was never shipped, so the view
+    crashed on start-up with FileNotFoundError and the page simply never loaded (2026-12-08). Prefer the published 13-wire model, then the
+    dense and sparse arms, and only then fail - loudly, and naming what it looked for."""
+    env = os.environ.get("LIVE_CKPT")
+    if env:
+        return env
+    for rel in ("models/readable_text_13wire_mass90.npz",
+                "lens/runs/chat/ours30wide_s0_best.npz",
+                "lens/runs/chat/ours30topk20_s0_best.npz",
+                "lens/runs/chat/ours30topk10_s0_best.npz"):
+        cand = os.path.join(ROOT, rel)
+        if os.path.exists(cand):
+            return cand
+    raise SystemExit("no checkpoint found: set LIVE_CKPT=<path> (looked for the 13-wire model and the dense/sparse arms under lens/runs/chat)")
+
+
+CKPT = _default_ckpt()
 DATA = os.path.join(ROOT, "data", "chat", "prepared_bpe")
 PORT = int(os.environ.get("LIVE_PORT", "8772"))
 HISTDIR = os.environ.get("LIVE_HISTDIR") or os.path.join(ROOT, "lens", "scratch_history")
@@ -135,8 +152,20 @@ def trace(prompt):
     contrib = h * NET.aW[:, top]
     order = np.argsort(-np.abs(contrib))[:8]
     names = concept_names()
+    # HONESTY FIX (2026-12-08): a concept can fire loudly and still have NO wire to the chosen word, because its
+    # weight for that word was pruned. Measured on the shipped 13-wire checkpoint this happens in 18.1% of loud
+    # activations (0.48% dense, 12.0% trained top-20 - tools/audit_activation_vs_contribution.py). Showing "fires
+    # 0.99" without saying "not wired to this word" is the lie a reader cannot see, so each row now carries an
+    # explicit wired flag and the payload counts how many loud-but-unwired concepts there are.
+    WIRE_FLOOR = 1e-8
     conc = [{"name": names[i] if i < len(names) else "concept_%d" % i, "activation": float(h[i]),
-             "contribution": float(contrib[i]), "pre_activation": float(z[i])} for i in order]
+             "contribution": float(contrib[i]), "pre_activation": float(z[i]),
+             "weight": float(NET.aW[i, top]),
+             "wired": bool(abs(NET.aW[i, top]) > WIRE_FLOOR),
+             "note": "" if abs(NET.aW[i, top]) > WIRE_FLOOR else "no wire to this word - its firing is not used here"}
+            for i in order]
+    loud_unwired = int(sum(1 for i in range(len(h))
+                           if h[i] >= 0.90 and abs(NET.aW[i, top]) <= WIRE_FLOOR))
     # exact token split of each shown concept's PRE-activation (linear before the sigmoid)
     token_split = []
     n_real = min(len(ws), W)
@@ -155,7 +184,7 @@ def trace(prompt):
                             "check": float(per.sum() + NET.cb[i])})
     return {"next_word": ITOS.get(top, str(top)), "next_word_id": top,
             "top_logit": float(logits[top]), "sum_of_parts": float(contrib.sum() + NET.ab[top]),
-            "bias": float(NET.ab[top]), "residual": residual, "concepts": conc,
+            "bias": float(NET.ab[top]), "residual": residual, "concepts": conc, "loud_unwired": loud_unwired,
             "token_split": token_split, "prompt_tokens": ws[:12], "checkpoint": os.path.basename(NET.path),
             "concepts_active": int((h > 0.5).sum()), "concepts_total": int(NET.K)}
 
@@ -198,7 +227,8 @@ async function ask(){ const q=encodeURIComponent(document.getElementById('p').va
     +'<td class="n">sum of parts</td><td class="v">'+r.sum_of_parts.toFixed(6)+'</td></tr>'
     +'<tr><td class="n">bias</td><td class="v">'+r.bias.toFixed(6)+'</td><td class="n">residual</td><td class="v">'+badge+'</td></tr></table>';
   h+='<div class="k" style="margin-top:10px">which named concepts decided this word</div><table>';
-  r.concepts.forEach(c=>{ h+='<tr><td>'+c.name+'</td><td class="n">fires '+c.activation.toFixed(4)+'</td><td class="v">'+(c.contribution>=0?'+':'')+c.contribution.toFixed(4)+'</td></tr>'; });
+  if (r.loud_unwired > 0) { h+='<tr><td colspan="3" class="bad">note: '+r.loud_unwired+' concept(s) fire above 0.90 and are NOT wired to this word - their firing decides nothing here</td></tr>'; }
+  r.concepts.forEach(c=>{ h+='<tr><td>'+c.name+(c.wired?'':' <b title="no wire to this word">(unwired)</b>')+'</td><td class="n">fires '+c.activation.toFixed(4)+'</td><td class="v">'+(c.contribution>=0?'+':'')+c.contribution.toFixed(4)+'</td></tr>'; });
   h+='</table><div class="k" style="margin-top:10px">where inside the input each concept was triggered (exact: the concept layer is linear before its sigmoid)</div><table>';
   r.token_split.forEach(t=>{ h+='<tr><td>'+t.concept+'</td><td>word "'+t.top_token+'" (pos '+t.position+')<br><span class="n">padded prefix '+t.prefix_sum.toFixed(3)+', bias '+t.bias.toFixed(3)+', sums to '+t.check.toFixed(4)+'</span></td><td class="v">'+t.value.toFixed(4)+'</td></tr>'; });
   h+='</table>';
