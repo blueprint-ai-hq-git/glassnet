@@ -11143,3 +11143,26 @@ afterwards, so the concept layer learns not to be loud where its wire is gone. T
 requirement.
 
 Sources: `lens/runs/chat/ACTIVATION-AUDIT-{13WIRE,DENSE}.json`, tool `tools/audit_activation_vs_contribution.py`.
+
+### Correction, 2026-12-08 09:33 - "train the sparsity in" does NOT fix the misleading activations. I was wrong 27 minutes ago.
+
+I claimed the fix was to train the wire budget in rather than trim it afterwards. Measured the arms that WERE trained with a hard budget, same
+thresholds, same 200 windows:
+
+| checkpoint | wires per word | loud slots | misleading | misleading rate of loud |
+|---|---|---|---|---|
+| dense `ours30wide_s0` | 42 (none cut) | 1,043 | 5 | **0.48%** |
+| trained `ours30topk20_s0` | 20 (trained in) | 817 | 98 | **12.0%** |
+| trained `ours30topk10_s0` | 10 (trained in) | 693 | 168 | **24.2%** |
+| trimmed 13-wire (mass-0.90) | 13 (cut afterwards) | 817 | 148 | **18.1%** |
+
+**So the misleading rate tracks how many wires are gone, not when they went.** Training the budget in gives 12.0%/24.2% - it does not rescue the
+effect, and the trimmed 13-wire model at 18.1% sits between them, exactly where its wire count sits. My previous paragraph calling training-in "a
+measured requirement" was wrong on the evidence and is withdrawn.
+
+**What the data actually says.** The cause is the concept layer staying loud, not the answer layer being cut. A concept that fires at 0.99 whether or
+not it has a live wire to this word will mislead a reader at any sparsity. The lever is therefore on the **concept layer**: penalise or calibrate its
+activations so a concept is quiet when it is not in play - the `--lam-act` term the trainer already has - and only then does a sparse answer layer read
+honestly. `activation x weight` remains the one number that is always true.
+
+Sources: `lens/runs/chat/ACTIVATION-AUDIT-{DENSE,TOPK20,TOPK10,13WIRE}.json`.
