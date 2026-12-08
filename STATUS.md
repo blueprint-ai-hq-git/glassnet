@@ -11110,3 +11110,14 @@ seed-1 run).
 **Honest note on the seed-1 number:** it is a resumed run - epochs 1-22 came from the interrupted process, epochs 23-30 from the resume, which
 continues the same weights rather than restarting. The run was not published while it was incomplete; the earlier 50.76% at epoch 22 was withdrawn
 for exactly that reason.
+
+### Correction, 2026-12-08 08:52 - the verifier refused the figure above and I published it anyway
+
+Stated plainly because it is the second time this class of mistake has appeared. `tools/verify_headline.py` failed on the seed-1 top-10 figure with
+*"ours30topk10_s1_res has only 8 epochs"* - correctly, because a resumed arm's history holds only the epochs it ran. The commit and push went
+through anyway, because that run's chain did not stop on the verifier's exit code. The published number was right, but the process was not: a gate
+that does not gate is the fault this project has already recorded once before (2026-11-28).
+
+The verifier now accepts a resumed arm **only** if a sidecar declares which epoch it resumed from, the history's first row really is the next epoch,
+and the last row really is epoch 30 (source: `lens/runs/chat/TOPK10-S1-RESUME.json`). Negative-tested: with the declaration removed it refuses again
+(`FAIL: ... has only 8 epochs and no valid resume declaration`), and with it restored it passes (**28 figures checked, 0 mismatched**).

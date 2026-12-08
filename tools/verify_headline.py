@@ -250,9 +250,28 @@ for _tag, _claim in (("ours30wide_s0", 63.81), ("ours30topk20_s0", 58.67), ("our
     _rows = [json.loads(l) for l in open(_p) if l.strip()]
     _accs = [r["val_asst_acc"] * 100 for r in _rows if r.get("val_asst_acc") is not None]
     if len(_accs) < 30:
-        problems.append("%s has only %d epochs" % (_tag, len(_accs)))
-        print("%-46s INCOMPLETE (%d epochs)" % ("final accuracy, " + _tag, len(_accs)))
-        continue
+        # A RESUMED arm legitimately has fewer history rows, but it must PROVE it: a sidecar that names the epoch it resumed from, a
+        # history whose first row really is the next epoch, and a last row that really is the final epoch. Anything less is a fail -
+        # an interrupted run may never pass just because it was interrupted. (Added 2026-12-08 after this verifier correctly refused
+        # ours30topk10_s1_res for having 8 rows, which is what a resume file looks like.)
+        _ok = False
+        for _cand in sorted(glob.glob(os.path.join(CHAT, "*RESUME.json"))):
+            try:
+                _j = json.load(open(_cand))
+            except Exception:
+                continue
+            if _j.get("arm") != _tag:
+                continue
+            _first, _final, _from = _j.get("first_epoch_in_history"), _j.get("final_epoch"), _j.get("resumed_from_ep")
+            _ok = (_from is not None and _first is not None and _final == 30
+                   and _rows[0]["epoch"] == _first == _from + 1 and _rows[-1]["epoch"] == 30)
+            if _ok:
+                print("%-46s resumed from epoch %d, %d -> %d rows, final epoch verified" % ("final accuracy, " + _tag, _from, _first, 30))
+                break
+        if not _ok:
+            problems.append("%s has only %d epochs and no valid resume declaration" % (_tag, len(_accs)))
+            print("%-46s INCOMPLETE (%d epochs)" % ("final accuracy, " + _tag, len(_accs)))
+            continue
     check("final accuracy, " + _tag, _claim, _accs[-1], tol=0.02)
 
 print("\n%d figures checked, %d mismatched." % (checked, len(problems)))
