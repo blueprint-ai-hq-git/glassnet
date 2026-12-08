@@ -90,3 +90,12 @@ no deliverables despite offering a "paid pilot with clearly defined scope and de
 WHAT THIS MEANS FOR US: the one condition we stated in writing three times ("initial work genuinely free for us - no
 retainer, no card, no invoice, nothing owed afterwards") is now not met by his own words. Per the standing decision
 in this file, no money leaves us and no engagement starts. Nothing has been paid, sent or promised.
+
+## 2026-12-08 ~22:00 - OUTBOUND: engagement PAUSED, no payment, nothing owed.
+Replied to [91] with a four-point close: (1) we are not paying for outreach, and the 16:12 acceptance / 17:24 withdrawal is
+recorded; (2) the project is NOT ready to be promoted - this week we found a concept-naming fault and measured that only
+about half of one layer's wiring points at interpretable words, so public outreach now would invite questions we cannot
+answer; (3) paused, not closed - the terms stand for a future milestone (Step 0 then an approved <=400-word draft);
+(4) explicitly: no invoice, no payment from us, nothing owed by him, engagement ends.
+Owner's decision (2026-12-08, verbatim intent): he asks for a bit of pay - we are not paying; ask him to pause until the
+project is finished, then talk again.
