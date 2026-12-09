@@ -13,9 +13,13 @@
 story. All three are fixed: ids are chosen by matching the checkpoint's own vocabulary, the activation is the model's
 sigmoid, and the table ranks concepts by **contribution** `h_k * answer.W[k, word]` with activation and wire shown as
 columns. New instrument `tools/audit_display_surfaces.py` walks liveview, `lens/xray.py` and `demo/explain.py`: on
-`denscon20_s0_best.npz` it reports **52 displayed concept rows, 0 raw-activation rows**, every row satisfying
-`contribution = activation x wire` and xray's residual against the model's own logit **0.000e+00**
-(`lens/runs/DISPLAY-AUDIT.json`). No model weights touched, so accuracy is unchanged by construction.
+the published checkpoint `readable_text_13wire_mass90.npz` it executes each of the three and reports **65 displayed
+concept rows, 0 raw-activation rows**, every row satisfying `contribution = activation x wire` (xray's residual
+against the model's own logit **0.000e+00**, the demo's **-2.81e-06**), `lens/runs/DISPLAY-AUDIT-PUBLISHED.json`.
+An earlier version of this audit counted only 52 rows and got the demo's 0 by grepping its source instead of running
+it; the 13 rows the demo actually prints are now executed, parsed and checked, and the audit records which checkpoint
+each surface really read (`matches_audited_ckpt: true`) instead of assuming it read the one passed on the command line.
+No model weights touched, so accuracy is unchanged by construction.
 
 ## Decorrelation penalty verified
 

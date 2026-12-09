@@ -87,12 +87,53 @@ def check_xray(ckpt):
 
 
 def check_explain(ckpt):
-    """demo/explain.py prints 'activation x weight = product' rows; verify the text of the tool has that shape."""
+    """Run demo/explain.py and verify every printed concept row is activation x weight = product.
+
+    GAP CLOSED (2026-12-09 11:52): the first version of this check only grepped the source for the format
+    string, so the surface a stranger actually runs contributed ZERO real rows to the audit's headline
+    count. PASS now requires the tool to execute and its printed arithmetic to hold.
+    """
+    import re
     out = {"surface": "demo/explain.py", "rows": 0, "raw_activation_rows": 0, "problems": []}
     src = open(os.path.join(ROOT, "demo/explain.py")).read()
-    if "activation %+7.4f  x weight %+8.4f  = %+8.4f" not in src:
+    fmt = "activation %+7.4f  x weight %+8.4f  = %+8.4f"
+    if fmt not in src:
         out["problems"].append("the per-concept row no longer prints activation x weight = product")
-    out["static_ok"] = not out["problems"]
+        out["static_ok"] = False
+        return out
+    out["static_ok"] = True
+    # which checkpoint this surface really reads - it is hard-coded, not --ckpt, and the report must say so
+    m = re.search(r'CKPT = os\.path\.join\(ROOT,\s*"([^"]+)"(?:,\s*"([^"]+)")?\)', src)
+    out["checkpoint_used"] = "/".join(x for x in m.groups() if x) if m else "UNKNOWN"
+    # did the numbers come from the checkpoint under audit, or from the demo's own hard-coded one?
+    out["matches_audited_ckpt"] = os.path.basename(out["checkpoint_used"]) == os.path.basename(ckpt)
+    row = re.compile(r"activation\s+([-+0-9.]+)\s+x weight\s+([-+0-9.]+)\s+=\s+([-+0-9.]+)")
+    sentence = "the team is worried about the weather tomorrow and i should call my mother first"
+    p = subprocess.run([sys.executable, os.path.join(ROOT, "demo/explain.py"), sentence],
+                       cwd=ROOT, capture_output=True, text=True, timeout=900)
+    if p.returncode != 0:
+        out["problems"].append("explain.py exit %d: %s" % (p.returncode, (p.stdout or p.stderr).strip()[-300:]))
+        return out
+    for line in (p.stdout or "").splitlines():
+        if "activation" not in line:
+            continue
+        mm = row.search(line)
+        if not mm:
+            out["raw_activation_rows"] += 1
+            out["problems"].append("a concept row shows an activation with no product: %s" % line.strip()[:110])
+            continue
+        out["rows"] += 1
+        act, wire, prod = (float(x) for x in mm.groups())
+        # every field is printed to 4 dp, so a faithful row can still miss by half a unit in the last place
+        # of EACH factor, scaled by the other one. Picking a flat epsilon was wrong (it flagged good rows
+        # whose wire is ~10.9); the bound below is what the printing itself allows.
+        tol = 0.5e-4 * abs(wire) + 0.5e-4 * abs(act) + 0.5e-4
+        if abs(act * wire - prod) > tol:
+            out["problems"].append("row arithmetic broken: %.4f * %.4f = %.6f but printed %.4f (tol %.1e)"
+                                   % (act, wire, act * wire, prod, tol))
+    if out["rows"] == 0 and not out["problems"]:
+        out["problems"].append("explain.py printed no concept rows - nothing was verified")
+    out["exact"] = [ln.strip() for ln in (p.stdout or "").splitlines() if "residual" in ln][:2]
     return out
 
 
