@@ -34,7 +34,19 @@ while true; do
     sleep 60; continue
   fi
 
-  live=$(pgrep -cf '^[^ ]*python3 -u (lens|tools)/' 2>/dev/null || true)
+  # LIVE-WORKER GUARD, fixed 2026-12-09 17:36. The old line was
+  #   pgrep -cf '^[^ ]*python3 -u (lens|tools)/'
+  # and it could never match this project: the repo path contains spaces ("HARD DISK 4"), so
+  # `^[^ ]*python3` never reaches "python3", and trainers are launched without `-u`. Measured
+  # during the S1 density arm (pid 2566529, 249 % CPU): old pattern 0, truth 1 - so a non-empty
+  # queue would have started a SECOND trainer over the owner's Roblox session. A looser pgrep is
+  # not the fix: `python3( -u)? [^ ]*(lens|tools)/` matched 5 processes then, including an
+  # always-on lens/live_view.py (would block the queue for ever) and hermes processes whose prompt
+  # TEXT mentions lens/. lens/scripts/live_workers.py matches real argv script paths instead; it
+  # returns 1 for the running arm and 0 for live_view.py / prompt-bearing hermes. That helper was
+  # tested in the same run. NOTE: this line only takes effect when the driver next restarts - do
+  # NOT restart the service while a job is running (see the lesson below; it kills the job).
+  live=$(/usr/bin/python3 "$ROOT/lens/scripts/live_workers.py" 2>/dev/null || echo 0)
   live=${live:-0}
   if [ "$live" -gt 0 ]; then
     sleep 20; continue
@@ -48,7 +60,7 @@ while true; do
       log "QUEUE ERROR: $script does not exist - skipping this item, not inventing a substitute"
       continue
     fi
-    picked="$script|$label"
+    picked="$script|$label|$marker"
     break
   done < "$QUEUE"
 
@@ -58,11 +70,23 @@ while true; do
     sleep "$HEARTBEAT_EVERY"; continue
   fi
 
-  script="${picked%%|*}"; label="${picked##*|}"
+  script="${picked%%|*}"; rest="${picked#*|}"; label="${rest%%|*}"; marker="${rest#*|}"
   pending=$(grep -vcE '^#|^$' "$QUEUE" 2>/dev/null || echo 0)
   status "RUNNING $label" "$pending" "$script"
   log "launching $script as label '$label' through the chain"
-  bash "$CHAIN" "$script" "$label" >> "$LOG" 2>&1
+  # EVERY LAUNCH GOES THROUGH THE ALWAYS-NOTIFY WRAPPER (2026-11-23 07:30). The old line called the chain, and the chain only messaged
+  # him on an agent crash - so a plain successful job finished in silence. gs_run.sh always sends one message when the job ends, success
+  # or crash, with the real exit code and the job's own OUTCOME line, and it writes the done marker itself.
+  nice -n 19 /home/yahya/.local/bin/gs_run.sh "$script" "$label" "$marker" >> "$LOG" 2>&1
   log "chain returned for '$label' (rc=$?)"
   sleep 5
 done
+
+# ---------------------------------------------------------------------------
+# LESSON, 2026-11-30 14:33: restarting this driver KILLS the running job, because the job is a child of gs_run.sh which is a child of this loop.
+# Two things went wrong today and both were mine: (1) a queued script had a NameError, and since the done marker is only written on rc 0 this loop
+# simply relaunched it every heartbeat and sent the same crash message dozens of times - gs_run.sh now writes a FAILED marker after two attempts;
+# (2) I "nudged" the loop by restarting it to pick up a new queue item, which killed the job that was already running and left a marker holding one
+# seed and half of another. To start a queued item immediately, launch it with gs_run.sh in its own unit instead of bouncing this service, or wait
+# for the heartbeat. Never restart this service while a job is running.
+# ---------------------------------------------------------------------------
