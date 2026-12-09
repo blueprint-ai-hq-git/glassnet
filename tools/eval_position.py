@@ -28,7 +28,15 @@ from lens import backend as B
 
 
 def build_is_asst(ids, bounds, vocab):
-    """Exact copy of the mask construction in lens/scripts/train_chat.py:639-686."""
+    """Exact copy of the mask construction in lens/runs/_tmp/train_chat_prefix3_density.py:440-532.
+
+    The Tox walk matches whole tokens "assistant" / "human" / ":". A byte-level BPE splits those words
+    into pieces, so on a BPE corpus that walk finds ZERO assistant targets - the same failure that once
+    made a BPE arm train on nothing. The trainer therefore falls back to finding the markers in the
+    DECODED text and mapping them back to token spans; that fallback is reproduced here verbatim, and
+    this function now derives the mask the trainer actually trained against instead of a mask that is
+    empty for every BPE arm.
+    """
     is_asst = np.zeros(len(ids), dtype=bool)
     in_asst = False
     for j in range(len(bounds) - 1):
@@ -55,6 +63,36 @@ def build_is_asst(ids, bounds, vocab):
             if in_asst:
                 is_asst[a0 + k] = True
             k += 1
+    if is_asst.sum() == 0:
+        import re as _re2
+        for j in range(len(bounds) - 1):
+            a0, b0 = bounds[j], bounds[j + 1]
+            toks = [vocab[i] for i in ids[a0:b0]]
+            cum = [0]
+            for t in toks:
+                cum.append(cum[-1] + len(t))
+            text = "".join(toks).lower()
+            marks = [(m.start(), m.group(1)) for m in _re2.finditer(r"(human|assistant)\s*:", text)]
+            if not marks:
+                continue
+
+            def _tok_at(off):
+                lo, hi = 0, len(cum) - 1
+                while lo < hi:
+                    mid = (lo + hi) // 2
+                    if cum[mid + 1] <= off:
+                        lo = mid + 1
+                    else:
+                        hi = mid
+                return lo
+
+            for mi, (off, name) in enumerate(marks):
+                end_off = marks[mi + 1][0] if mi + 1 < len(marks) else len(text)
+                start_tok = _tok_at(off)
+                end_tok = _tok_at(end_off) if mi + 1 < len(marks) else len(toks)
+                if name.startswith("assistant"):
+                    is_asst[a0 + start_tok:a0 + end_tok] = True
+        print("MASK FALLBACK (text-span mapping) recovered %d assistant targets" % int(is_asst.sum()))
     return is_asst
 
 
@@ -62,14 +100,22 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", required=True)
     ap.add_argument("--windows", type=int, default=4000, help="how many held-out windows to score")
-    ap.add_argument("--window", type=int, default=32)
+    ap.add_argument("--window", type=int, default=0, help="0 = take the checkpoint's own W (recommended)")
     ap.add_argument("--device", default="gpu")
     a = ap.parse_args()
 
     net = lens.load(a.ckpt, device=a.device)
+    # A window smaller than the model's W is refused by lens.model.forward, so default to the model's own width.
+    a.window = a.window or int(getattr(net, "W", 32))
     d = chat_data.build()
     ids, vocab, bounds = d["ids"], d["vocab"], d["bounds"]
-    split = np.asarray(np.load(os.path.join(os.environ["CHAT_DATA_DIR"], "split_matched_v1.npy")))
+    # The split must be the one chat_data.build() actually used for THIS data dir: the trainer never hard-codes a
+    # filename, it takes d["split"] (train_chat_prefix3_density.py:419). Loading "split_matched_v1.npy" by hand made
+    # this evaluator refuse every BPE arm (prepared_bpe ships split_v12000.npy and no matched split at all).
+    split = d.get("split")
+    if split is None:
+        split = np.asarray(np.load(os.path.join(os.environ["CHAT_DATA_DIR"], "split_matched_v1.npy")))
+    split = np.asarray(split)
     # the trainer's own split file is conversation-level; confirm the shape before using it
     if len(split) != len(bounds) - 1:
         sys.exit("split has %d conversations, corpus has %d - refusing to score on the wrong corpus"
