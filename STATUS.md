@@ -4,6 +4,19 @@
 * Held-out **1.581 +- 0.005 bits per character over 3 seeds** (1.587 / 1.581 / 1.577) vs **1.793** for the 12k word tokeniser at the same width, window and epochs - an **11.8% improvement** measured in bits/char so token granularity cannot flatter it. Three seeds, replicated.
 * Same model writes readable English fragments instead of loops: repeat-rate over 5-token shingles **0.0%**, `<unk>` in generated text **0.0%**. Source: `lens/prep_bpe_corpus.py`, `data/chat/prepared_bpe`, unit `glassnet-bpe`.
 
+## The live view was showing another dataset's ids, and activations instead of contributions
+
+`lens/liveview.py` picked the newest checkpoint and then always fed it the 12,000-token word-level ids, so on any
+6,256-symbol BPE arm it died outright: on `denscon20_s0_best.npz` `internals()` returned
+`IndexError: index 8985 is out of bounds for axis 0 with size 6256` and the panel rendered nothing. It also applied
+`max(.,0)` to the concept layer, which is `sigmoid` in this model, and printed a concept's **activation** as the whole
+story. All three are fixed: ids are chosen by matching the checkpoint's own vocabulary, the activation is the model's
+sigmoid, and the table ranks concepts by **contribution** `h_k * answer.W[k, word]` with activation and wire shown as
+columns. New instrument `tools/audit_display_surfaces.py` walks liveview, `lens/xray.py` and `demo/explain.py`: on
+`denscon20_s0_best.npz` it reports **52 displayed concept rows, 0 raw-activation rows**, every row satisfying
+`contribution = activation x wire` and xray's residual against the model's own logit **0.000e+00**
+(`lens/runs/DISPLAY-AUDIT.json`). No model weights touched, so accuracy is unchanged by construction.
+
 ## Decorrelation penalty verified
 
 The named alternative is implemented and gradient-checked: with lambda 0.5, finite differences match at

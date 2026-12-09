@@ -55,15 +55,47 @@ def internals():
         aW  = next((k for k, s in keys.items() if len(s) == 2 and cW and s[0] == keys[cW][1] and s[1] > 5000), None)
         aB  = next((k for k, s in keys.items() if len(s) == 1 and aW and s[0] == keys[aW][1]), None)
         res["tensors"] = {"embedding": emb, "concept_W": cW, "concept_b": cB, "answer_W": aW, "answer_b": aB}
-        ids_path = os.path.join(P, "data/chat/prepared_mix_ctrl_honest/ids_v12000.npy")
-        if emb and cW and ids_path and os.path.exists(ids_path):
+        # IDS THAT MATCH THIS CHECKPOINT'S VOCABULARY. The first version always read prepared_mix_ctrl_honest
+        # (12,000-token vocab), so on any BPE arm (6,256 tokens) the window held ids this embedding does not
+        # have and internals() died outright: measured 2026-12-09 on denscon20_s0_best.npz,
+        # "IndexError: index 8985 is out of bounds for axis 0 with size 6256" - the panel rendered nothing.
+        vocab = int(keys[emb][0]) if emb else 0
+        ids_path = None
+        for cand in ("data/chat/prepared_bpe/ids_v12000.npy",
+                     "data/chat/prepared_mix_ctrl_honest/ids_v12000.npy",
+                     "data/chat/prepared_mix/ids_v12000.npy",
+                     "data/chat/prepared_sp/ids_v12000.npy"):
+            p_c = os.path.join(P, cand)
+            if not os.path.exists(p_c):
+                continue
+            try:
+                probe = np.load(p_c, mmap_mode="r")
+                if int(np.asarray(probe[:200000]).max()) < vocab:
+                    ids_path = p_c
+                    break
+            except Exception:
+                continue
+        res["ids_source"] = os.path.relpath(ids_path, P) if ids_path else None
+        if emb and cW and ids_path:
             ids = np.load(ids_path, mmap_mode="r")
-            off = int(len(ids) * 0.731)                       # a fixed but arbitrary real position
-            win = np.asarray(ids[off:off+32]).astype(np.int64)
             E = z[emb]; Wc = z[cW]; bc = z[cB] if cB else np.zeros(Wc.shape[1], dtype=Wc.dtype)
-            x = E[win].reshape(-1)[:Wc.shape[0]].astype(np.float32)   # the REAL window the model sees
-            act = np.maximum(x @ Wc + bc, 0.0)                        # the REAL concept layer
-            order = np.argsort(-act)[:10]
+            D = int(E.shape[1]); W = int(Wc.shape[0] // D)          # the window this checkpoint was trained on
+            off = int(len(ids) * 0.731)                       # a fixed but arbitrary real position
+            win = np.asarray(ids[off:off+W]).astype(np.int64)
+            x = E[win].reshape(-1).astype(np.float64)                # the REAL window the model sees
+            zc = x @ Wc.astype(np.float64) + bc.astype(np.float64)
+            # SIGMOID, not ReLU. Every GlassNet text net puts a sigmoid between the concept layer and the
+            # answer layer (lens/model.py:468, lens/vision.py:135). The first version used max(.,0), which is
+            # not this model's function, so the panel's "activations" were not the model's numbers.
+            act = 1.0 / (1.0 + np.exp(-zc))
+            aW_ = z[aW].astype(np.float64) if aW else None
+            logits = (act @ aW_ + (z[aB].astype(np.float64) if aB else 0.0)) if aW_ is not None else None
+            top = int(np.argmax(logits)) if logits is not None else None
+            # CONTRIBUTION, not activation (queue item 2, 2026-12-09): the number a reader needs is what each
+            # concept ADDS to the word actually chosen, h_k * answer.W[k, w]. A concept can read 0.99 and add
+            # nothing because its wire to this word is zero.
+            contrib = (act * aW_[:, top]) if aW_ is not None else np.zeros_like(act)
+            order = np.argsort(-np.abs(contrib))[:10]
             # CONCEPT NAMES, exact mapping: the run's own log holds the kept concept list IN NEURON ORDER and
             # it has exactly as many entries as the concept layer has columns. No guessing, no reordering.
             names = {}
@@ -86,12 +118,16 @@ def internals():
             except Exception as e:
                 res["names_error"] = str(e)[:140]
             res["window_tokens"] = win.tolist()[:12]
-            res["concepts"] = [{"i": int(i), "name": names.get(int(i), f"concept_{int(i)}"), "act": round(float(act[i]), 4)} for i in order]
-            res["active_count"] = int((act > 0).sum()); res["concept_total"] = int(act.size)
-            if aW:
-                logits = act @ z[aW] + (z[aB] if aB else 0)
-                top = np.argsort(-logits)[:6]
-                res["top_next"] = [{"id": int(t), "logit": round(float(logits[t]), 3)} for t in top]
+            res["top_word"] = top
+            res["concepts"] = [{"i": int(i), "name": names.get(int(i), f"concept_{int(i)}"),
+                                "act": round(float(act[i]), 4),
+                                "wire": round(float(aW_[i, top]), 4) if aW_ is not None else None,
+                                "contrib": round(float(contrib[i]), 4)} for i in order]
+            res["active_count"] = int((act > 0.5).sum()); res["concept_total"] = int(act.size)
+            if logits is not None:
+                t6 = np.argsort(-logits)[:6]
+                res["top_next"] = [{"id": int(t), "logit": round(float(logits[t]), 3)} for t in t6]
+                res["residual"] = float(logits[top] - (contrib.sum() + (float(z[aB][top]) if aB else 0.0)))
     except Exception as e:
         res["error"] = f"{type(e).__name__}: {e}"
     return res
@@ -140,9 +176,10 @@ async function tick(){
  const m=d.internals||{};
  let i='<div class=k>checkpoint: <span class=v>'+(m.checkpoint||'-')+'</span>  ('+(m.age_s!=null?Math.round(m.age_s/60)+' min old':'')+')</div>';
  if(m.shapes){ i+='<div class=k>tensors: '+Object.entries(m.shapes).map(([k,v])=>k+'='+v.join('x')).join(', ')+'</div>'; }
- if(m.concepts){ i+='<div class=k>active concepts this instant: <span class=v>'+m.active_count+' / '+m.concept_total+'</span> &nbsp; real window tokens: '+m.window_tokens.join(' ')+'</div>';
-  i+='<table><tr><th>concept neuron</th><th>activation</th></tr>';
-  m.concepts.forEach(c=>{i+='<tr><td>'+c.name+' <span class=k>#'+c.i+'</span></td><td>'+f(c.act)+' <span class=bar style="width:'+Math.min(90,c.act*40)+'px"></span></td></tr>';});
+ if(m.concepts){ i+='<div class=k>concepts that fired above 0.5: <span class=v>'+m.active_count+' / '+m.concept_total+'</span> &nbsp; ranked by what each adds to the chosen word (id '+(m.top_word!=null?m.top_word:'-')+'), not by how loud it is &nbsp; real window tokens: '+m.window_tokens.join(' ')+'</div>';
+  i+='<table><tr><th>concept neuron</th><th>activation</th><th>wire to word</th><th>contribution</th></tr>';
+  m.concepts.forEach(c=>{i+='<tr><td>'+c.name+' <span class=k>#'+c.i+'</span></td><td>'+f(c.act)+'</td><td>'+(c.wire!=null?f(c.wire):'-')+'</td><td class=hi>'+f(c.contrib)+' <span class=bar style="width:'+Math.min(90,Math.abs(c.contrib||0)*20)+'px"></span></td></tr>';});
+  if(m.residual!=null){ i+='<tr><td class=k>residual (logit minus contributions minus bias)</td><td></td><td></td><td>'+m.residual.toExponential(2)+'</td></tr>'; }
   i+='</table>'; }
  if(m.top_next){ i+='<div class=k style="margin-top:6px">next-token scores: '+m.top_next.map(t=>'id'+t.id+' '+t.logit).join(', ')+'</div>'; }
  if(m.error){ i+='<div class=bad>'+m.error+'</div>'; }
