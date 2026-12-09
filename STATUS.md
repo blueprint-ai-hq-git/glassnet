@@ -849,3 +849,33 @@ In-domain answers **tripled and every corrected seed sits at or above every orig
 2.1%), which is inside the spread those same seeds already showed, so it is reported as unchanged rather than as a gain.
 
 Absolute level is still a floor: 2.1-2.7% on a benchmark where guessing is near 0. That is the honest size of a real effect.
+
+## 2026-12-09 - at the shipped 0.5 cut the dense arm names 0 of 40; at each unit's own cut it names 22, and 13 of those survive out of sample
+
+The naming count this project quotes is taken at one fixed cut, `h > 0.5`, for every unit. Round 70's pre-registered
+question was whether the dense arm's missing names are a property of the representation or of that cut. It is now
+measured, on the trainers' own held-out draw (the first 4,000 val windows, 42 concepts, 40 scored).
+
+| arm | b | R^2 | names at 0.50 | names at each unit's own cut | threshold fitted on half the windows, scored on the other | accuracy (ASST) |
+|---|---|---|---|---|---|---|
+| `densconmatch_s0` | 0.260 | 0.865 | **0 of 40** | **22 of 40** | **13 of 40** | 58.62% |
+| `denscon20_s0` (ep30) | 0.988 | 0.860 | **34 of 40** | **38 of 40** | **32 of 40** | 17.14% |
+
+A "name" is precision >= 0.5 and recall >= 0.5; b and R^2 are the firing-law fit `fires = a*support^b` for that arm;
+the input baseline is 1.000 for all 42 labels; 25 of the 40 units have at least 30 positives. At the other fixed cuts
+{0.30, 0.70, 0.90} the counts are 2 / 0 / 2 for the dense arm and 34 / 34 / 34 for the sparse arm.
+
+So the cut is not the whole story, and it is not nothing either. The dense arm goes from 0 to 22 names when each unit
+gets its own threshold - but 22 is measured on the same windows that chose the thresholds, and when the threshold is
+chosen on half the windows and scored on the other half it is 13. The sparse arm's names survive that test (34 -> 32).
+**We are therefore not retracting "the dense units do not name their concepts" this round**: the number that would
+justify shipping a per-unit threshold file does not transfer out of sample, and shipping it on 22 would be the eighth
+instrument in this project reporting a strong reading it had not earned.
+
+Two instrument defects were found and fixed before any number above was quoted, both in committed scripts
+(`lens/scripts/think70_dump.py`, `lens/scripts/think70_calib.py`). (1) A random 4,000-window subset is not the
+audit's sample - the trainer audits `Xva[:4000]` (`lens/runs/_tmp/train_chat_prefix3_density.py:1259`); against the
+right draw each arm's fire rates reproduce its own audit to 0.00000. (2) The sparse arm's published audit came from
+the epoch-30 model, while the file named `denscon20_s0_best.npz` is epoch 26 (best val 0.1749 at ep26 against 0.1714
+at ep30) and disagrees with that audit by up to 0.19 in fire rate. Re-auditing that arm from `_best` measures a
+different model.
