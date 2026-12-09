@@ -10,7 +10,7 @@ itself, so a published number can be checked against the weights instead of agai
 Usage:
   python3 tools/eval_position.py --ckpt lens/runs/chat/d1024_e9_s1_best.npz --windows 4000
 """
-import argparse, os, sys
+import argparse, json, os, sys
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -109,6 +109,34 @@ def main():
     a.window = a.window or int(getattr(net, "W", 32))
     d = chat_data.build()
     ids, vocab, bounds = d["ids"], d["vocab"], d["bounds"]
+    # THE CORPUS MUST BE THE ONE THIS CHECKPOINT WAS TRAINED ON. CHAT_DATA_DIR defaults (above) to
+    # prepared_mix_ctrl_honest, V=12,002, while every BPE density arm trains on prepared_bpe, V=6,256. Without this
+    # guard the evaluator happily loaded the wrong corpus and would have scored the arm against token ids that mean
+    # different words - a silent wrong number, worse than the crash it used to give. The checkpoint records its own
+    # vocab size in __meta__["V"], so compare and refuse (found 2026-12-09).
+    try:
+        meta = json.loads(str(np.load(a.ckpt, allow_pickle=True)["__meta__"]))
+    except Exception:
+        meta = {}
+    ck_v = int(meta.get("V", 0) or 0)
+    if ck_v and len(vocab) != ck_v:
+        base = os.path.join(ROOT, "data", "chat")
+        cand = []
+        for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+            for vf in ("vocab.json", "vocab_v12000.json"):
+                p = os.path.join(base, name, vf)
+                if os.path.exists(p):
+                    try:
+                        if len(json.load(open(p))) == ck_v:
+                            cand.append(name)
+                    except Exception:
+                        pass
+                    break
+        sys.exit("REFUSING: checkpoint %s was trained with vocab %d but CHAT_DATA_DIR=%s has vocab %d.\n"
+                 "  corpus that matches this checkpoint: %s\n"
+                 "  re-run with CHAT_DATA_DIR=<that dir> exported (BPE arms: data/chat/prepared_bpe)."
+                 % (a.ckpt, ck_v, os.environ["CHAT_DATA_DIR"], len(vocab),
+                    ", ".join(sorted(set(cand))) or "none found (check vocab file name)"))
     # The split must be the one chat_data.build() actually used for THIS data dir: the trainer never hard-codes a
     # filename, it takes d["split"] (train_chat_prefix3_density.py:419). Loading "split_matched_v1.npy" by hand made
     # this evaluator refuse every BPE arm (prepared_bpe ships split_v12000.npy and no matched split at all).
