@@ -925,9 +925,18 @@ pre-registered floor of 23.6 for "coverage is expensive" - so branch 2 of G435 f
 as a cost, not a candidate. Its held-out ASST was flat from ep24 to ep30 (28.87 / 29.42 / 29.45 / 29.27 / 29.84 /
 30.01 / 29.90), so the number is not a late upturn being cut short.
 
-Two things this does not say. The 28.72 is the **joint** cost of owning 200 words *and* forcing coverage - no arm
-moves one knob alone. And no naming audit has been run on this checkpoint, so nothing is claimed here about how many
-concepts the full-coverage arm can name. Sources: `lens/runs/chat/denscon200_s1_history.jsonl:30`,
+What it does not say: the 28.72 is the **joint** cost of owning 200 words *and* forcing coverage - no arm moves one knob
+alone. And the cost is not only in the language: the names go too. A naming audit run afterwards on the same epoch-30
+checkpoint (`lens/scripts/audit_names_density.py`, 4,000 of 7,130 held-out windows, the trainer's own audit size) applies the
+registered parameter-free gate - top-`k` windows with `k` = that concept's own positives, **precision >= 0.5 and lift >= 1.25**
+(PLANS §431.5) - and the full-coverage arm names **14 of the 24 concepts that have at least 30 positives**, against **19 of 25**
+for the matched 2,980-wire arm on the same gate. The shipped 0.5 cut names 32 of 42, reproducing the trainer's own audit
+exactly, so the instrument agrees with the arm's own report before it disagrees with the arm's story. The firing law moved as
+well: `logit(fires) = 0.3169 * logit(support) - 1.2749`, R^2 **0.155** against 0.79-0.88 on the earlier six arms, and the
+pre-registered intercept 0.70-0.95 was **missed in sign** (-1.27). An earlier version of this audit, gated on lift alone,
+reported 23 of 24 and was wrong: lift alone passes a rare concept at precision 0.30, which is a name that fires mostly wrong.
+Sources: `lens/runs/NAME-AUDIT-denscon200_s1.json`, `lens/runs/NAME-AUDIT-denscon200_s1_ep30.log`,
+`lens/runs/chat/denscon200_s1_history.jsonl:30`,
 `lens/runs/chat/densconmatch_s0_history.jsonl:30`, wire/reach/in-degree census in
 `lens/runs/chat/DENSITY-CONCEPTS200-S1-LOG.txt` (19:33:22), method and void checks in
 `docs/history/CON200-S1-RESULT.md`.
