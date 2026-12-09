@@ -24,6 +24,24 @@ concept rows, 0 raw-activation rows**, PASS, `lens/runs/DISPLAY-AUDIT-DENSCON20.
 second, differently shaped checkpoint and not only on the one it was written against.
 No model weights touched, so accuracy is unchanged by construction.
 
+## Sparsity on the concept axis costs nothing at matched density
+
+The top-20 concept mask that earlier arms used was sparse on the wrong axis: it kept 20 of 6,256 words per concept
+row, i.e. **840 of 262,752 live wires (0.32%)**, and the median word received **zero** concepts
+(`lens/runs/DENSITY-MATCHED-AUDIT.json`). Matched to the word axis - `round(20/42 x 6256) = 2,980` words per concept -
+the same mask keeps **125,160 live wires (47.634%)**, covers **6,256 of 6,256 words (100.0%)**, and the median word
+carries **20 concepts**; the count is identical at epoch 3 and epoch 24, so the mask does not drift while training.
+
+Trained for 30 epochs with everything else unchanged, held-out assistant-token accuracy is **58.62%**
+(`lens/runs/chat/densconmatch_s0_history.jsonl:30`, n=5,979; final-epoch line `lens/runs/chat/DENSITY-CONCEPTS-MATCHED-S0-LOG.txt:118`),
+against the **55.0%** bar registered before launch, and **58.67%** for the word-axis top-20 arm at the same epoch
+(`lens/runs/chat/ours30topk20_s0_history.jsonl:30`) - a **-0.05 point** difference, i.e. a tie. Full verdict with both
+reference arms: `lens/runs/DENSITY-MATCHED-VERDICT.json`.
+
+So how the model *displays* survives heavy sparsity; what it *learns* does not. Keeping 20 words per concept row
+(median word: 0 concepts) ends at **17.14%** on the same split (`lens/runs/chat/denscon20_s0_history.jsonl:30`).
+Sparsity in the concept-to-word wiring is free only when it is spread evenly across words.
+
 ## Decorrelation penalty verified
 
 The named alternative is implemented and gradient-checked: with lambda 0.5, finite differences match at
