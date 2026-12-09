@@ -15,7 +15,8 @@ if [ ! -f "$CK" ]; then
   echo "--- census hook: no ep5 checkpoint after 90 min, NOTHING CLAIMED $(date '+%F %T')" >> "$LOG"
   exit 1
 fi
-python3 - "$CK" >> "$LOG" 2>&1 <<'PY'
+PY="$ROOT/.venv-gpu/bin/python3"; [ -x "$PY" ] || { echo "--- census hook: no venv python, NOTHING CLAIMED $(date '+%F %T')" >> "$LOG"; exit 1; }
+"$PY" - "$CK" >> "$LOG" 2>&1 <<'PY'
 import sys, numpy as np
 ck = sys.argv[1]
 z = np.load(ck, allow_pickle=True)
