@@ -879,3 +879,32 @@ right draw each arm's fire rates reproduce its own audit to 0.00000. (2) The spa
 the epoch-30 model, while the file named `denscon20_s0_best.npz` is epoch 26 (best val 0.1749 at ep26 against 0.1714
 at ep30) and disagrees with that audit by up to 0.19 in fire rate. Re-auditing that arm from `_best` measures a
 different model.
+
+### MASS70 - is `b` a routing quantity? No: the scale comes from the trunk (2026-12-09)
+
+Pre-registered as round 70 C2 (PLANS.md §421) with the G423 branch written at 13:48, before any number existed.
+Weights only, no forward pass, no GPU: `lens/scripts/think70_mass.py` -> `lens/runs/THINK70-MASS.json`.
+
+For every chat arm that has both `*_best.npz` and `*_replies.json` (357 arms), per unit: answer-layer row L1 mass
+`sum|W_k|`, row max, nnz; and the arm's own audit `fires`/`precision`/`recall`, from which support is recovered exactly
+(`support = precision*fires/recall`, no forward pass). Then Spearman(mass, fires/support) within each arm, and each
+arm's own `b` refitted (OLS of logit fires on logit support) so nothing is quoted from a table (G427). 114 arms have
+>= 3 scorable units; the rest have a unit with recall 0 or a boundary fire rate, where support is not recoverable.
+
+| check | result | branch |
+|---|---|---|
+| Spearman(mass, fires/support) >= +0.50 | **1 of 114 arms** | G423 upper branch NOT taken |
+| Spearman(mass, fires/support) <= +0.20 | **111 of 114 arms** (median **-0.275**) | G423 lower branch FIRES |
+| the two arms that carry the name gap | densconmatch_s0 **-0.86** (b 0.283); denscon20_s0 **+0.12** (b 0.952) | - |
+
+**G423 verdict: R-c is wrong.** Row mass does not route the firing exponent; where it correlates at all it correlates
+*negatively* (heavier answer rows fire less per unit of input support). The scale that sets `b` comes from the trunk,
+not from the readout, so no row-mass-cap arm is funded and the next spend is CON200 (C3) or a loss term.
+
+Refit cross-check against the published table: b 0.283 vs 0.260 (densconmatch) and 0.952 vs 0.988 (denscon20), i.e.
+within 0.03 - the two instruments measure the same object, the residual is eps clamping and audit rounding.
+
+Pooled order, quoted with its confound: over the five 419.3 arms the order is monotone **-1.00** (mean row mass 40 ->
+b 0.95, 2,804 -> 0.32, 4,478 -> 0.29, 4,576 -> 0.28, 7,090 -> 0.23), but pooled over all 114 arms it is **+0.39**,
+because arms from different concept modules and vocabulary widths share the x-axis. The five-arm order is a within-family
+fact; the 114-arm pool is confounded and is not evidence either way.
