@@ -19,6 +19,9 @@ against the model's own logit **0.000e+00**, the demo's **-2.81e-06**), `lens/ru
 An earlier version of this audit counted only 52 rows and got the demo's 0 by grepping its source instead of running
 it; the 13 rows the demo actually prints are now executed, parsed and checked, and the audit records which checkpoint
 each surface really read (`matches_audited_ckpt: true`) instead of assuming it read the one passed on the command line.
+Re-run against the 42-wire chat arm (`denscon20_s0_best.npz`, 42 concept rows) it again reports **65 displayed
+concept rows, 0 raw-activation rows**, PASS, `lens/runs/DISPLAY-AUDIT-DENSCON20.json` - so the display fix holds on a
+second, differently shaped checkpoint and not only on the one it was written against.
 No model weights touched, so accuracy is unchanged by construction.
 
 ## Decorrelation penalty verified
