@@ -908,3 +908,26 @@ Pooled order, quoted with its confound: over the five 419.3 arms the order is mo
 b 0.95, 2,804 -> 0.32, 4,478 -> 0.29, 4,576 -> 0.28, 7,090 -> 0.23), but pooled over all 114 arms it is **+0.39**,
 because arms from different concept modules and vocabulary widths share the x-axis. The five-arm order is a within-family
 fact; the 114-arm pool is confounded and is not evidence either way.
+
+## 2026-12-09 - full vocabulary coverage costs 28.72 points: 8,400 wires reach 29.90% ASST against 2,980 wires at 58.62%
+
+The pre-registered question (round 72, C1 / gate G435) was whether letting every concept own ~200 words - enough
+wires that all 6,256 vocabulary words are reachable - is cheap enough to keep. It is not.
+
+| arm | wires (nnz) | words per concept | reach | in-degree | ASST ep30 |
+|---|---|---|---|---|---|
+| `denscon200_s1` | **8,400** | 200 | **6,256 / 6,256 = 100.00%** | 1.3427 | **29.90%** |
+| `densconmatch_s0` | 2,980 | 2,980 | - | - | **58.62%** |
+
+Same seed, same 356,940 train windows, same trunk, same target mask; the two arms' own `args` dicts differ in exactly
+`density_topk_concepts` (200 vs 2980) and `density_partition` (on vs off). **58.62 - 29.90 = 28.72 points**, against a
+pre-registered floor of 23.6 for "coverage is expensive" - so branch 2 of G435 fires and the 3 h 15 m arm is reported
+as a cost, not a candidate. Its held-out ASST was flat from ep24 to ep30 (28.87 / 29.42 / 29.45 / 29.27 / 29.84 /
+30.01 / 29.90), so the number is not a late upturn being cut short.
+
+Two things this does not say. The 28.72 is the **joint** cost of owning 200 words *and* forcing coverage - no arm
+moves one knob alone. And no naming audit has been run on this checkpoint, so nothing is claimed here about how many
+concepts the full-coverage arm can name. Sources: `lens/runs/chat/denscon200_s1_history.jsonl:30`,
+`lens/runs/chat/densconmatch_s0_history.jsonl:30`, wire/reach/in-degree census in
+`lens/runs/chat/DENSITY-CONCEPTS200-S1-LOG.txt` (19:33:22), method and void checks in
+`docs/history/CON200-S1-RESULT.md`.
