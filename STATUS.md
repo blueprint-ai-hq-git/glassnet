@@ -11167,6 +11167,46 @@ honestly. `activation x weight` remains the one number that is always true.
 
 Sources: `lens/runs/chat/ACTIVATION-AUDIT-{DENSE,TOPK20,TOPK10,13WIRE}.json`.
 
+## 2026-12-09 - full vocabulary coverage costs 28.72 points: 8,400 wires reach 29.90% ASST against 2,980 wires at 58.62%
+
+The pre-registered question (round 72, C1 / gate G435) was whether letting every concept own ~200 words - enough
+wires that all 6,256 vocabulary words are reachable - is cheap enough to keep. It is not.
+
+| arm | wires (nnz) | words per concept | reach | in-degree | ASST ep30 |
+|---|---|---|---|---|---|
+| `denscon200_s1` | **8,400** | 200 | **6,256 / 6,256 = 100.00%** | 1.3427 | **29.90%** |
+| `densconmatch_s0` | 2,980 | 2,980 | - | - | **58.62%** |
+
+Same seed, same 356,940 train windows, same trunk, same target mask; the two arms' own `args` dicts differ in exactly
+`density_topk_concepts` (200 vs 2980) and `density_partition` (on vs off). **58.62 - 29.90 = 28.72 points**, against a
+pre-registered floor of 23.6 for "coverage is expensive" - so branch 2 of G435 fires and the 3 h 15 m arm is reported
+as a cost, not a candidate. Its held-out ASST was flat from ep24 to ep30 (28.87 / 29.42 / 29.45 / 29.27 / 29.84 /
+30.01 / 29.90), so the number is not a late upturn being cut short.
+
+What it does not say: the 28.72 is the **joint** cost of owning 200 words *and* forcing coverage - no arm moves one knob
+alone. And the cost is not only in the language: the names go too. A naming audit run afterwards on the same epoch-30
+checkpoint (`lens/scripts/audit_names_density.py`, 4,000 of 7,130 held-out windows, the trainer's own audit size) applies the
+registered parameter-free gate - top-`k` windows with `k` = that concept's own positives, **precision >= 0.5 and lift >= 1.25**
+(PLANS §431.5) - and the full-coverage arm names **14 of the 24 concepts that have at least 30 positives**, against **19 of 25**
+for the matched 2,980-wire arm on the same gate. The shipped 0.5 cut names 32 of 42, reproducing the trainer's own audit
+exactly, so the instrument agrees with the arm's own report before it disagrees with the arm's story. The firing law moved as
+well: `logit(fires) = 0.3169 * logit(support) - 1.2749`, R^2 **0.155** against 0.79-0.88 on the earlier six arms, and the
+pre-registered intercept 0.70-0.95 was **missed in sign** (-1.27). An earlier version of this audit, gated on lift alone,
+reported 23 of 24 and was wrong: lift alone passes a rare concept at precision 0.30, which is a name that fires mostly wrong.
+Sources: `lens/runs/NAME-AUDIT-denscon200_s1.json`, `lens/runs/NAME-AUDIT-denscon200_s1_ep30.log`,
+`lens/runs/chat/denscon200_s1_history.jsonl:30`,
+`lens/runs/chat/densconmatch_s0_history.jsonl:30`, wire/reach/in-degree census in
+`lens/runs/chat/DENSITY-CONCEPTS200-S1-LOG.txt` (19:33:22), method and void checks in
+`docs/history/CON200-S1-RESULT.md`.
+
+**Checked, not quoted.** The naming half was re-run from scratch in this tree before this section was written -
+same log lines to the digit (14 of 24, 32 of 42, law 0.3169 / -1.2749, R^2 0.155). Doing that exposed a real
+defect: `lens/scripts/audit_names_density.py` imports `chat_data` and `chat_concepts_wide_all`, and **neither was
+in the repository**, so the instrument that produced these numbers could not have been run by a reader. `chat_data.py`
+is restored here from the 2026-11-20 safety copy (it loads the same 15,770,075-token cache); the 43-concept module
+survives only as bytecode on this machine, so the audit re-runs here but not from a fresh clone. Reproduction
+command and both gaps are stated in `docs/history/CON200-S1-RESULT.md`.
+
 ## Naming, second instrument: average precision (2026-12-09 20:05)
 
 The name count above rests on a threshold - precision@k >= 0.5 with k = the concept's own positives - and at k = 30 that
