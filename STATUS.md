@@ -11166,3 +11166,24 @@ activations so a concept is quiet when it is not in play - the `--lam-act` term 
 honestly. `activation x weight` remains the one number that is always true.
 
 Sources: `lens/runs/chat/ACTIVATION-AUDIT-{DENSE,TOPK20,TOPK10,13WIRE}.json`.
+
+## Naming, second instrument: average precision (2026-12-09 20:05)
+
+The name count above rests on a threshold - precision@k >= 0.5 with k = the concept's own positives - and at k = 30 that
+threshold carries a 95 % interval of about +-0.18, so a two-arm difference of 24 against 19 is not a difference the cut can
+resolve. `lens/scripts/think73_apci.py` (commit `027c405`) replaces the cut with **average precision** and a block bootstrap
+interval over the same 4,000 held-out windows, and reproduces the registered counts first, as its void check:
+**19 of 25** measurable concepts (matched 2,980-wire arm) and **24 of 25** (full-coverage arm), both exactly.
+
+Median AP over those 25 concepts: **0.6344** for the matched arm, **0.9589** for the full-coverage arm, with **19 of 25**
+concepts having disjoint 95 % intervals. Below 120 positives, **7 of 12** are disjoint, but the direction is not uniform -
+5 go to the full-coverage arm, 2 (`mentions_law`, `mentions_art`) go to the matched arm. At 300+ positives **5 of 6** are
+disjoint and all six point the same way, to the full-coverage arm (`is_a_request`, 0.617 against 0.636, is the one whose
+intervals overlap), which **contradicts the prediction registered before this run** (0
+disagreements above 300): the p@k cut saturates once k is large, AP does not.
+
+So the honest state of the naming question is that two instruments disagree about these two arms, and neither number is
+withdrawn: the p@k gate says 19 against 24 with wide intervals, AP says the full-coverage arm ranks 19 of 25 concepts
+better. What is *not* claimed here is that this makes the full-coverage arm a better model - its held-out ASST is 29.90 %
+against 58.62 %, a 28.72-point cost measured on the same windows. Sources: `lens/runs/THINK73-APCI.json`,
+`lens/runs/THINK73-APCI.log`, `lens/scripts/think73_apci.py`.
