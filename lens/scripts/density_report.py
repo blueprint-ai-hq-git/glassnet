@@ -49,13 +49,26 @@ def main(argv):
     if len(argv) < 1:
         print(__doc__)
         return 2
-    tag = argv[0]
-    ref = argv[1] if len(argv) > 1 else "ours30wide_s0"
+    # accept both "tag ref" and "tag --ref ref"; an unknown flag is an error, not a silent filename
+    rest = [a for a in argv if a != "--ref"]
+    if len(rest) != len(argv) - argv.count("--ref") or (argv and argv[0] == "--ref"):
+        print("usage: density_report.py TAG [--ref REF]   (positional REF also accepted)")
+        return 2
+    tag = rest[0]
+    ref = rest[1] if len(rest) > 1 else "ours30wide_s0"
     rows = load(tag)
     if not rows:
-        print("no history for %s" % tag)
+        print("no history for %s (looked for %s_history.jsonl)" % (tag, tag))
         return 2
-    base = {r["epoch"]: r["val_asst_acc"] * 100 for r in load(ref)}
+    refrows = load(ref)
+    if not refrows:
+        # REFUSE rather than print a column of nan: a gap against nothing is not a gap.
+        print("REFUSING: no history for reference %s (looked for %s_history.jsonl)" % (ref, ref))
+        return 2
+    base = {r["epoch"]: r["val_asst_acc"] * 100 for r in refrows if r.get("val_asst_acc") is not None}
+    missing = [r["epoch"] for r in rows if r["epoch"] not in base]
+    if missing:
+        print("NOTE: reference has no same-epoch line for epochs %s; those gaps print nan" % missing[:10])
     print("arm %s against %s (same-epoch comparison)" % (tag, ref))
     print(" epoch |  accuracy | wires/word | weights zero | gap vs ref")
     for r in rows:
