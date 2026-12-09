@@ -11227,3 +11227,36 @@ withdrawn: the p@k gate says 19 against 24 with wide intervals, AP says the full
 better. What is *not* claimed here is that this makes the full-coverage arm a better model - its held-out ASST is 29.90 %
 against 58.62 %, a 28.72-point cost measured on the same windows. Sources: `lens/runs/THINK73-APCI.json`,
 `lens/runs/THINK73-APCI.log`, `lens/scripts/think73_apci.py`.
+
+## The 9.37 points are not free either way: freezing the mask costs 5.70, and the pre-registered lever is ownership motion (2026-12-09 21:05)
+
+C3 / FREEZE-EP13 resumed `denscon200_s0` from its **own ep13 checkpoint** (35.24 % ASST) with `--density-partition`
+for 3 epochs, so the mask is built once from the resumed weights and held. Its control is free and exact: S0's own
+ep14/15/16 from the same weights, same seed, same saved RNG state.
+
+Held-out `val_asst_acc` (by position, 5,979 positions): **29.29 / 30.31 / 30.36 %** at ep14/15/16 against S0's own
+**35.76 / 36.13 / 36.06 %** -> **-6.47 / -5.82 / -5.70 points**. Gate G437's branches were fixed before the run
+(`lens/runs/PLANS.md:23808`): >= 34.56 freeze is nearly free, <= 31.06 ownership motion is the lever. **30.36 <= 31.06,
+so the second branch fires: ownership motion is the lever.**
+
+Two things printed beside that verdict, because the number alone would mislead:
+- the frozen arm is **3.40 points ABOVE `denscon200_s1`'s own ep16** (30.36 against 26.96), so a mask chosen once
+  already beats a mask re-chosen every step at matched epoch - churning is measurably harmful, freezing is not cheap;
+- the cost is not a one-off at step 0: it is present at every epoch measured and shrinks only slowly (6.47 -> 5.70),
+  so 3 epochs cannot say whether it converges or plateaus, and the 9.37 is **not** decomposable into "freeze 5.70 +
+  coverage 3.67" without a coverage-only arm at ep16 that has not been run.
+
+Void checks met, quoted from the launch log: resume epoch 13, `nnz 8400`, `in-degree 1.3427`,
+`reach 6256/6256 words = 100.00 %`, RNG sidecar restored (exact continuation). Checkpoints
+`denscon200_s0frozenf13_ep14/15/16.npz`, 10,252,184 B each. Sources: `lens/runs/chat/FREEZE-EP13-LOG.txt`,
+`lens/scripts/run_freeze_ep13.sh`, `docs/history/CON200-C3-FREEZE-EP13.md`.
+
+**Checked, not quoted — three repo defects this arm exposed, all fixed the same evening.** (1) `lens/sparse_assign.py`
+was **missing from `HEAD`** (0 matches in `git ls-tree`) although commit `46993ef` introduced it; only bytecode
+survived, and bytecode in `__pycache__` cannot be imported. Restored from source and its self-test passes here:
+independent top-200 gives reach **74.30 %** with 1,608 dead words, the partitioned mask gives **100.00 %** at the same
+8,400 wires and in-degree 1.3427 - so the contrast CON200 rests on is reproducible from source again.
+(2) `chat_concepts_wide_all` is still bytecode-only; it is importable now as a sourceless `.pyc`, which fixes running
+but not the debt. (3) The resume path looked for its RNG sidecar under the **new** arm name, so any resumed run
+reported "no RNG sidecar" while the sidecar sat on disk - fixed in `lens/runs/_tmp/train_chat_prefix3_density.py:748`;
+that is what made this arm an exact continuation and the control valid.
