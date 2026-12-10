@@ -80,9 +80,20 @@ fi
   echo "=== matched-capacity 26-slot d=302 (vs 42-slot 2,558,714) start $(date -Is) ==="
   echo "=== readings fixed before launch: A (capacity) >= 61.0 | B (names) <= 57.5 | else INCONCLUSIVE ==="
 } >> "$LOG"
+BEFORE=$(wc -l < "$LOG" 2>/dev/null || echo 0)
 nice -n 19 ionice -c 3 "$PY" "$TRAIN" $COMMON --epochs 30 --out widematched26_s0 >> "$LOG" 2>&1
 RC=$?
 echo "--- matched 26-slot d=302 train exit=$RC $(date -Is)" >> "$LOG"
+
+# GUARD, added 2026-12-10 18:0x and measured: this arm was SIGTERM'd at epoch 6 (exit 143) and the block below
+# still printed "READING B - 13.13% <= 57.5" off its last ASST line and wrote a DONE marker reading "finished".
+# A partial arm must never produce a quotable reading: a verdict requires exit 0 AND 30 epoch lines after the banner.
+NEP=$(tail -n +$((BEFORE + 1)) "$LOG" | grep -cE '^  ep +[0-9]+/30 ')
+if [ "$RC" -ne 0 ] || [ "${NEP:-0}" -lt 30 ]; then
+  echo "--- NO VERDICT: train exit $RC after ${NEP:-0}/30 epochs - a partial arm cannot answer reading A or B" >> "$LOG"
+  echo "--- (no DONE marker written; re-run the arm to get one)" >> "$LOG"
+  exit 7
+fi
 
 # --- final reading, read off the log rather than remembered ------------------------------------
 FINAL=$(grep -o 'ASST(by-position) ppl [0-9.]* acc [0-9.]*%' "$LOG" | tail -1 | grep -o 'acc [0-9.]*%' | tr -dc '0-9.')
