@@ -11305,6 +11305,38 @@ better. What is *not* claimed here is that this makes the full-coverage arm a be
 against 58.62 %, a 28.72-point cost measured on the same windows. Sources: `lens/runs/THINK73-APCI.json`,
 `lens/runs/THINK73-APCI.log`, `lens/scripts/think73_apci.py`.
 
+## Coverage forcing from step 0 is worth +4.23 points, not -5.48 — the sign depends on when it starts (2026-12-10 12:50)
+
+The 08:45 section says coverage is what costs you, because switching it on at ep13 from trained weights cost
+5.48 points by ep16. That is a statement about switching it on **late**. The from-scratch arm says the opposite
+about switching it on **at all**: `denscon200_s1b` is S1's exact recipe with one flag changed, `--freeze-mask`
+instead of `--density-partition`, i.e. the same 8,400 wires (in-degree 1.3427) picked once from the random-init
+weights and held, with no coverage forcing (reach printed at step 0: 4,670/6,256 = 74.65 %).
+
+Held-out `val_asst_acc` by position (n=5,979), both from scratch, seed 0, identical data and steps:
+
+    epoch   S1b (no coverage)   S1 (coverage)   delta
+    ep10    21.04               25.87           -4.83
+    ep16    22.73               26.96           -4.23
+    ep30    24.40               29.90           -5.50
+
+So removing the coverage forcing made the from-scratch arm **4.23 points worse at ep16 and 5.50 worse at ep30**,
+at every epoch measured. The line to keep is narrow and worth stating exactly: **forcing every word to have a wire
+is harmful when switched on mid-training (-5.48 at ep16, ep13 -> ep16) and helpful when present from step 0
+(+4.23 at ep16 against the otherwise identical no-coverage arm).** A mask chosen once from random-init weights is
+not the handicap I assumed either - the earlier "residual ~3.6 is S1's own trajectory" sentence is withdrawn; the
+measured residual is the coverage forcing acting in the *opposite* direction from what that sentence implied.
+
+Both pre-registered branches of `lens/runs/CON200-S1B-PREDICTION.txt` **missed**: P1 was 30.00-33.00, P2 was
+26.00-29.50, observed **22.73** - below both, so no branch was selected and the number is reported as-is.
+Caveat held on the same line as the claim: **this is one seed per arm.** Sibling-arm spread on S0 is ~0.4
+(35.76/36.13/36.06), so 4.23 is far outside it, but a single seed is not proof; the matched seed-1 pair is running
+now with the sign and |delta| >= 2.00 required at ep16, else the sentence above is withdrawn rather than softened.
+Sources: `lens/runs/chat/denscon200_s1b_history.jsonl` (ep16 22.73, ep30 24.40),
+`lens/runs/chat/denscon200_s1_history.jsonl` (ep16 26.96, ep30 29.90),
+`lens/runs/chat/DENSITY-CONCEPTS200-S1B-LOG.txt` (step-0 guard line, final audit 31/42 concepts),
+`lens/scripts/run_density_concepts200_s1b.sh`.
+
 ## Freezing the mask costs 0.22 points; the coverage forcing costs 5.48 — corrected 2026-12-10 08:45
 
 The headline of the 2026-12-09 section below ("freezing the mask costs 5.70") attributed to freezing a cost that
@@ -11360,3 +11392,32 @@ independent top-200 gives reach **74.30 %** with 1,608 dead words, the partition
 but not the debt. (3) The resume path looked for its RNG sidecar under the **new** arm name, so any resumed run
 reported "no RNG sidecar" while the sidecar sat on disk - fixed in `lens/runs/_tmp/train_chat_prefix3_density.py:748`;
 that is what made this arm an exact continuation and the control valid.
+
+## The coverage forcing was doing work, not costing it - measured by removing it
+
+`s1b` is the same recipe as `s1` (top-200 concept slots, d256, window 64, seed 0, 30 epochs) with the
+per-step coverage forcing **removed** and the mask built once from random-init weights and held. It
+finished all 30 epochs (`exit=0`, 2026-12-10T12:46:15+05:30):
+
+```
+held-out val_asst_acc at ep30     s1b 24.40 %   s1 29.90 %   -> -5.50 points
+at the registered ep16            s1b 22.73 %   s1 26.96 %   -> -4.23 points
+final val_ppl                     s1b 792.21     s1 994.24    (s1b is the FLUENTER and the LESS accurate one)
+concepts on the final checkpoint  31 / 42 PASS   (the one FAIL, contains_profanity, has no positives in the
+                                                 window set and prints AUROC None - a data limit)
+```
+
+Both bands written before the run are missed: P1 wanted 30.00-33.00 at ep16, P2 wanted 26.00-29.50, and
+the ep30 endpoint (24.40) is below P2 as well, so no story is picked. **The number itself is the finding:
+removing coverage forcing cost 5.50 points, so coverage was helping.** The earlier open sentence on this
+page - that the 9.37-point C3 gap could not be split into "freeze" and "coverage" - is now closed in the
+negative direction: the coverage term is not a cost sitting inside that gap. The surviving candidate for
+it is the mask being chosen from random-init weights, and that is a hypothesis until the arm that swaps
+only that is run.
+
+Two limits stated plainly: one seed, so -5.50 is a single run and not a mean with a spread; and the
+perplexity and the accuracy point opposite ways on the same checkpoint, which is why the accuracy number
+(what the pre-registration used) carries the verdict.
+
+`docs/history/CON200-S1B-FINAL.md`, `lens/runs/chat/denscon200_s1b_history.jsonl`,
+`lens/runs/chat/denscon200_s1_history.jsonl`, `lens/runs/chat/DENSITY-CONCEPTS200-S1B-LOG.txt`.
