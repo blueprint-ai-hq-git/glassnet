@@ -11323,9 +11323,12 @@ Held-out `val_asst_acc` by position (n=5,979), both from scratch, seed 0, identi
 So removing the coverage forcing made the from-scratch arm **4.23 points worse at ep16 and 5.50 worse at ep30**,
 at every epoch measured. The line to keep is narrow and worth stating exactly: **forcing every word to have a wire
 is harmful when switched on mid-training (-5.48 at ep16, ep13 -> ep16) and helpful when present from step 0
-(+4.23 at ep16 against the otherwise identical no-coverage arm).** A mask chosen once from random-init weights is
-not the handicap I assumed either - the earlier "residual ~3.6 is S1's own trajectory" sentence is withdrawn; the
-measured residual is the coverage forcing acting in the *opposite* direction from what that sentence implied.
+(+4.23 at ep16 against the otherwise identical no-coverage arm).** The earlier "residual ~3.6 is S1's own
+trajectory" sentence is withdrawn: the measured residual is the coverage term, acting in the *opposite* direction.
+
+What this section does **not** settle is why the mask-from-random-init arms sit below the arm whose mask was built
+from trained ep13 weights - no arm here swaps only the mask's birth weights, so that stays a hypothesis, written up
+in the section at the end of this block (`docs/history/CON200-S1B-FINAL.md`).
 
 Both pre-registered branches of `lens/runs/CON200-S1B-PREDICTION.txt` **missed**: P1 was 30.00-33.00, P2 was
 26.00-29.50, observed **22.73** - below both, so no branch was selected and the number is reported as-is.
