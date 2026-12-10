@@ -11498,6 +11498,11 @@ So epoch 30 is a divergence point: this recipe's "more epochs" lever is spent, a
 stopping rule rather than a longer schedule. The earlier "READING B - 13.13%" line from this cohort is void - that
 arm was SIGTERM'd at epoch 6 of 30 and was not the capacity control.
 
-Full table, the contaminated-arm explanation and the reproduce steps: `docs/history/WIDE-MATCHED-CLEAN.md`.
+The obvious objection - that the *last* checkpoint diverged and an earlier one would have crossed the bar - was
+checked from the same log without retraining, since every epoch prints its own by-position accuracy: **the best
+epoch in the whole 30 was 58.09% (epoch 29) and 0 of 30 epochs reached 61.0%**, so even perfect checkpoint
+selection falls 2.91 points short. The null result is a property of the recipe, not of the endpoint.
+
+Full table, the checkpoint-selection audit, the contaminated-arm explanation and the reproduce steps: `docs/history/WIDE-MATCHED-CLEAN.md`.
 The raw log is a local run artifact (`lens/runs/` is gitignored), so every number above is quoted from it here
 rather than left as an unopenable path.

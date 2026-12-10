@@ -51,3 +51,36 @@ Verdict line, verbatim from the log: `57.60% sits between 57.5 and 61.0: no verd
 3. Concept fidelity at the end: 25 of 26 named concepts pass their AUROC audit (coverage 100.00%); the single
    FAIL is `contains_profanity`, whose support is 0.0054 and which never produced a scored audit, i.e. a
    data-sparsity failure and not a wrong name.
+
+## Checkpoint selection does not rescue the verdict (audit, 2026-12-10 20:35)
+
+The obvious objection to "INCONCLUSIVE" is that the *last* checkpoint diverged and an earlier one would have
+crossed the bar. That is checkable from the same log without retraining, because every epoch prints its own
+by-position accuracy. Parsed all 30 epoch lines (`lens/runs/WIDE-MATCHED-CLEAN-LOG.txt`):
+
+```
+best by-position accuracy over the whole run : 58.09%  (epoch 29, n=5979)
+final checkpoint, epoch 30                   : 57.60%
+best - final                                 : +0.49 points (the last epoch gives 0.49 back)
+epochs at or above bar A (61.0)              : NONE (0 of 30)
+best-case shortfall to bar A                 : 2.91 points
+lowest VAL ppl                               : 138.63 (epoch 5); ep30 667.50 (+381.5%)
+lowest by-position ppl                       : 67.30  (epoch 8); ep30 158.98 (+136.2%)
+```
+
+Read against the same pre-registered bars, the best epoch and the final epoch land in the same place:
+
+```
+best-acc checkpoint ep29  58.09%   vs A>=61.0 not met, vs B<=57.5 not met -> INCONCLUSIVE
+final checkpoint   ep30   57.60%   vs A>=61.0 not met, vs B<=57.5 not met -> INCONCLUSIVE
+```
+
+So the null result is a property of the recipe over its whole 30-epoch course, not an artefact of the
+endpoint: at no point in 18 minutes of training did this arm come within 2.91 points of bar A. The bars are
+unchanged, and the honest sentence stays "INCONCLUSIVE at 0.10 above the lower bar".
+
+One sharpening for the next run: the two instruments disagree about where the run peaked. Validation
+perplexity bottomed at epoch 5 and by-position perplexity at epoch 8, while accuracy kept climbing to epoch 29.
+That is the signature of a model whose rank ordering keeps improving while its probability mass gets worse --
+exactly what a stopping rule has to be written against (best held-out accuracy, not perplexity), and it means
+the next arm of this recipe should be scored per epoch on accuracy and stopped on the first non-improving one.
