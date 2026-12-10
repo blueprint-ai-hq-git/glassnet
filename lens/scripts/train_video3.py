@@ -38,12 +38,17 @@ OUT = os.path.join(PROJ, "lens", "runs", "video")
 CACHE = os.path.join(PROJ, "fashion_mnist_cache.npz")
 N_TRAIN, N_VAL = 12000, 2000
 W_FRAMES = 3
+# v5 knob: give the front-end an explicit temporal operand. Stacking three frames as channels leaves every motion concept to
+# whatever a LINEAR patch projection happens to encode, which is why 0 of 4 motion names survived the v4 audit while 6 of 6
+# static names did. With this on, a fourth channel |frame[2]-frame[0]| is added so "something moved" is literally in the input.
+TEMPORAL_CHANNEL = os.environ.get("VIDEO_TEMPORAL_CHANNEL", "") not in ("", "0", "false", "False")
+CHANNELS = 4 if TEMPORAL_CHANNEL else 3
 EPOCHS = int(os.environ.get("VIDEO_EPOCHS", "12"))
 BATCH = 64
 LR_READABLE = 0.20
 LR_PLAIN = 0.05
 SEED = 0
-LAM_CONCEPT = 0.5
+LAM_CONCEPT = float(os.environ.get("VIDEO_LAM", "0.5"))
 SUPPORT_BAND = (0.20, 0.80)
 
 
@@ -90,12 +95,17 @@ def make_windows(X, y, n, seed):
         vx, vy = int(rng.choice(vx_choices)), int(rng.choice(vy_choices))
         for t in range(W_FRAMES):
             out[i, t] = shift_frame(img, vx * t, vy * t)
-    return out.reshape(len(idx), W_FRAMES * 784), y[idx]
+    if TEMPORAL_CHANNEL:
+        diff = np.abs(out[:, -1] - out[:, 0])[:, None, :, :]
+        out = np.concatenate([out, diff], axis=1)
+    return out.reshape(len(idx), CHANNELS * 784), y[idx]
 
 
 # ---------------------------------------------------------------- raw measurements (continuous, not thresholds)
 def _F(X):
-    return np.asarray(X, dtype=np.float32).reshape(-1, W_FRAMES, 28, 28)
+    # with the temporal channel on, the input carries CHANNELS planes; every formula below reads the FRAMES only
+    F = np.asarray(X, dtype=np.float32).reshape(-1, CHANNELS, 28, 28)
+    return F[:, :W_FRAMES]
 
 
 def _centroid(f):
@@ -236,7 +246,7 @@ def main():
 
     # ---- readable model
     print("\n== readable model (%d named concepts) ==" % len(concepts))
-    net = VisionNet(concepts, 10, d=16, patch=7, image=28, channels=W_FRAMES, seed=SEED, lam_concept=LAM_CONCEPT)
+    net = VisionNet(concepts, 10, d=16, patch=7, image=28, channels=CHANNELS, seed=SEED, lam_concept=LAM_CONCEPT)
     hist_r = train_net(net, Vtr, Ytr, Vva, Yva, LR_READABLE, decay_at=(6, 10), tag="readable")
     n_par_r = int(sum(np.prod(p.data.shape) for p in net.parameters()))
 
@@ -276,6 +286,10 @@ def main():
                  "beats_chance": bool(hist_r[-1]["val_acc"] > 0.10)},
     }
     suffix = ("_drop_" + "_".join(sorted(drop))) if drop else ""
+    if TEMPORAL_CHANNEL:
+        suffix += "_temporal"
+    if LAM_CONCEPT != 0.5:
+        suffix += "_lam%s" % str(LAM_CONCEPT).replace(".", "")
     path = os.path.join(OUT, "video_v3%s_log.json" % suffix)
     with open(path, "w") as f:
         json.dump(res, f, indent=1)
@@ -333,7 +347,7 @@ def train_net(net, Xtr, ytr, Xva, yva, lr, decay_at=(), tag=""):
 
 def train_plain(Xtr, ytr, Xva, yva, hidden, tag=""):
     rng = np.random.default_rng(SEED + 7)
-    h = Dense(W_FRAMES * 784, hidden, rng, name="plain_hidden")
+    h = Dense(CHANNELS * 784, hidden, rng, name="plain_hidden")
     o = Dense(hidden, 10, rng, name="plain_out")
     params = h.parameters() + o.parameters()
     opt = SGDManual(params, LR_PLAIN)

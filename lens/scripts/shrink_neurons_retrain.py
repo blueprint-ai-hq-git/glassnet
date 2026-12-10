@@ -45,7 +45,7 @@ FINETUNE_EPOCHS = int(os.environ.get("SHRINK_FINETUNE_EPOCHS", "3"))
 KS = [int(k) for k in os.environ.get("SHRINK_KS", "1,2,3,4,6,8,10,12").split(",")]
 BATCH = 64
 LR = 0.20
-SEED = 0
+SEED = int(os.environ.get("SHRINK_SEED", "0"))
 LAM_CONCEPT = 0.5
 D = 16
 TOLERANCE_PTS = 0.50
@@ -208,7 +208,7 @@ def main():
         "note": "this is neuron DELETION plus adaptation, not compression: what remains is the same readable object with "
                 "fewer named neurons, and its explanation is still exact",
     }
-    path = os.path.join(OUT, "SHRINK-RETRAIN.json")
+    path = os.path.join(OUT, "SHRINK-RETRAIN-s%d.json" % SEED)
     with open(path, "w") as f:
         json.dump(summary, f, indent=1)
     print("\n" + summary["verdict"])

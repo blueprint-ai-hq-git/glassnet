@@ -23,17 +23,44 @@ Measured on the Fashion-MNIST readable model (16 concepts, 5,082 parameters, bas
 
 ```
 without retraining   1 of 16 neurons removable inside 1 point   -> the layer is NOT over-provisioned
-with 3 epochs of     6 of 16 neurons removable (38% of the layer), 79.65% -> 79.30%
-fine-tuning after    (-0.35 pts), 1,596 of 5,082 parameters saved (31.4%)
-each deletion        up to k=3 the model ends BETTER than before the cut (+1.20 pts)
+with 3 epochs of     4.67 +- 1.15 neurons removable over THREE seeds (values 6, 4, 4),
+fine-tuning after    24.81% +- 5.73% of parameters saved, accuracy at the largest removal
+each deletion        79.08% +- 0.19% against a 0.50-point tolerance
+                     up to k=3 a single seed even ends BETTER than before the cut (+1.20 pts)
                      past k=6 it falls off: k=8 costs 6.20 pts, k=12 costs 13.20 pts
 ```
 
-So the honest form of the claim is: **about a third of the concept layer is redundant and can be deleted after training
-without losing accuracy, with a short fine-tune; beyond roughly 40% removal the layer stops being redundant.** One seed, one
-dataset, one criterion (lowest activation variance) - a second seed is the next step, not a footnote.
+So the honest form of the claim is: **roughly a quarter to a third of the concept layer (4-6 neurons of 16 on every seed
+tried) is redundant and can be deleted after training without losing accuracy, with a short fine-tune; beyond about 40%
+removal the layer stops being redundant.** The earlier single-seed figure of "6 of 16 = 38%" was the best of three seeds and
+is replaced here by the three-seed mean - seed 0 is 6, seeds 1 and 2 are 4 each.
 
-`docs/history/SIZE-SWEEP-AND-SHRINK.md`, `lens/runs/image/SHRINK-RETRAIN.json`, `lens/runs/image/SHRINK-NEURONS.json`.
+`docs/history/SIZE-SWEEP-AND-SHRINK.md`, `lens/runs/image/SHRINK-RETRAIN-SEEDS.json`, `lens/runs/image/SHRINK-SEEDS-LOG.txt`.
+
+## Names are a dial you can pay for with accuracy - measured on the video line
+
+The single most useful video result so far, because it turns "transparent should be free" into a curve. With the concept
+layer's supervision weight (`lam_concept`) swept and everything else fixed (temporal channel on, collinear twin dropped,
+10 concepts, 12 epochs):
+
+```
+lam     accuracy    names established
+0.50     81.25%      2/10     learns the task, ignores its names
+0.75     80.50%      6/10     best accuracy per name
+1.00     79.10%      8/10     best names for a small cost
+1.50     76.65%      9/10
+2.00     72.70%      9/10     names max out, accuracy keeps paying
+```
+
+About **1.8 accuracy points per established name** between lam 0.5 and 1.5, and names saturate at 9/10 (`moves_up` never
+clears its margin). The large plain net stays at 82.40% with 75,538 parameters, so at lam 1.0 the readable model gives up 3.3
+points and uses **13x fewer parameters** while 8 of 10 names are literally true. `explain()` stayed exact throughout.
+
+Before this, dropping one collinear concept (`is_bright`, |r| = 0.611 with `has_high_contrast`) took names from **2/11 to
+6/10** and accuracy **up** from 80.05% to 80.75% - the prediction was registered before that run.
+
+`docs/history/VIDEO-V4-COLLINEARITY.md`, `docs/history/VIDEO-V5-NAMES-VS-ACCURACY.md`,
+`lens/runs/video/VIDEO-LAMBDA-CURVE.txt`.
 
 ## Eight sizes: transparency is a wash at adequate capacity, a large advantage at small capacity, and a ceiling above d=24
 
