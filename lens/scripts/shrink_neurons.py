@@ -145,9 +145,10 @@ def main():
     tri = rng.choice(len(Xtr), size=min(N_TRAIN, len(Xtr)), replace=False)
     vai = rng.choice(len(Xte), size=min(N_VAL, len(Xte)), replace=False)
     Xt, Yt, Xv, Yv = Xtr[tri], ytr[tri], Xte[vai], yte[vai]
-    concepts = build_image_concepts(Xt, verbose=False)
+    concepts, cmeta = build_image_concepts(Xt, verbose=False)
     names = [c.name for c in concepts]
-    print("training the readable image model: %d named concepts, d=%d, %d epochs" % (len(names), D, EPOCHS))
+    print("training the readable image model: %d named concepts (of %d defined, %d dropped under the 2%% floor), d=%d, "
+          "%d epochs" % (len(names), cmeta["n_defined"], cmeta["dropped"], D, EPOCHS))
     t0 = time.time()
     net = train(concepts, Xt, Yt, Xv, Yv)
 

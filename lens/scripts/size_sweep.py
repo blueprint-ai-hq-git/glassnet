@@ -205,9 +205,9 @@ def main():
     tri = rng.choice(len(Xtr), size=min(N_TRAIN, len(Xtr)), replace=False)
     vai = rng.choice(len(Xte), size=min(N_VAL, len(Xte)), replace=False)
     Xt, Yt, Xv, Yv = Xtr[tri], ytr[tri], Xte[vai], yte[vai]
-    concepts = build_image_concepts(Xt, verbose=False)
-    print("data: train %s val %s | %d named image concepts | sizes %s | %d epochs"
-          % (Xt.shape, Xv.shape, len(concepts), SIZES, EPOCHS))
+    concepts, cmeta = build_image_concepts(Xt, verbose=False)
+    print("data: train %s val %s | %d named image concepts (of %d defined, %d dropped under the 2%% floor) | sizes %s | "
+          "%d epochs" % (Xt.shape, Xv.shape, cmeta["kept"], cmeta["n_defined"], cmeta["dropped"], SIZES, EPOCHS))
 
     results = []
     for d in SIZES:

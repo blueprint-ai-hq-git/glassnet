@@ -9,6 +9,56 @@
 > entries written since 2026-12-05 are held to the stricter rule: every one cites a published file, or says in the same sentence that it cannot be re-derived.
 >
 > This note is deliberately at the top rather than in a changelog, because a page that buries its own gap is the failure mode this project exists to avoid.
+## After training, the model can be made SMALLER by deleting neurons - and it stays transparent
+
+This is the first capability claim on this page that is a *property of the architecture* rather than of one run, so it is
+stated with the numbers and the limits together.
+
+Because the middle of the model is a layer of **named** concepts, it does not have to be compressed into a smaller opaque
+object. Individual neurons can be switched off - the answer layer simply stops reading them - and what is left is the same
+kind of object: named concepts, an answer layer, and an explanation that is exact arithmetic. A quantised or distilled model
+is a new thing that must be trusted again; this is the same thing with fewer parts.
+
+Measured on the Fashion-MNIST readable model (16 concepts, 5,082 parameters, baseline 79.65% held-out):
+
+```
+without retraining   1 of 16 neurons removable inside 1 point   -> the layer is NOT over-provisioned
+with 3 epochs of     6 of 16 neurons removable (38% of the layer), 79.65% -> 79.30%
+fine-tuning after    (-0.35 pts), 1,596 of 5,082 parameters saved (31.4%)
+each deletion        up to k=3 the model ends BETTER than before the cut (+1.20 pts)
+                     past k=6 it falls off: k=8 costs 6.20 pts, k=12 costs 13.20 pts
+```
+
+So the honest form of the claim is: **about a third of the concept layer is redundant and can be deleted after training
+without losing accuracy, with a short fine-tune; beyond roughly 40% removal the layer stops being redundant.** One seed, one
+dataset, one criterion (lowest activation variance) - a second seed is the next step, not a footnote.
+
+`docs/history/SIZE-SWEEP-AND-SHRINK.md`, `lens/runs/image/SHRINK-RETRAIN.json`, `lens/runs/image/SHRINK-NEURONS.json`.
+
+## Eight sizes: transparency is a wash at adequate capacity, a large advantage at small capacity, and a ceiling above d=24
+
+The same readable model trained at eight capacities (d = 4, 8, 12, 16, 24, 32, 48, 64) against a plain MLP with its
+**parameter count matched at each size**:
+
+```
+d      readable    plain matched    gap       names established
+ 4     77.25%      29.15%          +48.10     4/16
+12     78.55%      10.30%          +68.25     8/16
+16     79.25%      41.50%          +37.75     8/16
+24     79.25%      76.35%           +2.90     4/16
+32     79.20%      80.10%           -0.90     4/16
+48     80.70%      82.05%           -1.35     7/16
+64     80.80%      82.65%           -1.85     4/16
+```
+
+The script's own summary line ("mean gap +27.45 points") is a **bad statistic and is not quoted as a result**: it is dominated
+by the three smallest sizes, where the matched plain net has 2-5 hidden units and cannot learn at all. Over the four sizes where
+the baseline is competent (d >= 24) the mean gap is **-0.30 points**, i.e. a wash inside 2 points. The readable model also
+**saturates near 81%** while the plain model keeps improving with size - the concept bottleneck is the ceiling. explain()
+arithmetic was **exactly 0.0** residual at all eight sizes.
+
+`lens/runs/image/SIZE-SWEEP.json`, `lens/runs/image/SIZE-SWEEP-LOG.txt`, `docs/history/SIZE-SWEEP-AND-SHRINK.md`.
+
 ## Scoping my own claim: "about six epochs" is true of this recipe, not of the project
 
 I published that both exposure arms peak at epoch 6 and that ~6 epochs is the useful training length here, treating it as general.

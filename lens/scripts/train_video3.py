@@ -201,8 +201,12 @@ def main():
 
     # ---- calibrate every candidate on TRAIN only, then refuse the ones that cannot be informative
     print("\n== concept calibration (thresholds fitted on TRAIN, band %.2f-%.2f support) ==" % SUPPORT_BAND)
+    drop = {s.strip() for s in os.environ.get("VIDEO_DROP", "").split(",") if s.strip()}
     specs, kept = [], []
     for name, measure, direction, formula in CANDIDATES:
+        if name in drop:
+            print("   %-22s DROPPED by VIDEO_DROP (collinear twin test)" % name)
+            continue
         c = calibrate(name, measure, direction, Vtr)
         c["formula"] = formula + (" (>%.4f)" % c["threshold"] if direction > 0 else " (<%.4f)" % c["threshold"])
         specs.append(c)
@@ -271,7 +275,8 @@ def main():
                  "beats_large_plain": bool(hist_r[-1]["val_acc"] > hist_p_big[-1]["val_acc"]),
                  "beats_chance": bool(hist_r[-1]["val_acc"] > 0.10)},
     }
-    path = os.path.join(OUT, "video_v3_log.json")
+    suffix = ("_drop_" + "_".join(sorted(drop))) if drop else ""
+    path = os.path.join(OUT, "video_v3%s_log.json" % suffix)
     with open(path, "w") as f:
         json.dump(res, f, indent=1)
     print("\nsaved", path)
