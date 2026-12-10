@@ -1,4 +1,9 @@
-# C3 / FREEZE-EP13 — the 9.37 points are neither pure freeze nor pure coverage, and the pre-registered lever is ownership motion
+# C3 / FREEZE-EP13 — the joint arm (freeze + coverage) landed 5.70 below control
+
+> **CORRECTED 2026-12-10 08:45.** This document's headline named the freeze as the cost. The freeze-only arm
+> (`--freeze-mask`, same 8,400 wires, reach 73.83 %) lands **35.84 % at ep16 against the control's 36.06 %, i.e.
+> freezing costs 0.22 points**, and the 5.48 gap to this arm's 30.36 is the **coverage forcing**. Read
+> `docs/history/CON200-C3b-FREEZE-ONLY.md` for the measured split; the numbers below stand, the attribution does not.
 
 Measured 2026-12-09 20:50–21:05 on this machine. Every number below was read from the files named beside it in
 this run; none is copied from an earlier document.

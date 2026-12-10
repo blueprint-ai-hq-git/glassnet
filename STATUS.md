@@ -11228,7 +11228,30 @@ better. What is *not* claimed here is that this makes the full-coverage arm a be
 against 58.62 %, a 28.72-point cost measured on the same windows. Sources: `lens/runs/THINK73-APCI.json`,
 `lens/runs/THINK73-APCI.log`, `lens/scripts/think73_apci.py`.
 
-## The 9.37 points are not free either way: freezing the mask costs 5.70, and the pre-registered lever is ownership motion (2026-12-09 21:05)
+## Freezing the mask costs 0.22 points; the coverage forcing costs 5.48 — corrected 2026-12-10 08:45
+
+The headline of the 2026-12-09 section below ("freezing the mask costs 5.70") attributed to freezing a cost that
+belongs to coverage. That arm, C3, resumed `denscon200_s0` from ep13 with `--density-partition`, which freezes the
+mask **and** forces every one of the 6,256 words to receive a wire (reach 100.00 %). The freeze-only arm now
+separates them: `--freeze-mask` (built this run, `lens/runs/_tmp/train_chat_prefix3_density.py:1023`) picks each
+concept row's top-200 once from the ep13 weights, holds it, and forces no coverage (reach 4,619/6,256 = 73.83 %).
+Same 8,400 wires, same in-degree 1.3427, same resume checkpoint, same exact RNG continuation.
+
+Held-out `val_asst_acc` by position (n=5,979), 3 epochs after ep13:
+
+    epoch   S0 own (control)   freeze-only   delta     freeze+coverage (C3)   delta
+    ep14    35.76               35.76        0.00      29.29                  -6.47
+    ep15    36.13               35.88       -0.25      30.31                  -5.82
+    ep16    36.06               35.84       -0.22      30.36                  -5.70
+
+So **freezing is nearly free (-0.22)** and **the coverage forcing is the 5.48** (35.84 against 30.36), paid at step
+0 and not recovered across the three epochs. G437's **first** branch is the one that holds (35.84 >= 34.56), and the
+lever is coverage, not ownership motion; the annealed-mask arm the earlier reading funded is aimed at the wrong
+variable. Freezing still beats re-picking every step by 9.10 points at ep16 (35.84 against `denscon200_s1`'s 26.96).
+My pre-registered bar (33.00-35.50, `lens/runs/CON200-FREEZEONLY-PREDICTION.txt`) **missed high by 0.34** — the
+freeze is cheaper than I predicted. Full write-up, including the 9.37 breakdown: `docs/history/CON200-C3b-FREEZE-ONLY.md`.
+
+## [superseded 2026-12-10 — read the section above first] C3 / FREEZE-EP13: the joint arm landed 5.70 below control (2026-12-09 21:05)
 
 C3 / FREEZE-EP13 resumed `denscon200_s0` from its **own ep13 checkpoint** (35.24 % ASST) with `--density-partition`
 for 3 epochs, so the mask is built once from the resumed weights and held. Its control is free and exact: S0's own
