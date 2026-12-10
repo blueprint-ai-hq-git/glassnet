@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# MATCHED-CAPACITY control for the 42-vs-26 slot gain - the launcher PLAN.txt item #1 promised.
+# WHY: the 42-slot arm beat the 26-slot arm by +7.86 pp (63.81/63.09/63.36 vs 55.49/55.33/55.86,
+# PLANS.md 331.1), but widening the passage DID TWO THINGS AT ONCE: it added capacity (d=256, K=42 ->
+# 2,558,714 params vs 2,196,458 for K=26) and it moved per-unit concept pressure. This arm holds the
+# SLOT COUNT at 26 and pays the capacity back by widening d 256 -> 302, so the two arms carry the same
+# parameters and differ in how many named slots they expose.
+# PRE-REGISTERED READINGS (PLAN.txt item #1, written before any run):
+#   READING A (capacity explains the gain): matched 26-slot >= 61.0%
+#   READING B (the extra named slots carry it): matched 26-slot <= 57.5%
+#   else INCONCLUSIVE between. A verdict is refused unless the achieved parameter count lands within
+#   1% of the 42-slot target - the gate is enforced below, before the arm is allowed to start.
+set -u
+ROOT="/run/media/yahya/HARD DISK 4/GlassNet"
+cd "$ROOT" || exit 2
+unset PYTHONPATH PYTHONHOME TC_CONCEPTS
+export PYTHONPATH="$ROOT:$ROOT/lens/scripts:$ROOT/lens/runs/_tmp"
+export TC_CONCEPTS=chat_concepts_wide_all
+export OMP_NUM_THREADS=3 MKL_NUM_THREADS=3 OPENBLAS_NUM_THREADS=3
+export CHAT_DATA_DIR="$ROOT/data/chat/prepared_bpe"
+PY="$ROOT/.venv-gpu/bin/python3"; [ -x "$PY" ] || PY=python3
+"$PY" -c "import numpy" 2>/dev/null || { echo "REFUSING: no numpy in $PY" >&2; exit 3; }
+
+TARGET=2558714          # 42-slot arm at d=256, measured: chat/DENSITY-CONCEPTS200-S1-SEED1-LOG.txt:58
+DRY=0; [ "${1:-}" = "--dry-run" ] && DRY=1
+LOG="$ROOT/lens/runs/WIDE-MATCHED-LOG.txt"
+PROBE="$ROOT/lens/runs/_tmp/_widematched_probe.log"
+TRAIN="$ROOT/lens/runs/_tmp/train_chat_prefix3_density.py"
+COMMON="--d 302 --window 64 --batch 32 --assistant-only --opt relgrad --opt-lr 0.4 --max-windows 400000 --lam-concept 0.6 --seed 0 --density-topk-concepts 26"
+
+# --- GATE 1: can this machine's trainer even build the 26-slot arm at d=302, and at what cost? ----
+# A one-epoch probe (same code path, throwaway --out) prints "model: N params". Nothing is trained
+# for a real epoch, so a shape/argument problem costs ~1 minute instead of an hour-long dead arm.
+mkdir -p "$ROOT/lens/runs/_tmp"
+: > "$PROBE"
+nice -n 19 ionice -c 3 "$PY" "$TRAIN" $COMMON --epochs 1 --max-windows 640 \
+    --out "$ROOT/lens/runs/_tmp/_widematched_probe" >> "$PROBE" 2>&1
+PROBE_RC=$?
+GOT=$(grep -o 'model: [0-9,]* params' "$PROBE" | head -1 | tr -dc '0-9')
+if [ -z "${GOT:-}" ]; then
+  echo "REFUSING: probe printed no parameter count (exit $PROBE_RC) - see $PROBE" | tee -a "$LOG"
+  exit 4
+fi
+python3 - "$GOT" "$TARGET" <<'EOF'
+import sys
+got, tgt = int(sys.argv[1]), int(sys.argv[2])
+drift = (got - tgt) / tgt * 100.0
+print(f"  matched arm: {got:,} params vs 42-slot target {tgt:,} -> drift {drift:+.2f}%")
+sys.exit(0 if abs(drift) <= 1.0 else 5)
+EOF
+GATE_RC=$?
+if [ "$GATE_RC" -ne 0 ]; then
+  echo "REFUSED (gate): matched 26-slot parameter count is more than 1% off the 42-slot target, so the arm would not answer the capacity question" | tee -a "$LOG"
+  echo "  adjust --d and re-run; the reading (A >= 61.0, B <= 57.5) must not be quoted from this arm" | tee -a "$LOG"
+  exit 5
+fi
+echo "  GATE PASS: capacity matched within 1%; pre-registered readings A >= 61.0 / B <= 57.5 apply"
+if [ "$DRY" = "1" ]; then
+  echo "  --dry-run: not launching the 30-epoch arm"
+  exit 0
+fi
+
+# --- the real arm: 30 epochs, seed 0, one core, nice 19 ------------------------------------------
+{
+  echo "=== matched-capacity 26-slot d=302 (vs 42-slot 2,558,714) start $(date -Is) ==="
+  echo "=== readings fixed before launch: A (capacity) >= 61.0 | B (names) <= 57.5 | else INCONCLUSIVE ==="
+} >> "$LOG"
+nice -n 19 ionice -c 3 "$PY" "$TRAIN" $COMMON --epochs 30 --out widematched26_s0 >> "$LOG" 2>&1
+RC=$?
+echo "--- matched 26-slot d=302 train exit=$RC $(date -Is)" >> "$LOG"
+
+# --- final reading, read off the log rather than remembered ------------------------------------
+FINAL=$(grep -o 'ASST(by-position) ppl [0-9.]* acc [0-9.]*%' "$LOG" | tail -1 | grep -o 'acc [0-9.]*%' | tr -dc '0-9.')
+if [ -z "${FINAL:-}" ]; then
+  echo "--- NO VERDICT: no ASST(by-position) line in $LOG (train exit $RC)" >> "$LOG"
+  exit 6
+fi
+python3 - "$FINAL" <<'EOF' >> "$LOG"
+import sys
+a = float(sys.argv[1])
+if a >= 61.0:   v = f"READING A - {a:.2f}% >= 61.0: CAPACITY explains the 42-vs-26 gain"
+elif a <= 57.5: v = f"READING B - {a:.2f}% <= 57.5: the extra NAMED SLOTS carry the gain"
+else:           v = f"INCONCLUSIVE - {a:.2f}% sits between 57.5 and 61.0: no verdict"
+print(f"  final by-position accuracy {a:.2f}% (source lens/runs/WIDE-MATCHED-LOG.txt) -> {v}")
+EOF
+echo "=== matched-capacity arm DONE $(date -Is) -> lens/runs/WIDE-MATCHED-DONE" >> "$LOG"
+printf 'matched-capacity 26-slot d=302 finished; verdict line above\n' > "$ROOT/lens/runs/WIDE-MATCHED-DONE"
+exit 0
