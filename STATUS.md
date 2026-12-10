@@ -11506,3 +11506,19 @@ selection falls 2.91 points short. The null result is a property of the recipe, 
 Full table, the checkpoint-selection audit, the contaminated-arm explanation and the reproduce steps: `docs/history/WIDE-MATCHED-CLEAN.md`.
 The raw log is a local run artifact (`lens/runs/` is gitignored), so every number above is quoted from it here
 rather than left as an unopenable path.
+
+## The delayed-recall probe was answering from its own recurrence at short delay
+
+`lens/runs/AGEKEY-PROBE.txt` has carried a `SUSPECT` flag on its own wiring check since 2026-11-19: both arms sat at
+100.00% at delay 1, where the check expected chance. Resolved today by ablation rather than argument
+(`tools/delayed_recall_leakcheck.py`, seed 0, 3,000 steps, chance 3.12%): an arm with **the bank read removed
+entirely** scores **92.97% at delay 1** and **27.25% at delay 2**, while at delays 4 and 8 it sits at **5.37%** and
+**2.54%** - at or below chance.
+
+So the shortcut is the probe's recurrent feature extractor, not the bank's wiring: the token at position 0 reaches the
+last hidden state through `tanh(emb[x_t] @ Wx + h @ Wh)`. The delay-1 and delay-2 lines in that file are therefore
+not evidence about the bank. The delay-8 headline is unaffected - there the ablated arms are below chance, so the
+bank is the only route and **83.20% against 19.82%** is a difference in storage. P1 stays failed as written; it was
+replaced, not reinterpreted.
+
+Detail: `docs/history/AGEKEY-LEAKCHECK.md`.
