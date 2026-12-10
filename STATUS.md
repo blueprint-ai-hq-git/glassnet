@@ -11477,3 +11477,27 @@ that document rather than left as an unopenable path: `denscon200_s1_seed1_histo
 `lens/runs/chat/DENSITY-CONCEPTS200-S1-SEED1-LOG.txt` (reach 100.00 %) and
 `lens/runs/chat/DENSITY-CONCEPTS200-S1B-SEED1-LOG.txt` (reach 75.08 %); the pre-registration and this verdict
 are in `lens/runs/CON200-S1B-PREDICTION.txt` (local).
+
+## The matched-capacity test came back INCONCLUSIVE, and the honest reading is that the arm overtrained
+
+I ran the 26-slot arm at exactly the parameter count the named-slot question needs (2,560,778 parameters, d=302,
+43 concepts defined and 26 kept) for the full 30 epochs, on the same windows and the same recipe as the density
+arm, minus the density budget that the A/B probe had shown costs 13 points by epoch 1. The two readings were fixed
+before the first launch and were not touched afterwards: capacity explains the effect at >= 61.0% by-position
+accuracy, the named slots carry it at <= 57.5%, and everything between is INCONCLUSIVE.
+
+It landed on **57.60% by-position (eval n=5,979)**. That is 0.10 points above the lower boundary, which is run-to-run
+noise, not a verdict: **the test did not separate the two explanations**, and I am not going to call it for either
+side. Concept fidelity at that endpoint is the strong part: **25 of 26 named concepts pass their AUROC audit**
+(0.62 to 0.99, coverage 100.00%); the one FAIL is `contains_profanity`, which has support 0.0054 and never
+produced a scored audit - too rare to measure in this corpus, not a mislabelled neuron.
+
+The part worth keeping is the trajectory. Over the last four epochs held-out perplexity rose **126.47 -> 158.98
+(+25.7%)** and validation perplexity **506.77 -> 667.50 (+31.7%)** while accuracy wandered 56.90 -> 58.09 -> 57.60%.
+So epoch 30 is a divergence point: this recipe's "more epochs" lever is spent, and the next run of it needs a
+stopping rule rather than a longer schedule. The earlier "READING B - 13.13%" line from this cohort is void - that
+arm was SIGTERM'd at epoch 6 of 30 and was not the capacity control.
+
+Full table, the contaminated-arm explanation and the reproduce steps: `docs/history/WIDE-MATCHED-CLEAN.md`.
+The raw log is a local run artifact (`lens/runs/` is gitignored), so every number above is quoted from it here
+rather than left as an unopenable path.
