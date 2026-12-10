@@ -52,3 +52,58 @@ weights trained from ep0 - has not been run and is not funded without his approv
 
 Sources: `lens/runs/chat/denscon200_s1b_history.jsonl`, `denscon200_s1_history.jsonl`,
 `lens/runs/chat/DENSITY-CONCEPTS200-S1B-LOG.txt`, `lens/runs/CON200-S1B-TRAJECTORY.md`.
+
+
+---
+
+# Seed 1: the coverage gain replicates at the registered epoch (2026-12-10 16:10)
+
+The section above binds to one seed. The matched seed-1 pair was pre-registered in
+`lens/runs/CON200-S1B-PREDICTION.txt` before it launched, with the test placed at **ep16** (not ep30) and a
+binary rule: keep the sentence only if the sign repeats **and** |delta| >= 2.00; otherwise withdraw it
+rather than soften it to a "trend".
+
+Both arms have printed ep16 (`val_asst_acc`, by position, n = 5,979):
+
+| seed | S1b (no coverage) | S1 (coverage) | delta |
+|------|------------------:|--------------:|------:|
+| 0 | 22.73 | 26.96 | -4.23 |
+| 1 | 27.01 | 29.80 | -2.79 |
+
+Gate scored: sign repeats (coverage ahead in both seeds), and 2.79 >= 2.00. **Sentence kept.** What changes
+is precision: **+4.23 was a single-seed number and is now the upper end of a two-seed range, +2.79 to
++4.23.** The claim itself does not widen - coverage forcing present from step 0 helps, and switching it on at
+ep13 costs -5.48.
+
+Step-0 guards, read from the logs of this pair:
+
+    S1b seed 1   nnz 8400, in-degree 1.3427, reach 4697/6256 = 75.08 %  (no coverage forcing), held fixed
+    S1  seed 1   nnz 8400, in-degree 1.3427, reach 6256/6256 = 100.00 %
+
+The no-coverage flag took in both seeds (reach is not 100 %), so the arm measures the intended contrast. P4
+asked for 73-75 %; 75.08 % is 0.08 outside that printed band, which is rounding, and P4's actual falsifier -
+the no-coverage arm printing 100 % - did not fire.
+
+## What this seed does NOT establish
+
+- ep30 is not in hand for either seed-1 arm. At write time the coverage arm was at **ep17 of 30**
+  (30.01 % at ep17), so no ep30 statement is made here for seed 1.
+- The 3.53-point seed offset between the two NO-coverage arms at ep9 (seed 1 above seed 0) coexists with the
+  coverage effect; it does not cancel it, and two seeds are still not a distribution. What the replicate rules
+  out is the specific reading that the seed-0 4.23 was noise, which is exactly what the earlier interim note
+  (`CON200-S1B-PREDICTION.txt`, 14:35) had started to suggest.
+- The mask-birth-weight hypothesis (mask picked from random-init weights) remains untested and still needs the
+  arm that swaps only that.
+
+## Reproducing the two numbers in this document
+
+The history files are local run artifacts and are not tracked in git (`.gitignore` excludes `lens/runs/`).
+Each is JSONL with one object per epoch carrying `epoch` and `val_asst_acc` (fraction); the ep16 rows are:
+
+    lens/runs/chat/denscon200_s1_seed1_history.jsonl   epoch 16  val_asst_acc 0.2980
+    lens/runs/chat/denscon200_s1b_seed1_history.jsonl  epoch 16  val_asst_acc 0.2701
+    lens/runs/chat/denscon200_s1_history.jsonl         epoch 16  val_asst_acc 0.2696
+    lens/runs/chat/denscon200_s1b_history.jsonl        epoch 16  val_asst_acc 0.2273
+
+Produced by `lens/scripts/run_con200_seed1_pair.sh` calling
+`lens/runs/_tmp/train_chat_prefix3_density.py` with the recipe recorded in the pre-registration.

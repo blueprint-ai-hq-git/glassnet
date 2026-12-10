@@ -11424,3 +11424,43 @@ perplexity and the accuracy point opposite ways on the same checkpoint, which is
 
 `docs/history/CON200-S1B-FINAL.md`, `lens/runs/chat/denscon200_s1b_history.jsonl`,
 `lens/runs/chat/denscon200_s1_history.jsonl`, `lens/runs/chat/DENSITY-CONCEPTS200-S1B-LOG.txt`.
+
+## The coverage gain replicates on a second seed: +2.79 at ep16, so the claim now stands on two seeds (2026-12-10 16:10)
+
+The 12:50 section below rests on one seed per arm and bound itself to a pre-registered test in
+`lens/runs/CON200-S1B-PREDICTION.txt` (seed-1 addendum): keep the sentence only if the sign repeats **and**
+|delta| at ep16 is >= 2.00, otherwise withdraw it from this page rather than soften it. Both arms of that
+matched pair have now printed ep16, so the test can be scored without waiting for ep30:
+
+```
+val_asst_acc (by position, n=5,979), from scratch, identical data/steps, one flag different
+  seed 0   S1b no coverage 22.73   S1 coverage 26.96   delta  -4.23   [ep16, complete 30 ep]
+  seed 1   S1b no coverage 27.01   S1 coverage 29.80   delta  -2.79   [ep16 printed; this arm is at ep17 of 30]
+```
+
+Sign repeats (coverage ahead in both seeds) and |delta| = 2.79 clears the 2.00 floor, so **the sentence is
+kept: removing the coverage forcing costs accuracy, i.e. coverage present from step 0 is helping.** What
+changes is the magnitude: **+4.23 was a single-seed reading and is now the top of a two-seed range
++2.79 to +4.23**, not a constant. The narrow claim stands exactly as written - harmful switched on at ep13
+(-5.48), helpful when present from step 0 - and neither seed supports a bigger effect than that.
+
+Step-0 guards read this run, in the logs:
+`S1b seed 1 -> nnz 8400, in-degree 1.3427, reach 4697/6256 = 75.08 % (NO coverage forcing), held fixed`;
+`S1 seed 1 -> nnz 8400, in-degree 1.3427, reach 6256/6256 = 100.00 %`. The no-coverage flag took in both
+seeds (not 100 %), so the contrast is the one intended; 75.08 sits 0.08 outside the 73-75 % band printed in
+P4, which is a rounding band and not the falsifier (the falsifier was "prints 100 %").
+
+Not yet known, and not claimed: seed 1's ep30 endpoints, and whether the seed-1 no-coverage arm (27.01 at ep16)
+stays 3.5 above seed 0's (22.73) - both arms' final numbers land when `lens/scripts/run_con200_seed1_pair.sh`
+finishes the coverage arm (epoch 17 of 30 running now). The trap this section avoids is the one the earlier
+interim notes were circling: a 3.53 seed offset between the no-coverage arms coexists with the coverage effect
+and does not cancel it.
+
+Written up with the reproduce steps in `docs/history/CON200-S1B-FINAL.md` (seed-1 section). The four history
+files it reads are local run artifacts (`.gitignore` excludes `lens/runs/`), so the ep16 rows are quoted in
+that document rather than left as an unopenable path: `denscon200_s1_seed1_history.jsonl` (0.2980),
+`denscon200_s1b_seed1_history.jsonl` (0.2701), `denscon200_s1_history.jsonl` (0.2696),
+`denscon200_s1b_history.jsonl` (0.2273). Step-0 guards are in
+`lens/runs/chat/DENSITY-CONCEPTS200-S1-SEED1-LOG.txt` (reach 100.00 %) and
+`lens/runs/chat/DENSITY-CONCEPTS200-S1B-SEED1-LOG.txt` (reach 75.08 %); the pre-registration and this verdict
+are in `lens/runs/CON200-S1B-PREDICTION.txt` (local).
