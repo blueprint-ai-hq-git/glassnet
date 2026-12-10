@@ -11435,7 +11435,7 @@ matched pair have now printed ep16, so the test can be scored without waiting fo
 ```
 val_asst_acc (by position, n=5,979), from scratch, identical data/steps, one flag different
   seed 0   S1b no coverage 22.73   S1 coverage 26.96   delta  -4.23   [ep16, complete 30 ep]
-  seed 1   S1b no coverage 27.01   S1 coverage 29.80   delta  -2.79   [ep16 printed; this arm is at ep17 of 30]
+  seed 1   S1b no coverage 27.01   S1 coverage 29.80   delta  -2.79   [ep16, complete 30 ep]
 ```
 
 Sign repeats (coverage ahead in both seeds) and |delta| = 2.79 clears the 2.00 floor, so **the sentence is
@@ -11455,6 +11455,19 @@ stays 3.5 above seed 0's (22.73) - both arms' final numbers land when `lens/scri
 finishes the coverage arm (epoch 17 of 30 running now). The trap this section avoids is the one the earlier
 interim notes were circling: a 3.53 seed offset between the no-coverage arms coexists with the coverage effect
 and does not cancel it.
+
+**Both arms have now finished all 30 epochs** (`exit=0` at 14:52:31 and 16:56:47 on 2026-12-10), so the ep30
+endpoints are no longer open and the answer to the question above is yes, the offset persists:
+
+```
+ep30   seed 0   S1b 24.40 (ppl 430.1)   S1 29.90 (ppl 994.2)   delta +5.50
+       seed 1   S1b 27.23 (ppl 363.2)   S1 30.61 (ppl 401.0)   delta +3.38
+       two-seed mean delta at ep30: +4.44;  at the registered ep16: +3.51 (4.23 / 2.79)
+```
+
+So the two seeds give +2.79..+4.23 at ep16 and +3.38..+5.50 at ep30: the effect does not decay with the longer
+run, and the seed-1 no-coverage arm stays 3.49 above seed 0's at ep16 (27.01 against 22.73) without closing the
+coverage gap. Two seeds is a range, not a mean with a spread - a third seed is what would make it the latter.
 
 Written up with the reproduce steps in `docs/history/CON200-S1B-FINAL.md` (seed-1 section). The four history
 files it reads are local run artifacts (`.gitignore` excludes `lens/runs/`), so the ep16 rows are quoted in
