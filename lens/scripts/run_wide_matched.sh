@@ -10,12 +10,21 @@
 #   READING B (the extra named slots carry it): matched 26-slot <= 57.5%
 #   else INCONCLUSIVE between. A verdict is refused unless the achieved parameter count lands within
 #   1% of the 42-slot target - the gate is enforced below, before the arm is allowed to start.
+# CORRECTION 2026-12-10 17:2x, measured: the first dry-run REFUSED at 2,842,213 params (+11.08%) and the
+# reason was NOT d. Two separate faults, both fixed here:
+#   (1) TC_CONCEPTS was chat_concepts_wide_all (K=42, the 42-slot arm) - so the "26-slot" arm would have
+#       been a 42-slot arm at d=302, no capacity match at all. The 26-slot arm is chat_concepts_wide
+#       (2,196,458 params at d=256, lens/runs/chat/CHAT30-LOG.txt:165).
+#   (2) the probe trained 1 epoch on --max-windows 640, and the concept support floor is computed over the
+#       training windows, so the probe built K=37 instead of the arm's K. A cheap probe now runs
+#       --epochs 0 on the REAL window set: it builds the net and prints params without training (~22 s),
+#       and the gate also asserts K=26 so a filtered concept set cannot slip through.
 set -u
 ROOT="/run/media/yahya/HARD DISK 4/GlassNet"
 cd "$ROOT" || exit 2
 unset PYTHONPATH PYTHONHOME TC_CONCEPTS
 export PYTHONPATH="$ROOT:$ROOT/lens/scripts:$ROOT/lens/runs/_tmp"
-export TC_CONCEPTS=chat_concepts_wide_all
+export TC_CONCEPTS=chat_concepts_wide
 export OMP_NUM_THREADS=3 MKL_NUM_THREADS=3 OPENBLAS_NUM_THREADS=3
 export CHAT_DATA_DIR="$ROOT/data/chat/prepared_bpe"
 PY="$ROOT/.venv-gpu/bin/python3"; [ -x "$PY" ] || PY=python3
@@ -28,17 +37,23 @@ PROBE="$ROOT/lens/runs/_tmp/_widematched_probe.log"
 TRAIN="$ROOT/lens/runs/_tmp/train_chat_prefix3_density.py"
 COMMON="--d 302 --window 64 --batch 32 --assistant-only --opt relgrad --opt-lr 0.4 --max-windows 400000 --lam-concept 0.6 --seed 0 --density-topk-concepts 26"
 
-# --- GATE 1: can this machine's trainer even build the 26-slot arm at d=302, and at what cost? ----
-# A one-epoch probe (same code path, throwaway --out) prints "model: N params". Nothing is trained
-# for a real epoch, so a shape/argument problem costs ~1 minute instead of an hour-long dead arm.
+# --- GATE 1: can this machine's trainer build the 26-slot arm at d=302, at the right size? ---------
+# --epochs 0 builds the net on the arm's REAL window set and stops before training (~22 s measured), so
+# the parameter count and K are the ones the 30-epoch arm would carry. Training a truncated probe would
+# re-derive the concept support floor from 640 windows and report a different K (measured: 37 vs 42).
 mkdir -p "$ROOT/lens/runs/_tmp"
 : > "$PROBE"
-nice -n 19 ionice -c 3 "$PY" "$TRAIN" $COMMON --epochs 1 --max-windows 640 \
+nice -n 19 ionice -c 3 "$PY" "$TRAIN" $COMMON --epochs 0 \
     --out "$ROOT/lens/runs/_tmp/_widematched_probe" >> "$PROBE" 2>&1
 PROBE_RC=$?
 GOT=$(grep -o 'model: [0-9,]* params' "$PROBE" | head -1 | tr -dc '0-9')
+GOTK=$(grep -o 'K=[0-9]*' "$PROBE" | head -1 | tr -dc '0-9')
 if [ -z "${GOT:-}" ]; then
   echo "REFUSING: probe printed no parameter count (exit $PROBE_RC) - see $PROBE" | tee -a "$LOG"
+  exit 4
+fi
+if [ "${GOTK:-0}" != "26" ]; then
+  echo "REFUSING: probe built K=${GOTK:-?} concepts, not the 26 the control must hold - see $PROBE" | tee -a "$LOG"
   exit 4
 fi
 python3 - "$GOT" "$TARGET" <<'EOF'
