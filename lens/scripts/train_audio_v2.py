@@ -28,12 +28,13 @@ sys.path.insert(0, os.path.join(PROJ, "lens", "scripts"))
 from lens import tensor as T       # noqa: E402
 from lens import backend as B      # noqa: E402
 from lens.audio import AudioNet, save  # noqa: E402
+from lens.chat import train_xray  # noqa: E402   the Training X-Ray hook (owner rule: not just a loss number)
 
 CACHE = os.path.join(PROJ, "data", "audio", "audio_v1.npz")
 META = os.path.join(PROJ, "data", "audio", "audio_v1_meta.json")
 OUT = os.path.join(PROJ, "lens", "runs", "audio")
 SEED = 0
-EPOCHS = 20
+EPOCHS = int(os.environ.get("AUDIO_EPOCHS", "20"))
 BATCH = 128
 LR = 0.2
 BAR = 0.65          # own-AUROC bar (same number the video line uses)
@@ -174,6 +175,16 @@ def main():
         opt.lr = lr_ep
         hist.append({"epoch": ep, "train_loss": round(tl / tn, 4), "val_concept_acc": round(acc, 4)})
         print("  ep%02d loss %.4f val concept-acc %.4f" % (ep, tl / tn, acc))
+        # TRAINING X-RAY: how the model chose its path and reacted to a probe batch, per epoch
+        probe = rng.choice(len(tr), size=BATCH, replace=False)
+        ph = B.to_cpu(net.forward(T.Tensor(B.to_dev(X[tr[probe]])))[1].data)
+        fired = (ph > 0.5).sum(axis=0)
+        reaction = "probe batch: concepts fired %s of 9" % (int((fired > BATCH // 2).sum()))
+        concept_stats = [{"concept": names[c], "probe_fires": int(fired[c]),
+                          "act_mean": round(float(ph[:, c].mean()), 4),
+                          "act_std": round(float(ph[:, c].std()), 4)} for c in range(K)]
+        train_xray(os.path.join(OUT, "AUDIO-V2-TRAINING-XRAY.jsonl"), ep,
+                   {"loss": round(tl / tn, 4), "lr": lr_ep, "val_concept_acc": round(acc, 4)}, concept_stats)
 
     # --- strict audit on VAL: own-AUROC + own-|corr| vs best-other-|corr| ---
     Yl = np.corrcoef(np.column_stack([vh, Y[va]]), rowvar=False)[:K, K:]

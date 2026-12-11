@@ -4,7 +4,7 @@
  "input_mode": "pair",
  "gradcheck_err": 0.0,
  "lr": 40.0,
- "epochs": 20,
+ "epochs": 60,
  "train_sums": 20000,
  "heldout_sums": 4000,
  "exact_4digit_accuracy": 1.0,

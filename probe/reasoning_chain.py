@@ -221,6 +221,14 @@ def main():
           % ("".join(map(str, ar[0][::-1])), "".join(map(str, br[0][::-1])), truth_sum, chained,
              "" if chained == truth_sum else "  <-- MISMATCH"))
 
+    # CHECKPOINT (2026-12-11): the chat interface (lens/chat.py) loads these weights instead of retraining -
+    # nothing here changed numerically; this just makes the trained chain reloadable.
+    np.savez(os.path.join(OUT, "REASONING-CHAIN-%s.npz" % INPUT_MODE),
+             **{f"step{i}_W": L.out.W.data for i, L in enumerate(learners)},
+             **{f"step{i}_b": L.out.b.data for i, L in enumerate(learners)},
+             input_mode=INPUT_MODE)
+    print("saved checkpoint probe/runs/REASONING-CHAIN-%s.npz" % INPUT_MODE)
+
     res = {"arm": "reasoning_chain", "design": "four named step learners, no hidden layer", "input_mode": INPUT_MODE,
            "gradcheck_err": gerr, "lr": lr, "epochs": epochs, "train_sums": n_tr, "heldout_sums": n_va,
            "exact_4digit_accuracy": exact,
