@@ -1,0 +1,53 @@
+{
+ "arm": "reasoning_transparency",
+ "task": "add two 4-digit numbers digit by digit (4 named reasoning steps)",
+ "gradcheck_err": 2.1925543012393198e-08,
+ "train_sums": 4000,
+ "heldout_sums": 1500,
+ "names_established": "0/4",
+ "concepts": [
+  {
+   "concept": "produces_carry_step0",
+   "step": 0,
+   "support": 0.43,
+   "own_auroc": 0.5096,
+   "best_other": "produces_carry_step1",
+   "best_other_auroc": 0.4962,
+   "margin": 0.0134,
+   "established": false
+  },
+  {
+   "concept": "produces_carry_step1",
+   "step": 1,
+   "support": 0.49866666666666665,
+   "own_auroc": 0.4962,
+   "best_other": "produces_carry_step0",
+   "best_other_auroc": 0.5095,
+   "margin": -0.0133,
+   "established": false
+  },
+  {
+   "concept": "produces_carry_step2",
+   "step": 2,
+   "support": 0.496,
+   "own_auroc": 0.5819,
+   "best_other": "produces_carry_step3",
+   "best_other_auroc": 0.5632,
+   "margin": 0.0187,
+   "established": false
+  },
+  {
+   "concept": "produces_carry_step3",
+   "step": 3,
+   "support": 0.5046666666666667,
+   "own_auroc": 0.5633,
+   "best_other": "produces_carry_step2",
+   "best_other_auroc": 0.5795,
+   "margin": -0.0162,
+   "established": false
+  }
+ ],
+ "numbers": {
+  "src": "generated in-process from a seed; nothing downloaded"
+ }
+}
