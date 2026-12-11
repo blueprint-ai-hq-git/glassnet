@@ -1,5 +1,7 @@
 # Real-video cross-domain benchmark: works on its own domain, collapses outside it
 
+> **CORRECTION, later the same day (ten seeds): item 3 below is a seed-0 figure.** Over seeds 0-9 the shipped model passes the conditional audit on 6.3 of 8 names (5 to 7 depending on the seed), and has_vertical_edges and has_motion average 0.754 and 0.701 conditional AUROC. See VIDEO-NAMES-TEN-SEEDS.md.
+
 **Date:** 2026-12-11 · **Scripts:** `lens/scripts/fetch_real_video.py`, `lens/scripts/bench_real_video.py` ·
 **Logs:** `lens/runs/video/REAL-BENCH-LOG.txt`, `REAL-VIDEO-BENCHMARK.json`, `REAL-VIDEO-BENCHMARK-perdomain.json`
 

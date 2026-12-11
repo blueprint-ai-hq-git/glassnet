@@ -1,5 +1,7 @@
 # Front-end non-linearity: one ReLU buys a name, costs three accuracy points
 
+> **CORRECTION, later the same day (ten paired seeds): the headline of this page does not hold.** The 0.628 -> 0.690 gain on has_motion is one seed against one seed: over seeds 0-9 the linear front-end averages 0.701 (sd 0.072) and the ReLU arm 0.679 (sd 0.093), a paired difference of -0.022 (standard error 0.020), lower in 7 of 10 seeds. The accuracy cost is real but is 1.19 points (standard error 0.50), not 3.07. See VIDEO-NAMES-TEN-SEEDS.md.
+
 **Date:** 2026-12-11 · **Change:** one variable (`patch_relu`, a flag that existed in the code and had never been run) ·
 **Logs:** `lens/runs/video/REAL-BENCH-PRELU-LOG.txt`, `REAL-VIDEO-BENCHMARK-perdomain-prelu.json`
 
