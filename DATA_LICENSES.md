@@ -314,3 +314,36 @@ without a lawyer; the original rights chain is noted where it matters.
 - **ESK_action_recognition** (HF, CC BY 4.0): the hosted material is poses/features plus checkpoints, not raw video; revisit only if a pose-based arm is wanted.
 
 **Status: BLOCKED on his approval of a download** (Indoor Action Dataset). No video data has been fetched and no disk space committed.
+
+## VIDEO TRACK - fetched 2026-12-11, for the cross-domain benchmark
+
+The owner asked for training videos from online datasets, then a benchmark on the videos already on this computer plus another
+dataset. Two sources were fetched, both tagged CC BY 4.0, both recorded here **with their upstream provenance stated** rather
+than hidden behind the tag:
+
+| Dataset | Licence (as stated by the host) | Verdict | Used for |
+|---|---|---|---|
+| `Lozumi/FineGym-skeleton` (RGB subactions) | CC BY 4.0 | ALLOWED, provenance noted | 200 training clips + 40 held-out clips (real gymnasts, 1280x720, 0.1-0.8 MB each) |
+| `WhissleAI/egocentric-activity-sample` | CC BY 4.0 | ALLOWED, provenance noted | 3 clips as a second-domain TEST set (first-person household video, 540p) |
+
+**Provenance, stated plainly:**
+- FineGym was originally assembled from YouTube gymnastics footage. The HF release of the RGB subactions is tagged
+  **CC BY 4.0 by its maintainers**, and that tag is what this project relies on. It is recorded here as a *maintainer-stated*
+  licence, not as a cleared rights chain, because I cannot verify the upstream video rights myself. Attribution: FineGym
+  (Shao et al., CVPR 2020) and the `Lozumi/FineGym-skeleton` mirror.
+- The egocentric sample's card states CC BY 4.0 and says its clips are derived from two other Hugging Face datasets
+  (`HoyerChou/EgocentricVideos`, `TrainThemAI/POV-Egocentric-Video-Robotics-FHD-Samples`). Same caveat: maintainer-stated.
+
+**Still skipped on licence, unchanged:** UCF101 (no licence stated; third-party YouTube), Kinetics-400/700 (YouTube; a mirror
+cannot relicense), Something-Something v2 (Qualcomm research-only agreement, not on the allowed list), Charades (non-commercial,
+no redistribution), Wikipedia text (CC BY-SA, share-alike not allowed).
+
+**Skipped on size, not licence:** `thanhhff/MultiSensor-Home1` (CC BY 4.0) is distributed only as a **3.5 GB zip**, which buys
+nothing over 240 individual clips for this benchmark. Revisit if a labelled home-action corpus is wanted - and the **Indoor
+Action Dataset** above remains the better next step for *labelled* actions.
+
+**No YouTube scraping**: random YouTube videos are not usable here - the licence is the uploader's, the terms forbid scraping,
+and the project rule is safe-licensed data only. The openly licensed alternative is exactly what was downloaded instead.
+
+Files: `data/video_real/` (15-50 MB total, `MANIFEST.json` records every file, its source path, byte size and dataset).
+

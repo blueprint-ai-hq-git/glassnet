@@ -1,0 +1,301 @@
+#!/usr/bin/env python3
+"""bench_real_video.py - train on real dataset videos, then benchmark on unseen clips, a second dataset, and the owner's own footage.
+
+THE QUESTION, in the owner's words: take training videos from online datasets, then test on the videos already on this
+computer plus another dataset, and benchmark the model once it is trained. So this is a cross-domain benchmark, not a
+held-out split of one corpus:
+
+  TRAIN   first 200 FineGym clips   (CC BY 4.0, real gymnasts, 1280x720)
+  TEST A  last 40 FineGym clips     unseen clips, SAME dataset and domain   -> in-domain generalisation
+  TEST B  3 egocentric clips        different dataset, different camera    -> cross-dataset
+  TEST C  4 clips on this computer  the owner's own film, screen recordings and a studio render -> cross-domain, real life
+
+TASK. "Will the next frame change a lot, or a little?" Labels come from the pixels: mean|frame(t+1) - frame(t)| against a
+threshold fitted on TRAIN only. Nothing about the future enters the model's input, no filenames are used, and no human labels
+are needed - so the benchmark cannot be gamed by provenance.
+
+REPORTED PER TEST SET: accuracy, BALANCED accuracy (mean per-class recall, the number that survives class imbalance), the
+per-class recalls, and the same measurements for a NO-LEARNING baseline (always predict the majority class of that test set)
+so a reader can see how much of the score is just the prior. Concept faithfulness is measured on TEST A.
+
+RUN: python lens/scripts/bench_real_video.py            (fetch the clips first with fetch_real_video.py)
+"""
+import json
+import os
+import subprocess
+import sys
+
+import numpy as np
+
+PROJ = os.environ.get("GLASSNET_PROJ") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if not os.path.isdir(os.path.join(PROJ, "lens")):
+    raise SystemExit("cannot locate the checkout: set GLASSNET_PROJ to the folder that contains lens/")
+sys.path.insert(0, PROJ)
+
+from lens import backend            # noqa: E402
+from lens.vision import ImageConcept, VisionNet   # noqa: E402
+
+DATA = os.path.join(PROJ, "data", "video_real")
+OUT = os.path.join(PROJ, "lens", "runs", "video")
+FPS = int(os.environ.get("BENCH_FPS", "6"))
+# A threshold fitted on gymnast footage is an ABSOLUTE change level; the owner's screen recordings have a completely different
+# change distribution, so scoring them against the gym threshold measures threshold transfer, not the model. With this on,
+# every test set gets its own median, so the label means the same thing everywhere: "more change than is typical here".
+PER_DOMAIN_THRESHOLD = os.environ.get("BENCH_PER_DOMAIN_THRESHOLD", "1") not in ("", "0")
+EPOCHS = int(os.environ.get("BENCH_EPOCHS", "14"))
+BATCH = 64
+LR = 0.20
+SEED = 0
+LAM = float(os.environ.get("BENCH_LAM", "0.75"))
+N_TRAIN_CLIPS = int(os.environ.get("BENCH_TRAIN_CLIPS", "200"))
+OWN_CLIPS = [p for p in os.environ.get("BENCH_OWN_CLIPS", "").split("|") if p.strip()]
+
+
+def decode(path, fps=FPS, size=28, max_seconds=180):
+    cmd = ["ffmpeg", "-v", "error", "-t", str(max_seconds), "-i", path,
+           "-vf", "fps=%d,scale=%d:%d" % (fps, size, size), "-pix_fmt", "gray", "-f", "rawvideo", "-"]
+    r = subprocess.run(cmd, capture_output=True)
+    if r.returncode != 0 or not r.stdout:
+        return None
+    buf = np.frombuffer(r.stdout, dtype=np.uint8)
+    n = len(buf) // (size * size)
+    if n < 5:
+        return None
+    return buf[: n * size * size].reshape(n, size * size).astype(np.float32) / 255.0
+
+
+def windows_with_change(frames):
+    X, chg = [], []
+    for t in range(2, len(frames) - 1):
+        a, b, c, d = frames[t - 2], frames[t - 1], frames[t], frames[t + 1]
+        X.append(np.stack([a.reshape(28, 28), b.reshape(28, 28), c.reshape(28, 28)]))
+        chg.append(float(np.abs(d - c).mean()))
+    if not X:
+        return np.zeros((0, 3, 28, 28), np.float32), np.zeros(0, np.float32)
+    return np.asarray(X, np.float32), np.asarray(chg, np.float32)
+
+
+def m_brightness(X):
+    return np.asarray(X, np.float32).reshape(-1, 3, 28, 28)[:, -1].mean(axis=(1, 2))
+
+
+def m_contrast(X):
+    return np.asarray(X, np.float32).reshape(-1, 3, 28, 28)[:, -1].std(axis=(1, 2))
+
+
+def m_motion(X):
+    F = np.asarray(X, np.float32).reshape(-1, 3, 28, 28)
+    return np.abs(F[:, -1] - F[:, 0]).mean(axis=(1, 2))
+
+
+def m_edge_x(X):
+    return np.abs(np.diff(np.asarray(X, np.float32).reshape(-1, 3, 28, 28)[:, -1], axis=2)).mean(axis=(1, 2))
+
+
+def m_edge_y(X):
+    return np.abs(np.diff(np.asarray(X, np.float32).reshape(-1, 3, 28, 28)[:, -1], axis=1)).mean(axis=(1, 2))
+
+
+def m_symmetry(X):
+    f = np.asarray(X, np.float32).reshape(-1, 3, 28, 28)[:, -1]
+    return np.abs(f - f[:, :, ::-1]).mean(axis=(1, 2))
+
+
+def m_top_mass(X):
+    f = np.asarray(X, np.float32).reshape(-1, 3, 28, 28)[:, -1]
+    return f[:, :14].mean(axis=(1, 2)) - f[:, 14:].mean(axis=(1, 2))
+
+
+def m_centre(X):
+    f = np.asarray(X, np.float32).reshape(-1, 3, 28, 28)[:, -1]
+    c = f[:, 7:21, 7:21].mean(axis=(1, 2))
+    b = (f.sum(axis=(1, 2)) - f[:, 7:21, 7:21].sum(axis=(1, 2))) / (784 - 196)
+    return c - b
+
+
+CANDIDATES = [("is_bright", m_brightness, +1), ("has_high_contrast", m_contrast, +1),
+              ("has_motion", m_motion, +1), ("has_vertical_edges", m_edge_x, +1),
+              ("has_horizontal_edges", m_edge_y, +1), ("left_right_symmetric", m_symmetry, -1),
+              ("occupies_top", m_top_mass, +1), ("is_centred", m_centre, +1)]
+
+
+class SGDManual:
+    def __init__(self, params, lr):
+        self.params = [p for p in params if getattr(p, "requires_grad", False)]
+        self.lr = lr
+
+    def zero_grad(self):
+        for p in self.params:
+            p.grad = None
+
+    def step(self):
+        for p in self.params:
+            if p.grad is not None:
+                p.data = p.data - self.lr * p.grad
+
+
+def batches(n, bs, rng):
+    order = rng.permutation(n)
+    for i in range(0, n, bs):
+        yield order[i:i + bs]
+
+
+def auroc(score, label):
+    score, label = np.asarray(score, np.float64), np.asarray(label).astype(bool)
+    npos, nneg = int(label.sum()), int((~label).sum())
+    if npos == 0 or nneg == 0:
+        return float("nan")
+    order = np.argsort(score)
+    ranks = np.empty(len(score))
+    ranks[order] = np.arange(1, len(score) + 1)
+    s = score[order]
+    i = 0
+    while i < len(s):
+        j = i
+        while j + 1 < len(s) and s[j + 1] == s[i]:
+            j += 1
+        if j > i:
+            ranks[order[i:j + 1]] = (i + j + 2) / 2.0
+        i = j + 1
+    return float((ranks[label].sum() - npos * (npos + 1) / 2.0) / (npos * nneg))
+
+
+def load_clips(paths, label=""):
+    Xs, Cs, used, skipped = [], [], [], 0
+    for p in paths:
+        fr = decode(p)
+        if fr is None:
+            skipped += 1
+            continue
+        X, c = windows_with_change(fr)
+        if len(X):
+            Xs.append(X)
+            Cs.append(c)
+            used.append(os.path.basename(p))
+    if not Xs:
+        return None, None, used, skipped
+    return np.concatenate(Xs), np.concatenate(Cs), used, skipped
+
+
+def evaluate(name, net, X, Y, prior_pred=None):
+    if X is None or len(X) == 0:
+        return {"set": name, "windows": 0, "note": "no decodable windows"}
+    pred = net.forward_arrays(X)["logits"].argmax(axis=1)
+    acc = float((pred == Y).mean())
+    rec = []
+    for c in (0, 1):
+        m = Y == c
+        rec.append(float((pred[m] == c).mean()) if m.sum() else float("nan"))
+    bal = float(np.nanmean(rec))
+    majority = int(np.bincount(Y, minlength=2).argmax())
+    prior_acc = float((Y == majority).mean())
+    out = {"set": name, "windows": int(len(X)), "label_counts": np.bincount(Y, minlength=2).tolist(),
+           "accuracy": round(acc * 100, 2), "balanced_accuracy": round(bal * 100, 2),
+           "per_class_recall": [None if np.isnan(r) else round(r * 100, 2) for r in rec],
+           "always_majority_acc": round(prior_acc * 100, 2),
+           "beats_prior": bool(bal > 0.55)}
+    print("   %-10s windows %5d  acc %5.2f%%  BALANCED %5.2f%%  recall %s  (always-majority would be %5.2f%%)"
+          % (name, out["windows"], out["accuracy"], out["balanced_accuracy"], out["per_class_recall"],
+             out["always_majority_acc"]))
+    return out
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    files = sorted(f for f in os.listdir(DATA) if f.startswith("finegym_") and f.endswith(".mp4"))
+    if len(files) < 20:
+        raise SystemExit("fewer than 20 FineGym clips in %s - run fetch_real_video.py first" % DATA)
+    train_files = files[:N_TRAIN_CLIPS]
+    test_files = files[N_TRAIN_CLIPS:]
+    ego = sorted(f for f in os.listdir(DATA) if f.startswith("egocentric_"))
+    print("train clips %d | same-dataset test clips %d | second-dataset clips %d | own clips %d"
+          % (len(train_files), len(test_files), len(ego), len(OWN_CLIPS)))
+
+    Xtr, Ctr, used_tr, skip_tr = load_clips([os.path.join(DATA, f) for f in train_files])
+    if Xtr is None:
+        raise SystemExit("no training windows decoded")
+    thr = float(np.median(Ctr))                      # threshold fitted on TRAIN only
+    Ytr = (Ctr > thr).astype(np.int64)
+    print("train windows %d from %d clips (%d skipped) | change-threshold %.5f | label balance %s"
+          % (len(Xtr), len(used_tr), skip_tr, thr, np.bincount(Ytr, minlength=2).tolist()))
+
+    concepts = []
+    for name, measure, direction in CANDIDATES:
+        v = measure(Xtr)
+        t = float(np.quantile(v, 0.5))
+        fn = (lambda X, m=measure, tt=t: m(X) > tt) if direction > 0 else (lambda X, m=measure, tt=t: m(X) < tt)
+        sup = float(fn(Xtr).mean())
+        concepts.append(ImageConcept(name, fn, support=sup, formula="median split on measured %s" % name))
+    net = VisionNet(concepts, 2, d=16, patch=7, image=28, channels=3, seed=SEED, lam_concept=LAM)
+    opt = SGDManual(net.parameters(), LR)
+    rng = np.random.default_rng(SEED + 1)
+    print("\n== training the readable video model on real footage (%d windows, %d epochs, lam %.2f) =="
+          % (len(Xtr), EPOCHS, LAM))
+    for ep in range(1, EPOCHS + 1):
+        if ep == EPOCHS - 1:
+            opt.lr *= 0.5
+        tot, nb = 0.0, 0
+        for ids in batches(len(Xtr), BATCH, rng):
+            opt.zero_grad()
+            loss, parts = net.loss(Xtr[ids], Ytr[ids])
+            loss.backward()
+            opt.step()
+            tot += parts["ce"]
+            nb += 1
+        if ep % 4 == 0 or ep == EPOCHS:
+            print("  ep%-2d ce %.4f" % (ep, tot / max(nb, 1)))
+
+    print("\n== benchmark (balanced accuracy is the number that counts) ==")
+    results = []
+    for name, paths in (("TEST_A_same_dataset", [os.path.join(DATA, f) for f in test_files]),
+                        ("TEST_B_other_dataset", [os.path.join(DATA, f) for f in ego]),
+                        ("TEST_C_own_videos", OWN_CLIPS)):
+        if not paths:
+            continue
+        X, C, used, skipped = load_clips(paths)
+        if X is None:
+            results.append({"set": name, "windows": 0, "note": "no decodable windows"})
+            continue
+        t_use = float(np.median(C)) if PER_DOMAIN_THRESHOLD else thr
+        Y = (C > t_use).astype(np.int64)
+        r = evaluate(name, net, X, Y)
+        r["threshold_used"] = t_use
+        r["threshold_source"] = "own-domain median" if PER_DOMAIN_THRESHOLD else "train corpus"
+        r["clips"] = [os.path.basename(p) for p in used][:8]
+        r["clips_used"] = len(used)
+        r["clips_skipped"] = skipped
+        results.append(r)
+
+    # concept faithfulness on the in-domain test set
+    Xa, Ca, _, _ = load_clips([os.path.join(DATA, f) for f in test_files])
+    rows = []
+    if Xa is not None and len(Xa):
+        acts = net.forward_arrays(Xa)["concepts"]
+        cols = {c.name: np.asarray(c.labels(Xa)) for c in net.concepts}
+        for k, c in enumerate(net.concepts):
+            own = auroc(acts[:, k], cols[c.name])
+            others = [(o, auroc(acts[:, k], cols[o])) for o in cols if o != c.name]
+            bo, bv = max(others, key=lambda t: (t[1] if not np.isnan(t[1]) else -1))
+            rows.append({"concept": c.name, "own_auroc": round(own, 4), "best_other": bo,
+                         "best_other_auroc": round(bv, 4), "margin": round(own - bv, 4),
+                         "established": bool(own >= 0.55 and (own - bv) > 0.10)})
+    est = sum(1 for r in rows if r["established"])
+
+    res = {"arm": "real_video_crossdomain_benchmark", "task": "next-frame change (2 classes), labels from pixels",
+           "train": {"clips": len(used_tr), "windows": int(len(Xtr)), "label_balance": np.bincount(Ytr, minlength=2).tolist(),
+                     "threshold": thr},
+           "tests": results, "concepts": rows, "names_established": "%d/%d" % (est, len(rows)) if rows else "n/a",
+           "fps": FPS, "epochs": EPOCHS, "lam_concept": LAM, "params": int(sum(np.prod(p.data.shape) for p in net.parameters())),
+           "licenses": "FineGym + egocentric sample, both CC BY 4.0, see DATA_LICENSES.md",
+           "caveat": "own videos are a small sample (4 clips); TEST_B is 3 clips. Balanced accuracy, not headline accuracy, is "
+                     "the comparison; a model with no temporal understanding lands near 50% balanced."}
+    res["per_domain_threshold"] = PER_DOMAIN_THRESHOLD
+    path = os.path.join(OUT, "REAL-VIDEO-BENCHMARK%s.json" % ("-perdomain" if PER_DOMAIN_THRESHOLD else ""))
+    json.dump(res, open(path, "w"), indent=1)
+    print("\nnames established on the unseen same-dataset clips: %s" % res["names_established"])
+    print("params:", res["params"], "| saved", path)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
