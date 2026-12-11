@@ -218,7 +218,12 @@ def load_clips(paths, label=""):
 
 
 def add_relative_plane(X, spans):
-    """5th input plane = diff / (that clip's own median diff). Uses only pixels of the clip, never labels."""
+    """5th input plane = diff / (that clip's own median diff). Uses only pixels of the clip, never labels.
+
+    OFFLINE-CLIP MODE, NOT CAUSAL STREAMING (owner's note, 2026-12-11): the clip median reads frames from the
+    WHOLE clip, including future ones. Legitimate for batch benchmarks; a live/streaming system must use a
+    causal running median instead, or this plane is label leakage in disguise."""
+
     X = np.asarray(X, np.float32)
     out = np.empty((len(X), 5, 28, 28), np.float32)
     out[:, :4] = X
