@@ -35,7 +35,7 @@ class PatchEmbed:
     instead of 49, and the projection learns from colour.
     """
 
-    def __init__(self, patch=7, d=64, rng=None, image=28, channels=1):
+    def __init__(self, patch=7, d=64, rng=None, image=28, channels=1, name="patch_proj"):
         rng = rng or np.random.default_rng(0)
         self.patch = int(patch)
         self.image = int(image)
@@ -44,7 +44,7 @@ class PatchEmbed:
         self.grid = self.image // self.patch            # 4
         self.P = self.grid * self.grid                  # 16 patches -- matches the text window
         self.patch_dim = self.channels * self.patch * self.patch
-        self.proj = Dense(self.patch_dim, d, rng, name="patch_proj")
+        self.proj = Dense(self.patch_dim, d, rng, name=name)
 
     def patches(self, images):
         """(B, C*784) or (B, C, 28, 28) -> (B, P, patch_dim), row-major grid, pixels in [0,1]."""
@@ -94,7 +94,8 @@ class VisionNet:
     """
 
     def __init__(self, concepts, n_classes, d=64, patch=7, image=28, channels=1, seed=0,
-                 lam_concept=0.3, lam_act=0.0, patch_relu=False, route_concepts=False, lam_decor=0.0):
+                 lam_concept=0.3, lam_act=0.0, patch_relu=False, route_concepts=False, lam_decor=0.0,
+                 patch2=0, d2=16):
         concepts = list(concepts)
         if not concepts:
             raise ValueError("VisionNet needs named concepts; the concept layer IS the architecture.")
@@ -116,7 +117,25 @@ class VisionNet:
         # only one of them. This is the cheapest test of whether the names failure is that linearity.
         self.patch_relu = bool(patch_relu)
         self.P = self.front.P
-        self.concept = Dense(self.P * self.D, self.K, rng, name="concept")
+        # SECOND PATCH PROJECTION at a different scale (off by default -> every old checkpoint is byte-identical).
+        # WHY: the two failing concept names, has_vertical_edges (0.619 conditional AUROC) and has_motion (0.628),
+        # are the ones a SINGLE 7x7 patch projection cannot separate - one shared projection must express both coarse
+        # shading and fine edge structure with the same 49-pixel vocabulary. patch2 cuts the SAME image at a finer
+        # scale (4x4 pixels -> 7x7=49 patches) and projects with its OWN weights, so fine edges get a representation
+        # that does not have to fight the coarse one. ONE variable: front-end only; concept/answer layers untouched.
+        self.patch2 = int(patch2)
+        self.d2 = int(d2)
+        self.front2 = None
+        n_in_front = self.P * self.D
+        if self.patch2 > 0:
+            if self.patch2 == self.front.patch:
+                raise ValueError("patch2 == patch gives a second projection at the SAME scale; it must differ")
+            if image % self.patch2 != 0:
+                raise ValueError("patch2 %d does not divide the %dx%d image" % (self.patch2, image, image))
+            self.front2 = PatchEmbed(patch=self.patch2, d=self.d2, rng=rng, image=image,
+                                     channels=channels, name="patch_proj2")
+            n_in_front += self.front2.P * self.front2.D
+        self.concept = Dense(n_in_front, self.K, rng, name="concept")
         self.answer = Dense(self.K, self.C, rng, name="answer")
 
         # PER-CONCEPT INPUT ROUTING (off by default so every older checkpoint still loads unchanged).
@@ -128,7 +147,7 @@ class VisionNet:
         self.route_concepts = bool(route_concepts)
         self.route_mask = None
         if self.route_concepts:
-            n_in = self.P * self.D
+            n_in = n_in_front
             mask = np.zeros((n_in, self.K), dtype=np.float32)
             for k in range(self.K):
                 lo = (k * n_in) // self.K
@@ -145,7 +164,10 @@ class VisionNet:
         self.lam_decor = float(lam_decor)
 
     def parameters(self):
-        return self.front.parameters() + self.concept.parameters() + self.answer.parameters()
+        ps = self.front.parameters()
+        if self.front2 is not None:
+            ps = ps + self.front2.parameters()
+        return ps + self.concept.parameters() + self.answer.parameters()
 
     def enforce_routing(self):
         """Re-apply the routing mask. Call after every optimizer step, otherwise gradient updates write weights back
@@ -155,6 +177,8 @@ class VisionNet:
 
     def forward(self, images):
         x = self.front(images)                     # (B, P, D) as one Tensor
+        if self.front2 is not None:
+            x = T.concat([x, self.front2(images)], axis=1)
         if self.patch_relu:
             x = T.relu(x)
         h = T.sigmoid(self.concept(x))
@@ -394,6 +418,7 @@ def save_vision(net, path, kind="vision", avocab=None, qvocab=None):
             "patch_relu": bool(getattr(net, "patch_relu", False)),
             "P": net.front.P, "patch": net.front.patch, "image": net.front.image,
             "channels": int(getattr(net.front, "channels", 1)),
+            "patch2": int(getattr(net, "patch2", 0)), "d2": int(getattr(net, "d2", 0)),
             "concepts": [{"name": c.name, "support": c.support,
                           "formula": getattr(c, "formula", ""),
                           "ids": list(getattr(c, "ids", [])),
@@ -520,7 +545,8 @@ def load_vision(path, device="cpu"):
         net = VisionNet(img_c, n_classes=meta["C"], d=meta["D"], patch=meta["patch"],
                         image=meta["image"], channels=meta.get("channels", 1),
                         seed=meta["seed"], lam_concept=meta["lam_concept"],
-                        patch_relu=bool(meta.get("patch_relu", False)))
+                        patch_relu=bool(meta.get("patch_relu", False)),
+                        patch2=int(meta.get("patch2", 0)), d2=int(meta.get("d2", 16)))
     else:
         net = VLNet(img_c, txt_c, q_vocab_size=meta["QV"], answer_vocab_size=meta["V"],
                     caption_len=meta["L"], d=meta["D"], patch=meta["patch"],
