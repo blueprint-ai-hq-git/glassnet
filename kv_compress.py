@@ -46,9 +46,9 @@ def rss_kb():
 def quant4(x):
     """(L,2,d) fp32 -> packed 4-bit uint8 + per-array scale. 4096 B -> ~1 KB."""
     scale = np.abs(x).max() / 7.0 + 1e-12
-    q = np.clip(np.round(x / scale), -7, 7).astype(np.int8) + 8     # values 1..15
+    q = (np.clip(np.round(x / scale), -7, 7).astype(np.int8) + 8).astype(np.uint8)  # 1..15, unsigned BEFORE the shift
     packed = (q[..., 0::2] << 4) | (q[..., 1::2] & 0xF)
-    return packed.astype(np.uint8), np.float32(scale)
+    return packed, np.float32(scale)
 
 
 def dequant4(packed, scale):
@@ -274,7 +274,10 @@ def main():
     print("tracemalloc peak           : %.1f MB" % (peak_mem / 1e6))
     print("compression vs raw fp16    : %.0fx" % (raw_gb * 1e9 / max(disk + (rss1 - rss0) * 1024, 1)))
     print("tokens per GB of RAM       : %.1f M  (history itself lives on disk)" % (n_seg * SEG / max((rss1 - rss0) / 1e6, 1e-9) / 1e6))
-    print("needle recall (pinned)     : %d/%d  max marker err %s" % (hits, a.needles, ("%.3f" % max(errs)) if errs else "n/a"))
+    # HONEST LABEL (owner, launch-prep): needles sit at z~23 in a synthetic stream - this measures
+    # SALIENT-OUTLIER recall, NOT general semantic needle-in-a-haystack. Say it that way publicly.
+    print("salient-outlier recall     : %d/%d (needles at z~23; NOT general semantic NIAH) max marker err %s"
+          % (hits, a.needles, ("%.3f" % max(errs)) if errs else "n/a"))
     print("wall clock                 : %.1f s" % wall)
     print("provenance index size      : %.0f KB (per SLOT, the owner's fix)" % (idx_bytes / 1024))
     print("sample explain()           : %s" % store.explain(store.slot_for(needle_at[0] * SEG) or 0))
