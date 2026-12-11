@@ -55,6 +55,17 @@ PATCH_RELU = os.environ.get("BENCH_PATCH_RELU", "0") not in ("", "0")
 # (0.619 conditional AUROC) and has_motion (0.628) failing. patch2 gives fine structure its own projection.
 PATCH2 = int(os.environ.get("BENCH_PATCH2", "0"))
 PATCH2_D = int(os.environ.get("BENCH_PATCH2_D", "16"))
+# TEST_B fix, ONE seed (the owner's call): the pooled test-set median is still an ABSOLUTE change level -
+# a clip whose changes are all tiny gets every window labelled "quiet" and a clip of big changes all "busy",
+# so the label does not mean the same thing clip to clip. With this on, every CLIP gets its own median, so
+# the label is "more change than is typical in THIS clip" everywhere. The model input is unchanged.
+PER_CLIP_THRESHOLD = os.environ.get("BENCH_PER_CLIP_THRESHOLD", "0") not in ("", "0")
+# The label lesson measured on 2026-12-11: with per-clip labels alone, TEST_A collapsed to 52.62% because
+# "more change than this clip's median" is NOT computable from one 3-frame window - the model cannot see clip
+# context. So when CLIP_RELATIVE is on, the input gains a 5th plane: the diff plane DIVIDED by that clip's
+# own median diff (computed at decode time from pixels, no labels). Then relative change is IN the input and
+# the per-clip label is predictable in every domain. channels becomes 5, labels are per-clip everywhere.
+CLIP_RELATIVE = os.environ.get("BENCH_CLIP_RELATIVE", "0") not in ("", "0")
 EPOCHS = int(os.environ.get("BENCH_EPOCHS", "14"))
 BATCH = 64
 LR = 0.20
@@ -78,49 +89,63 @@ def decode(path, fps=FPS, size=28, max_seconds=180):
 
 
 def windows_with_change(frames):
+    # MERGED TEMPORAL PLANE (motion probe, arm C, 3/3 seeds): the input is now 4 planes - the 3 raw
+    # frames PLUS |frame(t) - frame(t-2)|. The labels below still come from raw pixels only; the
+    # plane just gives the front-end a genuinely non-linear motion feature it could not build itself.
     X, chg = [], []
     for t in range(2, len(frames) - 1):
         a, b, c, d = frames[t - 2], frames[t - 1], frames[t], frames[t + 1]
-        X.append(np.stack([a.reshape(28, 28), b.reshape(28, 28), c.reshape(28, 28)]))
+        diff = np.abs(c.reshape(28, 28) - a.reshape(28, 28))
+        X.append(np.stack([a.reshape(28, 28), b.reshape(28, 28), c.reshape(28, 28), diff]))
         chg.append(float(np.abs(d - c).mean()))
     if not X:
         return np.zeros((0, 3, 28, 28), np.float32), np.zeros(0, np.float32)
     return np.asarray(X, np.float32), np.asarray(chg, np.float32)
 
 
+def F3(X):
+    """The 3 raw frame planes of a window batch (4 planes, or 5 with the clip-relative plane) -
+    concepts are measured on FRAMES only, never on the added planes, so labels and thresholds
+    mean the same thing they always did."""
+    X = np.asarray(X, np.float32)
+    if X.ndim == 2:
+        X = X.reshape(-1, X.shape[1] // 784, 28, 28)
+    return X[:, :3]
+
+
 def m_brightness(X):
-    return np.asarray(X, np.float32).reshape(-1, 3, 28, 28)[:, -1].mean(axis=(1, 2))
+    return F3(X)[:, -1].mean(axis=(1, 2))
 
 
 def m_contrast(X):
-    return np.asarray(X, np.float32).reshape(-1, 3, 28, 28)[:, -1].std(axis=(1, 2))
+    return F3(X)[:, -1].std(axis=(1, 2))
 
 
 def m_motion(X):
-    F = np.asarray(X, np.float32).reshape(-1, 3, 28, 28)
+    F = F3(X)
     return np.abs(F[:, -1] - F[:, 0]).mean(axis=(1, 2))
 
 
 def m_edge_x(X):
-    return np.abs(np.diff(np.asarray(X, np.float32).reshape(-1, 3, 28, 28)[:, -1], axis=2)).mean(axis=(1, 2))
+    return np.abs(np.diff(F3(X)[:, -1], axis=2)).mean(axis=(1, 2))
 
 
 def m_edge_y(X):
-    return np.abs(np.diff(np.asarray(X, np.float32).reshape(-1, 3, 28, 28)[:, -1], axis=1)).mean(axis=(1, 2))
+    return np.abs(np.diff(F3(X)[:, -1], axis=1)).mean(axis=(1, 2))
 
 
 def m_symmetry(X):
-    f = np.asarray(X, np.float32).reshape(-1, 3, 28, 28)[:, -1]
+    f = F3(X)[:, -1]
     return np.abs(f - f[:, :, ::-1]).mean(axis=(1, 2))
 
 
 def m_top_mass(X):
-    f = np.asarray(X, np.float32).reshape(-1, 3, 28, 28)[:, -1]
+    f = F3(X)[:, -1]
     return f[:, :14].mean(axis=(1, 2)) - f[:, 14:].mean(axis=(1, 2))
 
 
 def m_centre(X):
-    f = np.asarray(X, np.float32).reshape(-1, 3, 28, 28)[:, -1]
+    f = F3(X)[:, -1]
     c = f[:, 7:21, 7:21].mean(axis=(1, 2))
     b = (f.sum(axis=(1, 2)) - f[:, 7:21, 7:21].sum(axis=(1, 2))) / (784 - 196)
     return c - b
@@ -174,7 +199,7 @@ def auroc(score, label):
 
 
 def load_clips(paths, label=""):
-    Xs, Cs, used, skipped = [], [], [], 0
+    Xs, Cs, used, skipped, spans = [], [], [], 0, []
     for p in paths:
         fr = decode(p)
         if fr is None:
@@ -182,12 +207,34 @@ def load_clips(paths, label=""):
             continue
         X, c = windows_with_change(fr)
         if len(X):
+            start = sum(len(x) for x in Xs)
+            spans.append((start, start + len(X)))
             Xs.append(X)
             Cs.append(c)
             used.append(os.path.basename(p))
     if not Xs:
-        return None, None, used, skipped
-    return np.concatenate(Xs), np.concatenate(Cs), used, skipped
+        return None, None, used, skipped, spans
+    return np.concatenate(Xs), np.concatenate(Cs), used, skipped, spans
+
+
+def add_relative_plane(X, spans):
+    """5th input plane = diff / (that clip's own median diff). Uses only pixels of the clip, never labels."""
+    X = np.asarray(X, np.float32)
+    out = np.empty((len(X), 5, 28, 28), np.float32)
+    out[:, :4] = X
+    for lo, hi in spans:
+        med = float(np.median(X[lo:hi, 3])) or 1e-6
+        out[lo:hi, 4] = np.clip(X[lo:hi, 3] / med, 0.0, 8.0)
+    return out
+
+
+def per_clip_labels(C, spans):
+    """Labels = more change than THIS clip's own median (per-clip normalisation for cross-domain tests)."""
+    C = np.asarray(C, np.float32)
+    Y = np.zeros(len(C), dtype=np.int64)
+    for lo, hi in spans:
+        Y[lo:hi] = (C[lo:hi] > float(np.median(C[lo:hi]))).astype(np.int64)
+    return Y
 
 
 def evaluate(name, net, X, Y, prior_pred=None):
@@ -224,13 +271,21 @@ def main():
     print("train clips %d | same-dataset test clips %d | second-dataset clips %d | own clips %d"
           % (len(train_files), len(test_files), len(ego), len(OWN_CLIPS)))
 
-    Xtr, Ctr, used_tr, skip_tr = load_clips([os.path.join(DATA, f) for f in train_files])
+    Xtr, Ctr, used_tr, skip_tr, tr_spans = load_clips([os.path.join(DATA, f) for f in train_files])
     if Xtr is None:
         raise SystemExit("no training windows decoded")
-    thr = float(np.median(Ctr))                      # threshold fitted on TRAIN only
-    Ytr = (Ctr > thr).astype(np.int64)
-    print("train windows %d from %d clips (%d skipped) | change-threshold %.5f | label balance %s"
-          % (len(Xtr), len(used_tr), skip_tr, thr, np.bincount(Ytr, minlength=2).tolist()))
+    if CLIP_RELATIVE:
+        # task v2 (clip-relative): the 5th input plane carries diff/clip-median-diff, and the LABEL is
+        # clip-relative too - otherwise the plane would sit unused and the label would stay unpredictable.
+        Xtr = add_relative_plane(Xtr, tr_spans)
+        Ytr = per_clip_labels(Ctr, tr_spans)
+    else:
+        thr = float(np.median(Ctr))                      # threshold fitted on TRAIN only
+        Ytr = (Ctr > thr).astype(np.int64)
+    print("train windows %d from %d clips (%d skipped) | %s | label balance %s"
+          % (len(Xtr), len(used_tr), skip_tr,
+             ("clip-relative labels (median of each clip)" if CLIP_RELATIVE else "change-threshold %.5f" % thr),
+             np.bincount(Ytr, minlength=2).tolist()))
 
     concepts = []
     for name, measure, direction in CANDIDATES:
@@ -239,7 +294,7 @@ def main():
         fn = (lambda X, m=measure, tt=t: m(X) > tt) if direction > 0 else (lambda X, m=measure, tt=t: m(X) < tt)
         sup = float(fn(Xtr).mean())
         concepts.append(ImageConcept(name, fn, support=sup, formula="median split on measured %s" % name))
-    net = VisionNet(concepts, 2, d=16, patch=7, image=28, channels=3, seed=SEED, lam_concept=LAM,
+    net = VisionNet(concepts, 2, d=16, patch=7, image=28, channels=5 if CLIP_RELATIVE else 4, seed=SEED, lam_concept=LAM,
                     route_concepts=ROUTE, lam_decor=DECOR, patch_relu=PATCH_RELU,
                     patch2=PATCH2, d2=PATCH2_D)
     opt = SGDManual(net.parameters(), LR)
@@ -268,22 +323,37 @@ def main():
                         ("TEST_C_own_videos", OWN_CLIPS)):
         if not paths:
             continue
-        X, C, used, skipped = load_clips(paths)
+        X, C, used, skipped, spans = load_clips(paths)
         if X is None:
             results.append({"set": name, "windows": 0, "note": "no decodable windows"})
             continue
-        t_use = float(np.median(C)) if PER_DOMAIN_THRESHOLD else thr
-        Y = (C > t_use).astype(np.int64)
+        if CLIP_RELATIVE:
+            # task v2 everywhere: the model was trained on the relative plane, so tests get it too and
+            # their labels are clip-relative - the label is computable from the input in every domain.
+            X = add_relative_plane(X, spans)
+            Y = per_clip_labels(C, spans)
+            t_use = None
+            thr_source = "per-clip median (input carries diff/clip-median-diff)"
+        elif PER_CLIP_THRESHOLD:
+            Y = per_clip_labels(C, spans)
+            t_use = None
+            thr_source = "per-clip median (cross-domain normalisation)"
+        else:
+            t_use = float(np.median(C)) if PER_DOMAIN_THRESHOLD else thr
+            Y = (C > t_use).astype(np.int64)
+            thr_source = "own-domain median" if PER_DOMAIN_THRESHOLD else "train corpus"
         r = evaluate(name, net, X, Y)
         r["threshold_used"] = t_use
-        r["threshold_source"] = "own-domain median" if PER_DOMAIN_THRESHOLD else "train corpus"
+        r["threshold_source"] = thr_source
         r["clips"] = [os.path.basename(p) for p in used][:8]
         r["clips_used"] = len(used)
         r["clips_skipped"] = skipped
         results.append(r)
 
     # concept faithfulness on the in-domain test set
-    Xa, Ca, _, _ = load_clips([os.path.join(DATA, f) for f in test_files])
+    Xa, Ca, _, _, spans_a = load_clips([os.path.join(DATA, f) for f in test_files])
+    if Xa is not None and CLIP_RELATIVE:
+        Xa = add_relative_plane(Xa, spans_a)          # the model reads 5 planes; the audit must feed the same
     rows = []
     if Xa is not None and len(Xa):
         acts = net.forward_arrays(Xa)["concepts"]
@@ -318,7 +388,8 @@ def main():
 
     res = {"arm": "real_video_crossdomain_benchmark", "task": "next-frame change (2 classes), labels from pixels",
            "train": {"clips": len(used_tr), "windows": int(len(Xtr)), "label_balance": np.bincount(Ytr, minlength=2).tolist(),
-                     "threshold": thr},
+                     "threshold": thr if not CLIP_RELATIVE else None,
+                     "label_scheme": "clip-relative median" if CLIP_RELATIVE else "train-corpus threshold"},
            "tests": results, "concepts": rows, "names_established": "%d/%d" % (est, len(rows)) if rows else "n/a",
            "names_established_conditional": "%d/%d" % (est_c, len(rows)) if rows else "n/a",
            "fps": FPS, "epochs": EPOCHS, "lam_concept": LAM, "params": int(sum(np.prod(p.data.shape) for p in net.parameters())),
@@ -326,16 +397,19 @@ def main():
            "caveat": "own videos are a small sample (4 clips); TEST_B is 3 clips. Balanced accuracy, not headline accuracy, is "
                      "the comparison; a model with no temporal understanding lands near 50% balanced."}
     res["per_domain_threshold"] = PER_DOMAIN_THRESHOLD
+    res["per_clip_threshold"] = PER_CLIP_THRESHOLD
+    res["temporal_diff_merged"] = True
     res["route_concepts"] = ROUTE
     res["lam_decor"] = DECOR
     res["patch_relu"] = PATCH_RELU
     res["patch2"] = PATCH2
     res["patch2_d"] = PATCH2_D
-    path = os.path.join(OUT, "REAL-VIDEO-BENCHMARK%s%s%s%s%s.json"
+    path = os.path.join(OUT, "REAL-VIDEO-BENCHMARK%s%s%s%s%s%s.json"
                         % ("-perdomain" if PER_DOMAIN_THRESHOLD else "", "-routed" if ROUTE else "",
                            "-decor%s" % str(DECOR).replace(".", "p") if DECOR > 0 else "",
                            "-prelu" if PATCH_RELU else "",
-                           "-p2_%dd%d" % (PATCH2, PATCH2_D) if PATCH2 > 0 else ""))
+                           "-p2_%dd%d" % (PATCH2, PATCH2_D) if PATCH2 > 0 else "",
+                           "-cliprel" if CLIP_RELATIVE else ""))
     json.dump(res, open(path, "w"), indent=1)
     print("\nnames established on the unseen same-dataset clips: %s" % res["names_established"])
     print("params:", res["params"], "| saved", path)
