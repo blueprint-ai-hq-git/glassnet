@@ -1,0 +1,20 @@
+{
+ "arm": "reasoning_chain",
+ "design": "four named step learners, no hidden layer",
+ "input_mode": "pair",
+ "gradcheck_err": 0.0,
+ "lr": 40.0,
+ "epochs": 20,
+ "train_sums": 20000,
+ "heldout_sums": 4000,
+ "exact_4digit_accuracy": 1.0,
+ "per_step_total_accuracy": [
+  1.0,
+  1.0,
+  1.0,
+  1.0
+ ],
+ "numbers": {
+  "src": "generated in-process from seed 2026; nothing downloaded"
+ }
+}
