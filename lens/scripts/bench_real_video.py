@@ -46,6 +46,10 @@ PER_DOMAIN_THRESHOLD = os.environ.get("BENCH_PER_DOMAIN_THRESHOLD", "1") not in 
 ROUTE = os.environ.get("BENCH_ROUTE", "0") not in ("", "0")
 # Decorrelation penalty strength: 0 = off (the shipped behaviour), >0 = push look-alike concepts apart in the loss.
 DECOR = float(os.environ.get("BENCH_DECOR", "0"))
+# One ReLU between the patch projection and the concept layer. The front-end is otherwise LINEAR, so every concept neuron
+# sees a linear function of the pixels and cannot separate concepts whose real formulas overlap - the standing explanation
+# for the motion/edge names failing. This flag existed in vision.py but had never been run.
+PATCH_RELU = os.environ.get("BENCH_PATCH_RELU", "0") not in ("", "0")
 EPOCHS = int(os.environ.get("BENCH_EPOCHS", "14"))
 BATCH = 64
 LR = 0.20
@@ -231,7 +235,7 @@ def main():
         sup = float(fn(Xtr).mean())
         concepts.append(ImageConcept(name, fn, support=sup, formula="median split on measured %s" % name))
     net = VisionNet(concepts, 2, d=16, patch=7, image=28, channels=3, seed=SEED, lam_concept=LAM,
-                    route_concepts=ROUTE, lam_decor=DECOR)
+                    route_concepts=ROUTE, lam_decor=DECOR, patch_relu=PATCH_RELU)
     opt = SGDManual(net.parameters(), LR)
     rng = np.random.default_rng(SEED + 1)
     print("\n== training the readable video model on real footage (%d windows, %d epochs, lam %.2f) =="
@@ -318,9 +322,11 @@ def main():
     res["per_domain_threshold"] = PER_DOMAIN_THRESHOLD
     res["route_concepts"] = ROUTE
     res["lam_decor"] = DECOR
-    path = os.path.join(OUT, "REAL-VIDEO-BENCHMARK%s%s%s.json"
+    res["patch_relu"] = PATCH_RELU
+    path = os.path.join(OUT, "REAL-VIDEO-BENCHMARK%s%s%s%s.json"
                         % ("-perdomain" if PER_DOMAIN_THRESHOLD else "", "-routed" if ROUTE else "",
-                           "-decor%s" % str(DECOR).replace(".", "p") if DECOR > 0 else ""))
+                           "-decor%s" % str(DECOR).replace(".", "p") if DECOR > 0 else "",
+                           "-prelu" if PATCH_RELU else ""))
     json.dump(res, open(path, "w"), indent=1)
     print("\nnames established on the unseen same-dataset clips: %s" % res["names_established"])
     print("params:", res["params"], "| saved", path)
