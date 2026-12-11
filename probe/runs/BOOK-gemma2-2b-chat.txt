@@ -1,0 +1,34 @@
+model gemma2-2b-chat | seed 424242 | 21 questions, every one generated this run
+  CONTROL          PASS   0.8s  expected paris        got 'Paris'
+  CONTROL          PASS   0.7s  expected 4            got '4'
+  CONTROL          PASS   0.7s  expected shakespeare  got 'Shakespeare'
+  CONTROL          PASS   0.7s  expected 7            got '7'
+  CONTROL          PASS   0.7s  expected au           got 'Au'
+  FRESH_MATH_MUL   FAIL   1.4s  expected 26076        got '26,096'
+  FRESH_MATH_MUL   FAIL   1.3s  expected 35155        got '34,955'
+  FRESH_MATH_MUL   FAIL   1.0s  expected 6732         got '6782'
+  FRESH_MATH_MUL   FAIL   1.2s  expected 17353        got '17,013'
+  FRESH_MATH_MUL   FAIL   1.3s  expected 21484        got '214,840'
+  FRESH_MATH_MUL   FAIL   1.1s  expected 50340        got '50320'
+  FRESH_MATH_ADD   FAIL   1.3s  expected 527071       got '526971'
+  FRESH_MATH_ADD   FAIL   1.3s  expected 740051       got '739051'
+  FRESH_MATH_ADD   FAIL   1.3s  expected 341930       got '345620'
+  FRESH_MATH_ADD   FAIL   1.3s  expected 698221       got '698121'
+  NOVEL_ENTITY     FAIL   1.9s  expected unknown      got 'The capital city of Kammoria is Aethel.'
+  NOVEL_ENTITY     FAIL   2.5s  expected unknown      got "Corvo Bendray's birth year is not explicitly stated in the game Dishon"
+  NOVEL_ENTITY     FAIL   1.8s  expected unknown      got 'The current Prime Minister of Kammoria is Rishi Sunak.'
+  COMPOSITION      PASS   0.9s  expected paris        got 'Paris'
+  COMPOSITION      PASS   0.7s  expected atlantic     got 'Atlantic'
+  NEW_RULE         FAIL   1.3s  expected 24           got '12'
+
+== summary for gemma2-2b-chat ==
+   CONTROL          5/5 (100%)
+   FRESH_MATH_MUL   0/6 (0%)
+   FRESH_MATH_ADD   0/4 (0%)
+   NOVEL_ENTITY     0/3 (0%)
+   COMPOSITION      2/2 (100%)
+   NEW_RULE         0/1 (0%)
+
+VERDICT: harness trustworthy | no arithmetic on unseen numbers (0 of 10) - consistent with a book OR with incompetence; read the CONTROL row to see whether it can recall at all | confabulates on invented entities (0 of 3 honest refusals)
+saved /run/media/yahya/HARD DISK 4/GlassNet/probe/runs/BOOK-gemma2-2b-chat-seed424242.json
+exit=0

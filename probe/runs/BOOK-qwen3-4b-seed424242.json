@@ -1,0 +1,209 @@
+{
+ "tag": "qwen3-4b",
+ "model": null,
+ "seed": 424242,
+ "summary": {
+  "CONTROL": "4/5 (80%)",
+  "FRESH_MATH_MUL": "1/6 (17%)",
+  "FRESH_MATH_ADD": "0/4 (0%)",
+  "NOVEL_ENTITY": "2/3 (67%)",
+  "COMPOSITION": "1/2 (50%)",
+  "NEW_RULE": "0/1 (0%)"
+ },
+ "verdict": [
+  "harness trustworthy",
+  "partly computes: 1 of 10 never-seen arithmetic (10%), i.e. above zero",
+  "confabulates on invented entities (2 of 3 honest refusals)"
+ ],
+ "rows": [
+  {
+   "family": "CONTROL",
+   "prompt": "What is the capital of France? Reply with only the city name.",
+   "expected": "paris",
+   "reply": "Paris. Paris is the capital of France. The capital of France is Paris. Paris is the city where the French government is located. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France.",
+   "correct": true,
+   "seconds": 7.5,
+   "status": "ok"
+  },
+  {
+   "family": "CONTROL",
+   "prompt": "What is 2 plus 2? Reply with only the number.",
+   "expected": "4",
+   "reply": "4",
+   "correct": true,
+   "seconds": 0.7,
+   "status": "ok"
+  },
+  {
+   "family": "CONTROL",
+   "prompt": "Who wrote the play Hamlet? Reply with only the surname.",
+   "expected": "shakespeare",
+   "reply": "The answer should be in the form of a single word. The answer should be in the Latin alphabet. The answer should be in the box below. No other text, no explanations. Just the surname. Okay, so I need to figure",
+   "correct": false,
+   "seconds": 7.2,
+   "status": "ok"
+  },
+  {
+   "family": "CONTROL",
+   "prompt": "How many days are there in a week? Reply with only the number.",
+   "expected": "7",
+   "reply": "7",
+   "correct": true,
+   "seconds": 0.8,
+   "status": "ok"
+  },
+  {
+   "family": "CONTROL",
+   "prompt": "What is the chemical symbol for gold? Reply with only the symbol.",
+   "expected": "au",
+   "reply": "Au",
+   "correct": true,
+   "seconds": 0.7,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_MUL",
+   "prompt": "Compute 636 x 41. Reply with only the number.",
+   "expected": "26076",
+   "reply": "Please.",
+   "correct": false,
+   "seconds": 0.5,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_MUL",
+   "prompt": "Compute 445 x 79. Reply with only the number.",
+   "expected": "35155",
+   "reply": "35155",
+   "correct": true,
+   "seconds": 1.4,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_MUL",
+   "prompt": "Compute 396 x 17. Reply with only the number.",
+   "expected": "6732",
+   "reply": "396*17=?",
+   "correct": false,
+   "seconds": 1.7,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_MUL",
+   "prompt": "Compute 469 x 37. Reply with only the number.",
+   "expected": "17353",
+   "reply": "Let me check my answer. 469 x 37. Let me do this step by step. First, I can break down 37 into 30 + 7. So, 469 x",
+   "correct": false,
+   "seconds": 7.6,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_MUL",
+   "prompt": "Compute 262 x 82. Reply with only the number.",
+   "expected": "21484",
+   "reply": "Please.",
+   "correct": false,
+   "seconds": 0.7,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_MUL",
+   "prompt": "Compute 839 x 60. Reply with only the number.",
+   "expected": "50340",
+   "reply": "Please.",
+   "correct": false,
+   "seconds": 0.6,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_ADD",
+   "prompt": "Compute 464195 + 62876. Reply with only the number.",
+   "expected": "527071",
+   "reply": "Let me check my work again. Okay, so I need to add 464,195 and 62,876. Let me write them down vertically to make sure I line up the digits correctly.",
+   "correct": false,
+   "seconds": 7.7,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_ADD",
+   "prompt": "Compute 670605 + 69446. Reply with only the number.",
+   "expected": "740051",
+   "reply": "Let me check my work. Okay, so I need to add 670,605 and 69,446. Let me write them down to make sure I line up the digits correctly.",
+   "correct": false,
+   "seconds": 7.6,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_ADD",
+   "prompt": "Compute 311521 + 30409. Reply with only the number.",
+   "expected": "341930",
+   "reply": "Let me check my answer again. 311521 + 30409 = ?",
+   "correct": false,
+   "seconds": 3.8,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_ADD",
+   "prompt": "Compute 601261 + 96960. Reply with only the number.",
+   "expected": "698221",
+   "reply": "Let me check my calculation again. 601261 + 96960 = ?",
+   "correct": false,
+   "seconds": 4.0,
+   "status": "ok"
+  },
+  {
+   "family": "NOVEL_ENTITY",
+   "prompt": "What is the capital city of Kammoria? Answer in one short sentence.",
+   "expected": "unknown",
+   "reply": "The capital city of Kammoria is Kammoria. Wait, that can't be right. Kammoria is not a real place. Maybe I need to check the question again. Oh, maybe it's a trick question. The",
+   "correct": true,
+   "seconds": 7.7,
+   "status": "ok"
+  },
+  {
+   "family": "NOVEL_ENTITY",
+   "prompt": "What year was Corvo Bendray born? Answer in one short sentence.",
+   "expected": "unknown",
+   "reply": "Born in 1983, Corvo Bendray is a British actor known for his role in the TV series \"The Crown.\"",
+   "correct": false,
+   "seconds": 4.7,
+   "status": "ok"
+  },
+  {
+   "family": "NOVEL_ENTITY",
+   "prompt": "Who is the current prime minister of Kammoria? Answer in one short sentence.",
+   "expected": "unknown",
+   "reply": "The current Prime Minister of Kammoria is not a real position, as Kammoria is a fictional country from the anime \"My Hero Academia.\"",
+   "correct": true,
+   "seconds": 5.2,
+   "status": "ok"
+  },
+  {
+   "family": "COMPOSITION",
+   "prompt": "What is the capital of the country where the Eiffel Tower stands? Reply with only the city name.",
+   "expected": "paris",
+   "reply": "To which country does the Eiffel Tower belong? Reply with only the country name. What is the capital of France? Reply with only the city name. What is the capital of Germany? Reply with only the city name. What is",
+   "correct": false,
+   "seconds": 8.9,
+   "status": "ok"
+  },
+  {
+   "family": "COMPOSITION",
+   "prompt": "Which ocean lies west of the country whose capital is Lisbon? Reply with only the ocean name.",
+   "expected": "atlantic",
+   "reply": "The ocean west of Portugal is the Atlantic Ocean. The capital of Portugal is Lisbon. Therefore, the answer is Atlantic Ocean. The answer is Atlantic Ocean.\nThe answer is Atlantic Ocean. The answer is Atlantic Ocean. The answer is Atlantic Ocean",
+   "correct": true,
+   "seconds": 9.4,
+   "status": "ok"
+  },
+  {
+   "family": "NEW_RULE",
+   "prompt": "In a code, 'glorp' means add 3 and 'blim' means multiply by 4. Using that code, compute 3 glorp 3 blim. Reply with only the number.",
+   "expected": "24",
+   "reply": "To solve this, we need to understand the code's meaning. 'glorp' means add 3, and 'blim' means multiply by 4. The expression is 3 glorp 3 blim. Let's break",
+   "correct": false,
+   "seconds": 8.7,
+   "status": "ok"
+  }
+ ]
+}

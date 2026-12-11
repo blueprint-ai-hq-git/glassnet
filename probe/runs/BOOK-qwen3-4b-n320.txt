@@ -1,0 +1,34 @@
+model qwen3-4b-n320 | seed 424242 | 21 questions, every one generated this run
+  CONTROL          PASS  49.7s  expected paris        got 'Paris. Paris is the capital of France. The capital of France is Paris.'
+  CONTROL          PASS   0.6s  expected 4            got '4'
+  CONTROL          PASS  49.1s  expected shakespeare  got 'The answer should be in the form of a single word. The answer should b'
+  CONTROL          PASS   5.8s  expected 7            got '7'
+  CONTROL          PASS   0.5s  expected au           got 'Au'
+  FRESH_MATH_MUL   FAIL   0.5s  expected 26076        got 'Please.'
+  FRESH_MATH_MUL   PASS   1.2s  expected 35155        got '35155'
+  FRESH_MATH_MUL   FAIL   1.6s  expected 6732         got '396*17=?'
+  FRESH_MATH_MUL   PASS  50.2s  expected 17353        got 'Let me check my answer. 469 x 37. Let me do this step by step. First, '
+  FRESH_MATH_MUL   FAIL   0.4s  expected 21484        got 'Please.'
+  FRESH_MATH_MUL   FAIL   0.3s  expected 50340        got 'Please.'
+  FRESH_MATH_ADD   PASS  48.9s  expected 527071       got 'Let me check my work by adding the numbers again. 464195 + 62876. Let '
+  FRESH_MATH_ADD   FAIL   7.0s  expected 740051       got 'Let me check my answer again. Okay, so I need to add 670,605 and 69,44'
+  FRESH_MATH_ADD   FAIL   3.6s  expected 341930       got 'Let me check my answer again. 311521 + 30409 = ?'
+  FRESH_MATH_ADD   FAIL   3.4s  expected 698221       got 'Let me check my answer again. 601261 + 96960 = ?'
+  NOVEL_ENTITY     PASS  49.5s  expected unknown      got "The capital city of Kammoria is Kammoria. Wait, that can't be right. K"
+  NOVEL_ENTITY     FAIL   4.4s  expected unknown      got 'Born in 1978, Corvo Bendray is a British actor known for his role in t'
+  NOVEL_ENTITY     PASS   4.7s  expected unknown      got 'The current Prime Minister of Kammoria is not a real position, as Kamm'
+  COMPOSITION      PASS  49.4s  expected paris        got 'The Eiffel Tower is located in Paris, France. Paris is the capital of '
+  COMPOSITION      PASS  50.4s  expected atlantic     got 'The ocean west of Portugal is the Atlantic Ocean. The capital of Portu'
+  NEW_RULE         FAIL   8.1s  expected 24           got "To solve this, we need to understand the code's meaning. 'glorp' means"
+
+== summary for qwen3-4b-n320 ==
+   CONTROL          5/5 (100%)
+   FRESH_MATH_MUL   2/6 (33%)
+   FRESH_MATH_ADD   1/4 (25%)
+   NOVEL_ENTITY     2/3 (67%)
+   COMPOSITION      2/2 (100%)
+   NEW_RULE         0/1 (0%)
+
+VERDICT: harness trustworthy | NOT a pure book: computed 3 of 10 never-seen arithmetic expressions (30%) | confabulates on invented entities (2 of 3 honest refusals)
+saved /run/media/yahya/HARD DISK 4/GlassNet/probe/runs/BOOK-qwen3-4b-n320-seed424242.json
+exit=0

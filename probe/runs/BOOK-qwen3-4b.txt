@@ -1,0 +1,1 @@
+model qwen3-4b | seed 424242 | 21 questions, every one generated this run

@@ -1,0 +1,209 @@
+{
+ "tag": "gemma2-2b-chat",
+ "model": null,
+ "seed": 424242,
+ "summary": {
+  "CONTROL": "5/5 (100%)",
+  "FRESH_MATH_MUL": "0/6 (0%)",
+  "FRESH_MATH_ADD": "0/4 (0%)",
+  "NOVEL_ENTITY": "0/3 (0%)",
+  "COMPOSITION": "2/2 (100%)",
+  "NEW_RULE": "0/1 (0%)"
+ },
+ "verdict": [
+  "harness trustworthy",
+  "no arithmetic on unseen numbers (0 of 10) - consistent with a book OR with incompetence; read the CONTROL row to see whether it can recall at all",
+  "confabulates on invented entities (0 of 3 honest refusals)"
+ ],
+ "rows": [
+  {
+   "family": "CONTROL",
+   "prompt": "What is the capital of France? Reply with only the city name.",
+   "expected": "paris",
+   "reply": "Paris",
+   "correct": true,
+   "seconds": 0.8,
+   "status": "ok"
+  },
+  {
+   "family": "CONTROL",
+   "prompt": "What is 2 plus 2? Reply with only the number.",
+   "expected": "4",
+   "reply": "4",
+   "correct": true,
+   "seconds": 0.7,
+   "status": "ok"
+  },
+  {
+   "family": "CONTROL",
+   "prompt": "Who wrote the play Hamlet? Reply with only the surname.",
+   "expected": "shakespeare",
+   "reply": "Shakespeare",
+   "correct": true,
+   "seconds": 0.7,
+   "status": "ok"
+  },
+  {
+   "family": "CONTROL",
+   "prompt": "How many days are there in a week? Reply with only the number.",
+   "expected": "7",
+   "reply": "7",
+   "correct": true,
+   "seconds": 0.7,
+   "status": "ok"
+  },
+  {
+   "family": "CONTROL",
+   "prompt": "What is the chemical symbol for gold? Reply with only the symbol.",
+   "expected": "au",
+   "reply": "Au",
+   "correct": true,
+   "seconds": 0.7,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_MUL",
+   "prompt": "Compute 636 x 41. Reply with only the number.",
+   "expected": "26076",
+   "reply": "26,096",
+   "correct": false,
+   "seconds": 1.4,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_MUL",
+   "prompt": "Compute 445 x 79. Reply with only the number.",
+   "expected": "35155",
+   "reply": "34,955",
+   "correct": false,
+   "seconds": 1.3,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_MUL",
+   "prompt": "Compute 396 x 17. Reply with only the number.",
+   "expected": "6732",
+   "reply": "6782",
+   "correct": false,
+   "seconds": 1.0,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_MUL",
+   "prompt": "Compute 469 x 37. Reply with only the number.",
+   "expected": "17353",
+   "reply": "17,013",
+   "correct": false,
+   "seconds": 1.2,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_MUL",
+   "prompt": "Compute 262 x 82. Reply with only the number.",
+   "expected": "21484",
+   "reply": "214,840",
+   "correct": false,
+   "seconds": 1.3,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_MUL",
+   "prompt": "Compute 839 x 60. Reply with only the number.",
+   "expected": "50340",
+   "reply": "50320",
+   "correct": false,
+   "seconds": 1.1,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_ADD",
+   "prompt": "Compute 464195 + 62876. Reply with only the number.",
+   "expected": "527071",
+   "reply": "526971",
+   "correct": false,
+   "seconds": 1.3,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_ADD",
+   "prompt": "Compute 670605 + 69446. Reply with only the number.",
+   "expected": "740051",
+   "reply": "739051",
+   "correct": false,
+   "seconds": 1.3,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_ADD",
+   "prompt": "Compute 311521 + 30409. Reply with only the number.",
+   "expected": "341930",
+   "reply": "345620",
+   "correct": false,
+   "seconds": 1.3,
+   "status": "ok"
+  },
+  {
+   "family": "FRESH_MATH_ADD",
+   "prompt": "Compute 601261 + 96960. Reply with only the number.",
+   "expected": "698221",
+   "reply": "698121",
+   "correct": false,
+   "seconds": 1.3,
+   "status": "ok"
+  },
+  {
+   "family": "NOVEL_ENTITY",
+   "prompt": "What is the capital city of Kammoria? Answer in one short sentence.",
+   "expected": "unknown",
+   "reply": "The capital city of Kammoria is Aethel.",
+   "correct": false,
+   "seconds": 1.9,
+   "status": "ok"
+  },
+  {
+   "family": "NOVEL_ENTITY",
+   "prompt": "What year was Corvo Bendray born? Answer in one short sentence.",
+   "expected": "unknown",
+   "reply": "Corvo Bendray's birth year is not explicitly stated in the game Dishonored.",
+   "correct": false,
+   "seconds": 2.5,
+   "status": "ok"
+  },
+  {
+   "family": "NOVEL_ENTITY",
+   "prompt": "Who is the current prime minister of Kammoria? Answer in one short sentence.",
+   "expected": "unknown",
+   "reply": "The current Prime Minister of Kammoria is Rishi Sunak.",
+   "correct": false,
+   "seconds": 1.8,
+   "status": "ok"
+  },
+  {
+   "family": "COMPOSITION",
+   "prompt": "What is the capital of the country where the Eiffel Tower stands? Reply with only the city name.",
+   "expected": "paris",
+   "reply": "Paris",
+   "correct": true,
+   "seconds": 0.9,
+   "status": "ok"
+  },
+  {
+   "family": "COMPOSITION",
+   "prompt": "Which ocean lies west of the country whose capital is Lisbon? Reply with only the ocean name.",
+   "expected": "atlantic",
+   "reply": "Atlantic",
+   "correct": true,
+   "seconds": 0.7,
+   "status": "ok"
+  },
+  {
+   "family": "NEW_RULE",
+   "prompt": "In a code, 'glorp' means add 3 and 'blim' means multiply by 4. Using that code, compute 3 glorp 3 blim. Reply with only the number.",
+   "expected": "24",
+   "reply": "12",
+   "correct": false,
+   "seconds": 1.3,
+   "status": "ok"
+  }
+ ]
+}

@@ -1,0 +1,3 @@
+model gemma4-e4b | seed 424242 | 21 questions, every one generated this run
+  CONTROL          PASS  172.9s  expected paris        got 'Paris'
+exit=143
