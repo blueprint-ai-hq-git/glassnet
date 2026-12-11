@@ -94,7 +94,7 @@ class VisionNet:
     """
 
     def __init__(self, concepts, n_classes, d=64, patch=7, image=28, channels=1, seed=0,
-                 lam_concept=0.3, lam_act=0.0, patch_relu=False, route_concepts=False):
+                 lam_concept=0.3, lam_act=0.0, patch_relu=False, route_concepts=False, lam_decor=0.0):
         concepts = list(concepts)
         if not concepts:
             raise ValueError("VisionNet needs named concepts; the concept layer IS the architecture.")
@@ -142,6 +142,7 @@ class VisionNet:
             s = max(float(c.support), 1e-6) if c.support is not None else 0.5
             pw.append((1.0 - s) / s)
         self.pos_weight = np.asarray(pw, dtype=np.float32)
+        self.lam_decor = float(lam_decor)
 
     def parameters(self):
         return self.front.parameters() + self.concept.parameters() + self.answer.parameters()
@@ -184,6 +185,25 @@ class VisionNet:
                                    "w": backend.to_dev(w), "n": bce.size})
             total = T.add(total, T.mul(aux, T.Tensor(np.asarray(self.lam_concept, dtype=T.current_dtype()))))
             parts["concept_aux"] = aux_val
+        # DECORRELATION PENALTY (off by default). The name failures are collinear pairs: one neuron scoring ~0.95 on the
+        # other's concept. Routing their inputs apart made things worse (names 3/8 -> 1/8), so this attacks the cause
+        # directly in the loss instead: u = sum_{i<j} corr(h_i, h_j)^2, penalising only LOOK-ALIKE neurons and leaving
+        # every neuron free to read the whole input.
+        if self.lam_decor > 0:
+            h = out["concepts"]
+            hd = backend.to_cpu(h.data)                          # (B, K)
+            z = hd - hd.mean(axis=0, keepdims=True)
+            n = np.sqrt((z * z).sum(axis=0, keepdims=True)) + 1e-8
+            r = z / n                                            # unit-norm columns
+            C = r.T @ r                                          # (K, K) correlation matrix
+            off = C - np.diag(np.diag(C))                        # off-diagonals only
+            dec_val = float((off ** 2).sum() / 2.0)              # = sum_{i<j} corr^2
+            aux_dec = T.Tensor(backend.to_dev(np.asarray(dec_val, dtype=T.current_dtype())),
+                               requires_grad=h.requires_grad, _parents=(h,), _op="concept_decor",
+                               _saved={"r": backend.to_dev(r), "off": backend.to_dev(off),
+                                       "n": backend.to_dev(n)})
+            total = T.add(total, T.mul(aux_dec, T.Tensor(np.asarray(self.lam_decor, dtype=T.current_dtype()))))
+            parts["concept_decor"] = dec_val
         return total, parts
 
 
@@ -300,6 +320,31 @@ class VLNet:
             total = T.add(total, T.mul(aux, T.Tensor(np.asarray(self.lam_concept, dtype=T.current_dtype()))))
             parts["concept_aux"] = aux_val
         return total, parts
+
+
+def _bw_concept_decor(out, parents, saved, grad):
+    """Exact gradient of u = sum_{i<j} corr(h_i, h_j)^2, hand-derived and then numerically verified.
+
+    u = sum_{i<j} c_ij^2 = (1/2) sum_{i!=j} c_ij^2, so d u / d c_ij = c_ij for i != j, i.e. d u / d c = off.
+    c = r^T r with r = z / ||z|| column-wise and z = h - column mean, so:
+        d u / d r_i = 2 * sum_j off_ij r_j
+        d r_i / d z_i = (I - r_i r_i^T) / ||z_i||     ->  dz_i = (dR_i - r_i (r_i . dR_i)) / ||z_i||
+        z = h - mean(h) over the batch                -> dh_i = dz_i - mean_batch(dz_i)
+    The batch-mean subtraction is the step that is easy to forget; without it the penalty would push a constant
+    out of the concept activations and quietly shift every neuron's operating point.
+    """
+    h = parents[0]
+    if not h.requires_grad:
+        return
+    r, off, n = saved["r"], saved["off"], saved["n"]
+    dR = 2.0 * (r @ off)                                  # (B, K)
+    dot = (r * dR).sum(axis=0, keepdims=True)             # (1, K)
+    dz = (dR - r * dot) / n
+    dh = dz - dz.mean(axis=0, keepdims=True)
+    T._accumulate(h, dh * T._scalar(grad))
+
+
+T.OPS["concept_decor"] = _bw_concept_decor
 
 
 class ImageConcept:

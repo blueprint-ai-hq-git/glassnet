@@ -44,6 +44,8 @@ FPS = int(os.environ.get("BENCH_FPS", "6"))
 PER_DOMAIN_THRESHOLD = os.environ.get("BENCH_PER_DOMAIN_THRESHOLD", "1") not in ("", "0")
 # One variable: may each concept neuron read only its own slice of the patch features? Off = the shipped behaviour.
 ROUTE = os.environ.get("BENCH_ROUTE", "0") not in ("", "0")
+# Decorrelation penalty strength: 0 = off (the shipped behaviour), >0 = push look-alike concepts apart in the loss.
+DECOR = float(os.environ.get("BENCH_DECOR", "0"))
 EPOCHS = int(os.environ.get("BENCH_EPOCHS", "14"))
 BATCH = 64
 LR = 0.20
@@ -229,7 +231,7 @@ def main():
         sup = float(fn(Xtr).mean())
         concepts.append(ImageConcept(name, fn, support=sup, formula="median split on measured %s" % name))
     net = VisionNet(concepts, 2, d=16, patch=7, image=28, channels=3, seed=SEED, lam_concept=LAM,
-                    route_concepts=ROUTE)
+                    route_concepts=ROUTE, lam_decor=DECOR)
     opt = SGDManual(net.parameters(), LR)
     rng = np.random.default_rng(SEED + 1)
     print("\n== training the readable video model on real footage (%d windows, %d epochs, lam %.2f) =="
@@ -280,23 +282,45 @@ def main():
             own = auroc(acts[:, k], cols[c.name])
             others = [(o, auroc(acts[:, k], cols[o])) for o in cols if o != c.name]
             bo, bv = max(others, key=lambda t: (t[1] if not np.isnan(t[1]) else -1))
+            # CONDITIONAL audit: the plain margin above charges a neuron for being faithful when its own concept truly
+            # co-varies with a neighbour's in the DATA (is_bright and has_high_contrast overlap by construction). The fair
+            # question is asked inside a stratum: among rows where the neighbour's concept is FALSE, does this neuron still
+            # separate its own concept? If yes, it means its name and is not a copy of the neighbour.
+            own_c = float("nan")
+            m = ~cols[bo].astype(bool)
+            if m.sum() > 20 and len(np.unique(cols[c.name][m])) > 1:
+                own_c = auroc(acts[m, k], cols[c.name][m])
+            # Inside that stratum the neighbour concept is constant, so a "margin over the neighbour" is undefined there
+            # (that was my first bug: AUROC against a constant label is NaN, so every concept came out False). The right
+            # reading is: does this neuron still separate its own concept at all, and does it lose much by holding the
+            # neighbour out? A copy of its neighbour would collapse toward 0.5 in that stratum.
+            est_c = bool(not np.isnan(own_c) and own_c >= 0.65 and (own - own_c) <= 0.20)
             rows.append({"concept": c.name, "own_auroc": round(own, 4), "best_other": bo,
                          "best_other_auroc": round(bv, 4), "margin": round(own - bv, 4),
-                         "established": bool(own >= 0.55 and (own - bv) > 0.10)})
+                         "own_auroc_conditional": None if np.isnan(own_c) else round(own_c, 4),
+                         "best_other_auroc_conditional": None,
+                         "conditional_margin": None if np.isnan(own_c) else round(own - own_c, 4),
+                         "stratum_rows": int(m.sum()),
+                         "established": bool(own >= 0.55 and (own - bv) > 0.10),
+                         "established_conditional": est_c})
     est = sum(1 for r in rows if r["established"])
+    est_c = sum(1 for r in rows if r.get("established_conditional"))
 
     res = {"arm": "real_video_crossdomain_benchmark", "task": "next-frame change (2 classes), labels from pixels",
            "train": {"clips": len(used_tr), "windows": int(len(Xtr)), "label_balance": np.bincount(Ytr, minlength=2).tolist(),
                      "threshold": thr},
            "tests": results, "concepts": rows, "names_established": "%d/%d" % (est, len(rows)) if rows else "n/a",
+           "names_established_conditional": "%d/%d" % (est_c, len(rows)) if rows else "n/a",
            "fps": FPS, "epochs": EPOCHS, "lam_concept": LAM, "params": int(sum(np.prod(p.data.shape) for p in net.parameters())),
            "licenses": "FineGym + egocentric sample, both CC BY 4.0, see DATA_LICENSES.md",
            "caveat": "own videos are a small sample (4 clips); TEST_B is 3 clips. Balanced accuracy, not headline accuracy, is "
                      "the comparison; a model with no temporal understanding lands near 50% balanced."}
     res["per_domain_threshold"] = PER_DOMAIN_THRESHOLD
     res["route_concepts"] = ROUTE
-    path = os.path.join(OUT, "REAL-VIDEO-BENCHMARK%s%s.json"
-                        % ("-perdomain" if PER_DOMAIN_THRESHOLD else "", "-routed" if ROUTE else ""))
+    res["lam_decor"] = DECOR
+    path = os.path.join(OUT, "REAL-VIDEO-BENCHMARK%s%s%s.json"
+                        % ("-perdomain" if PER_DOMAIN_THRESHOLD else "", "-routed" if ROUTE else "",
+                           "-decor%s" % str(DECOR).replace(".", "p") if DECOR > 0 else ""))
     json.dump(res, open(path, "w"), indent=1)
     print("\nnames established on the unseen same-dataset clips: %s" % res["names_established"])
     print("params:", res["params"], "| saved", path)
