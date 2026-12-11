@@ -42,6 +42,8 @@ FPS = int(os.environ.get("BENCH_FPS", "6"))
 # change distribution, so scoring them against the gym threshold measures threshold transfer, not the model. With this on,
 # every test set gets its own median, so the label means the same thing everywhere: "more change than is typical here".
 PER_DOMAIN_THRESHOLD = os.environ.get("BENCH_PER_DOMAIN_THRESHOLD", "1") not in ("", "0")
+# One variable: may each concept neuron read only its own slice of the patch features? Off = the shipped behaviour.
+ROUTE = os.environ.get("BENCH_ROUTE", "0") not in ("", "0")
 EPOCHS = int(os.environ.get("BENCH_EPOCHS", "14"))
 BATCH = 64
 LR = 0.20
@@ -226,7 +228,8 @@ def main():
         fn = (lambda X, m=measure, tt=t: m(X) > tt) if direction > 0 else (lambda X, m=measure, tt=t: m(X) < tt)
         sup = float(fn(Xtr).mean())
         concepts.append(ImageConcept(name, fn, support=sup, formula="median split on measured %s" % name))
-    net = VisionNet(concepts, 2, d=16, patch=7, image=28, channels=3, seed=SEED, lam_concept=LAM)
+    net = VisionNet(concepts, 2, d=16, patch=7, image=28, channels=3, seed=SEED, lam_concept=LAM,
+                    route_concepts=ROUTE)
     opt = SGDManual(net.parameters(), LR)
     rng = np.random.default_rng(SEED + 1)
     print("\n== training the readable video model on real footage (%d windows, %d epochs, lam %.2f) =="
@@ -240,6 +243,7 @@ def main():
             loss, parts = net.loss(Xtr[ids], Ytr[ids])
             loss.backward()
             opt.step()
+            net.enforce_routing()          # keeps the routing real after every update; a no-op when routing is off
             tot += parts["ce"]
             nb += 1
         if ep % 4 == 0 or ep == EPOCHS:
@@ -290,7 +294,9 @@ def main():
            "caveat": "own videos are a small sample (4 clips); TEST_B is 3 clips. Balanced accuracy, not headline accuracy, is "
                      "the comparison; a model with no temporal understanding lands near 50% balanced."}
     res["per_domain_threshold"] = PER_DOMAIN_THRESHOLD
-    path = os.path.join(OUT, "REAL-VIDEO-BENCHMARK%s.json" % ("-perdomain" if PER_DOMAIN_THRESHOLD else ""))
+    res["route_concepts"] = ROUTE
+    path = os.path.join(OUT, "REAL-VIDEO-BENCHMARK%s%s.json"
+                        % ("-perdomain" if PER_DOMAIN_THRESHOLD else "", "-routed" if ROUTE else ""))
     json.dump(res, open(path, "w"), indent=1)
     print("\nnames established on the unseen same-dataset clips: %s" % res["names_established"])
     print("params:", res["params"], "| saved", path)

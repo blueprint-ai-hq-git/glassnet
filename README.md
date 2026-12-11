@@ -25,6 +25,14 @@ Built from scratch in NumPy - own tensors, own backward pass, own optimiser, own
 
 ---
 
+## Latest measured results (2026-12-11)
+
+- **Video on real footage** - trained on 240 CC BY 4.0 clips, benchmarked across domains: **76.15% balanced** on unseen clips of its own domain against 50% chance, but **50.00%** on a second dataset and **51.93%** on the owner's own videos. It is a within-domain specialist, not a general video model. `docs/history/REAL-VIDEO-BENCHMARK.md`
+- **Is it "just a book of answers"?** - probe on local models with questions generated at run time, so a lookup table must fail: the 4B model solved **3 of 10 never-seen arithmetic expressions** (so "pure book" is false), while the 2B model scored **0 of 10** and fabricated a prime minister for a country that does not exist **3 times out of 3**. `docs/history/BOOK-PROBE.md`
+- **A failed fix, kept on the record** - per-concept input routing (each concept neuron reads only its own slice) **lost 8.46 accuracy points and dropped true names 3/8 -> 1/8**. Starving the input is refuted. `docs/history/CONCEPT-ROUTING-FAILED.md`
+
+---
+
 ---
 
 ## What this project is for: equal capability, fully open and rewirable - not "smarter than everything"

@@ -94,7 +94,7 @@ class VisionNet:
     """
 
     def __init__(self, concepts, n_classes, d=64, patch=7, image=28, channels=1, seed=0,
-                 lam_concept=0.3, lam_act=0.0, patch_relu=False):
+                 lam_concept=0.3, lam_act=0.0, patch_relu=False, route_concepts=False):
         concepts = list(concepts)
         if not concepts:
             raise ValueError("VisionNet needs named concepts; the concept layer IS the architecture.")
@@ -119,6 +119,24 @@ class VisionNet:
         self.concept = Dense(self.P * self.D, self.K, rng, name="concept")
         self.answer = Dense(self.K, self.C, rng, name="answer")
 
+        # PER-CONCEPT INPUT ROUTING (off by default so every older checkpoint still loads unchanged).
+        # Every concept neuron used to read ALL P*D patch features through one shared matrix, so two concepts whose
+        # real formulas overlap in pixels could not be separated - that is the measured collinearity failure
+        # (is_bright firing on has_high_contrast at 0.99). With routing on, concept k may only read its own
+        # 1/K slice of the features: the copies become impossible by construction, and the parameter count is
+        # unchanged, so any change in the scores is caused by the routing and nothing else.
+        self.route_concepts = bool(route_concepts)
+        self.route_mask = None
+        if self.route_concepts:
+            n_in = self.P * self.D
+            mask = np.zeros((n_in, self.K), dtype=np.float32)
+            for k in range(self.K):
+                lo = (k * n_in) // self.K
+                hi = ((k + 1) * n_in) // self.K
+                mask[lo:hi, k] = 1.0
+            self.route_mask = mask
+            self.concept.W.data = self.concept.W.data * mask
+
         pw = []
         for c in concepts:
             s = max(float(c.support), 1e-6) if c.support is not None else 0.5
@@ -127,6 +145,12 @@ class VisionNet:
 
     def parameters(self):
         return self.front.parameters() + self.concept.parameters() + self.answer.parameters()
+
+    def enforce_routing(self):
+        """Re-apply the routing mask. Call after every optimizer step, otherwise gradient updates write weights back
+        into the slices a concept is not allowed to read and the routing silently stops being real."""
+        if self.route_mask is not None:
+            self.concept.W.data = self.concept.W.data * self.route_mask
 
     def forward(self, images):
         x = self.front(images)                     # (B, P, D) as one Tensor
