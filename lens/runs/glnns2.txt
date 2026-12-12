@@ -1,0 +1,24 @@
+
+==============================================================================
+3. DIALOGUE ROLLOUTS (14 tokens autoregressive) + NECESSITY & SUFFICIENCY
+==============================================================================
+  Q0 2 0 + 3 6 =
+    -> 5 0 <eos> | answer correct: False
+    NECESSITY: reported path ablated -> answer logit 6.69 -> 6.69 (drop -0.00) weak
+    SUFFICIENCY: keep ONLY top-16 feats + head 1 -> logit 6.63 (was 6.69), same answer: True
+  Q1 3 6 + 2 8 =
+    -> 6 0 <eos> | answer correct: False
+    NECESSITY: reported path ablated -> answer logit 7.84 -> 7.53 (drop 0.32) weak
+    SUFFICIENCY: keep ONLY top-16 feats + head 2 -> logit 8.02 (was 7.84), same answer: True
+  Q2 4 0 + 2 3 =
+    -> 6 3 <eos> | answer correct: True
+    NECESSITY: reported path ablated -> answer logit 8.70 -> 8.71 (drop -0.01) weak
+    SUFFICIENCY: keep ONLY top-16 feats + head 2 -> logit 8.78 (was 8.70), same answer: True
+  Q3 K 7 ?
+    -> V 2 <eos> | answer correct: True
+    NECESSITY: reported path ablated -> answer logit 12.27 -> 12.38 (drop -0.10) weak
+    SUFFICIENCY: keep ONLY top-16 feats + head 0 -> logit 12.37 (was 12.27), same answer: True
+  Q4 K 8 ?
+    -> V 9 <eos> | answer correct: True
+    NECESSITY: reported path ablated -> answer logit 12.90 -> 12.99 (drop -0.09) weak
+    SUFFICIENCY: keep ONLY top-16 feats + head 0 -> logit 12.96 (was 12.90), same answer: True

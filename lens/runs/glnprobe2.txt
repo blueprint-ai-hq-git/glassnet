@@ -1,0 +1,12 @@
+
+CONTEXT-ACCURACY TABLE (native RoPE model vs old NoPE 17/9/6/2):
+  history   0 pairs (ctx ~   0 tok): 12/20 correct
+  history   4 pairs (ctx ~  30 tok): 20/20 correct
+  history   8 pairs (ctx ~  60 tok): 20/20 correct
+  history  16 pairs (ctx ~ 123 tok): 20/20 correct
+  history  32 pairs (ctx ~ 240 tok): 20/20 correct
+  history  64 pairs (ctx ~ 480 tok): 20/20 correct
+  history 128 pairs (ctx ~ 969 tok): 20/20 correct
+  history 200 pairs (ctx ~1515 tok): 10/20 correct
+
+saved lens/runs/GLASSNET-NATIVE-RESULTS.json
