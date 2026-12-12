@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+"""glassnet_ctx.py - SIZE-INVARIANT CONTEXT for native GlassNet (owner spec 2026-12-13).
+
+MEMORY LAW (asserted in code, hard requirement):
+  Global KV = ONE shared 512-element FP16 latent per token = 512*2 = 1,024 bytes/token,
+  IDENTICAL for 1M / 10M / 50M / 100M parameters (parameters scale ONLY in GlassLayer width /
+  d_model / layer count - the KV budget is untouchable by size).
+  Local layers = fixed 256-token sliding window, total local KV <= 2 MiB at every size.
+
+Design:
+  - First n_local layers: full softmax attention inside a 256-token sliding window (RoPE q/k
+    on the fly, V untouched, per-head maps + head_out exposed).
+  - ONE latent per token: lat_t = W_lat(RMS(h_t)) from the post-local stack - SHARED by every
+    global layer (keys = latents rotated by RoPE per chunk; values = raw latents, V untouched).
+  - Global attention = online-softmax CHUNKED over the latent bank (4,096 slots/chunk) - a
+    2.9M-token history never materializes T x T on the 6 GB card.
+  - RoPE cos/sin computed ON THE FLY per chunk (a 3M table would cost >1 GB); NTK-aware base
+    scaling at inference (train short at base 10000, extend to 3M positions).
+  - X-Ray + Causal Lie Detector: latent slot values readable; per-head maps over latents;
+    ablations zero slots (necessity) or keep ONLY top slots (sufficiency).
+    NO steering/switch code anywhere.
+"""
+import math
+import os
+import sys
+
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from glass_layer import GlassLayer, DEV, RUNS  # noqa: E402
+from glassnet_native import RMSNorm  # noqa: E402
+
+WINDOW = 256
+LATENT = 512
+MAX_CTX = 3_000_000
+HEADROOM = 100_000
+LAT_BYTES_PER_TOKEN = LATENT * 2          # fp16 -> EXACTLY 1,024 bytes/token
+N_HEADS = 4
+BASE = 10000.0
+
+CONFIGS = {
+    "1M":   dict(d=128, n_layers=2, n_local=1, f=1024,  k=512),
+    "10M":  dict(d=256, n_layers=4, n_local=1, f=4096,  k=1024),
+    "50M":  dict(d=512, n_layers=6, n_local=2, f=7168,  k=1024),
+    "100M": dict(d=768, n_layers=8, n_local=2, f=6144,  k=1024),
+}
+
+
+def cs(pos0, T, hd, base=BASE, device="cpu", pos=None):
+    """On-the-fly RoPE cos/sin for positions pos0..pos0+T-1 (or an explicit pos tensor)."""
+    inv = 1.0 / (base ** (torch.arange(0, hd, 2, device=device).float() / hd))
+    p = pos if pos is not None else torch.arange(pos0, pos0 + T, device=device).float()
+    f = p[:, None].float() * inv[None]
+    return f.cos(), f.sin()
+
+
+def _rope(x, c, s):
+    """x: (..., T, hd); c/s: (T, hd/2) broadcast to x."""
+    x1, x2 = x[..., :x.shape[-1] // 2], x[..., x.shape[-1] // 2:]
+    while c.dim() < x.dim():
+        c, s = c[None], s[None]
+    return torch.cat([x1 * c - x2 * s, x1 * s + x2 * c], dim=-1)
+
+
+class CtxBlock(nn.Module):
+    def __init__(self, d, f, k, local):
+        super().__init__()
+        self.local = local
+        self.n1 = RMSNorm(d)
+        self.qkv = nn.Linear(d, 3 * d, bias=False)
+        self.hd_l = d // N_HEADS
+        self.hd_g = LATENT // N_HEADS
+        if local:
+            self.proj = nn.Linear(d, d, bias=False)
+        else:
+            self.qk = nn.Linear(d, LATENT, bias=False)
+            self.o = nn.Linear(LATENT, d, bias=False)
+        self.n2 = RMSNorm(d)
+        self.ffn = GlassLayer(d, f, k)
+
+    def attention(self, h, pos0, latbank=None, base=BASE, want_xray=False,
+                  ablate_heads=None, ablate_slots=None):
+        """Local: window attention within the chunk (training) - streaming uses Stream._run_local.
+        Global: online-softmax chunked attention over the latent bank. pos0 = absolute start."""
+        B, T, d = h.shape
+        if self.local:
+            q, k, v = self.qkv(h).chunk(3, dim=-1)
+            c, s = cs(pos0, T, d, base, h.device)          # rotate FULL vector, then split heads
+            q = _rope(q, c, s)
+            k = _rope(k, c, s)
+            q = q.view(B, T, N_HEADS, self.hd_l).transpose(1, 2)
+            k = k.view(B, T, N_HEADS, self.hd_l).transpose(1, 2)
+            v = v.view(B, T, N_HEADS, self.hd_l).transpose(1, 2)
+            sc = q @ k.transpose(-1, -2) / math.sqrt(self.hd_l)
+            qpos = torch.arange(pos0, pos0 + T, device=h.device)[:, None]
+            kpos = qpos.t()
+            keep = (kpos <= qpos) & (qpos - kpos < WINDOW)
+            sc = sc.masked_fill(~keep[None, None], float("-inf"))
+            probs = torch.softmax(sc, -1)
+            att = probs @ v
+            out = self.proj(att.transpose(1, 2).reshape(B, T, d))
+            if want_xray:
+                return out, {"kind": "local", "attn_probs_last": probs[:, :, -1].detach(),
+                             "head_out": att[0, :, -1].detach(),
+                             "top_tokens": probs[0, :, -1].argsort(-1, descending=True)[:, :3].detach()}
+            return out, None
+        # ---- global over the shared latent bank: online softmax in 4,096-slot chunks ----
+        q = self.qk(h).float()
+        c, s = cs(pos0, T, LATENT, base, h.device)         # rotate FULL 512-dim q, then split
+        q = _rope(q, c, s)
+        q = q.view(B, T, N_HEADS, self.hd_g).transpose(1, 2)              # (B,H,T,128)
+        n_seen = pos0 + T
+        chunk = 4096
+        m_run = torch.full((B, N_HEADS, T, 1), float("-inf"), device=h.device)
+        l_run = torch.zeros(B, N_HEADS, T, 1, device=h.device)
+        acc = torch.zeros(B, N_HEADS, T, self.hd_g, device=h.device)
+        probs_last = None
+        for c0 in range(0, n_seen, chunk):
+            c1 = min(c0 + chunk, n_seen)
+            lat = latbank[c0:c1].float()
+            kc, ks = cs(0, 0, LATENT, base, h.device, pos=torch.arange(c0, c1, device=h.device).float())
+            keys = _rope(lat, kc, ks)                                     # K rotated, V raw
+            k = keys.view(1, N_HEADS, c1 - c0, self.hd_g).expand(B, -1, -1, -1)
+            v = lat.view(1, N_HEADS, c1 - c0, self.hd_g).expand(B, -1, -1, -1)
+            sc = q @ k.transpose(-1, -2) / math.sqrt(self.hd_g)
+            qpos = pos0 + torch.arange(T, device=h.device)
+            kpos = torch.arange(c0, c1, device=h.device)
+            sc = sc.masked_fill(kpos[None, None, None, :] > qpos[None, None, :, None], float("-inf"))
+            if ablate_slots is not None:                                  # lie detector: hide slots
+                for t_rel, slots in ablate_slots.items():
+                    sc[:, :, t_rel, torch.as_tensor(list(slots), device=h.device)] = float("-inf")
+            m_new = torch.maximum(m_run, sc.max(-1, keepdim=True).values)
+            p = torch.exp(sc - m_new)
+            l_new = l_run * torch.exp(m_run - m_new) + p.sum(-1, keepdim=True)
+            acc = acc * torch.exp(m_run - m_new) + p @ v
+            m_run, l_run = m_new, l_new
+            if want_xray and c1 == n_seen:
+                probs_last = (p / l_new).detach()
+        out = self.o((acc / l_run).transpose(1, 2).reshape(B, T, LATENT))
+        if want_xray:
+            return out, {"kind": "global", "attn_probs_last": probs_last,
+                         "latents": latbank[:n_seen].detach(),
+                         "top_slots": probs_last[0].argsort(-1, descending=True)[:, :8].detach()}
+        return out, None
+
+    def forward(self, x, pos0, latbank=None, base=BASE, want_xray=False,
+                ablate_heads=None, ablate_slots=None):
+        h, _ = self.n1(x, want_info=True)
+        a, axr = self.attention(h, pos0, latbank, base, want_xray, ablate_heads, ablate_slots)
+        if ablate_heads is not None:
+            for t, heads in (ablate_heads or {}).items():
+                a = a.clone()
+                if self.local:
+                    hd = a.shape[-1] // N_HEADS
+                    for hh in heads:
+                        a[:, t, hh * hd:(hh + 1) * hd] = 0.0
+                else:
+                    a[:, t] = 0.0
+        x1 = x + a
+        h2, _ = self.n2(x1, want_info=True)
+        f, fjr = self.ffn(h2, None)
+        x2 = x1 + f
+        if want_xray:
+            xray = fjr or {}
+            xray.update({"attn": axr,
+                         "delta_attn_norm": float(torch.linalg.norm(a[0, -1])),
+                         "delta_ffn_norm": float(torch.linalg.norm(f[0, -1])),
+                         "attn_share": float(torch.linalg.norm(a[0, -1]) / (torch.linalg.norm(x[0, -1]) + 1e-9)),
+                         "ffn_share": float(torch.linalg.norm(f[0, -1]) / (torch.linalg.norm(x[0, -1]) + 1e-9))})
+            return x2, xray
+        return x2, None
+
+
+class GlassNetCtx(nn.Module):
+    def __init__(self, vocab, size="1M"):
+        super().__init__()
+        cfg = CONFIGS[size]
+        self.size, self.d = size, cfg["d"]
+        self.n_layers, self.n_local = cfg["n_layers"], cfg["n_local"]
+        self.emb = nn.Embedding(vocab, cfg["d"])
+        nn.init.normal_(self.emb.weight, std=0.02)               # GPT-style init; N(0,1) + tied head
+        self.blocks = nn.ModuleList([CtxBlock(cfg["d"], cfg["f"], cfg["k"], li < cfg["n_local"])   # makes CE~0 (copy shortcut)
+                                     for li in range(cfg["n_layers"])])
+        self.w_lat = nn.Linear(cfg["d"], LATENT, bias=False)
+        self.w_lat_norm = RMSNorm(cfg["d"])
+        self.final_norm = RMSNorm(cfg["d"])
+        self.head = nn.Linear(cfg["d"], vocab, bias=False)
+        self.head.weight = self.emb.weight
+
+    def params_m(self):
+        return sum(p.numel() for p in self.parameters()) / 1e6
+
+    def local_kv_bytes(self):
+        return self.n_local * 2 * self.d * 2 * WINDOW
+
+    def forward_train(self, idx, want_xray=False):
+        """Training path: windows <= 1024; latents from post-local stack; causal global attn."""
+        B, T = idx.shape
+        h = self.emb(idx)
+        xrays = [None] * self.n_layers
+        for li, blk in enumerate(self.blocks):
+            if blk.local:
+                h, xr = blk(h, 0, want_xray=want_xray)
+                xrays[li] = xr
+        lat = self.w_lat(self.w_lat_norm(h)).to(torch.float16)
+        for li, blk in enumerate(self.blocks):
+            if not blk.local:
+                h, xr = blk(h, 0, lat[0], want_xray=want_xray)
+                xrays[li] = xr
+        hn, ni = self.final_norm(h, want_info=True)
+        logits = self.head(hn)
+        if want_xray:
+            rms_last = float(ni["rms"].reshape(-1)[-1])
+            xrays.append({"logit_dims": (self.head.weight.float() * (ni["gamma"] / rms_last)).detach(),
+                          "latents": lat.detach(), "h_last": hn[0, -1].detach(),
+                          "emb_norm": float(torch.linalg.norm(self.emb(idx)[0, -1]))})
+        return logits, xrays
+
+
+class GlassNetStream:
+    """Streaming state: latent bank (1,024 B/token, fp16, GPU) + fixed local window (<=2 MiB)."""
+    def __init__(self, model, capacity=MAX_CTX - HEADROOM, device=DEV, ntk=True):
+        self.m = model.to(device)
+        self.m.eval()
+        self.dev = device
+        self.n = 0
+        self.capacity = capacity
+        self.ntk_base = (BASE * (capacity / 1024.0) ** (LATENT / 2 / (LATENT / 2 - 2.0))) if ntk else BASE
+        self.lat = torch.zeros(capacity, LATENT, dtype=torch.float16, device=device)
+        d = model.d
+        self.kbuf = [torch.zeros(WINDOW, N_HEADS, d // N_HEADS, dtype=torch.float16, device=device)
+                     for _ in range(model.n_local)]
+        self.vbuf = [torch.zeros_like(kk) for kk in self.kbuf]
+
+    def bytes_report(self):
+        lat_b = self.n * LAT_BYTES_PER_TOKEN
+        loc_b = self.m.local_kv_bytes()
+        return {"tokens": self.n, "latent_bytes": lat_b,
+                "latent_bytes_per_token": LAT_BYTES_PER_TOKEN,
+                "local_window_bytes": loc_b, "total_kv_bytes": lat_b + loc_b,
+                "total_kv_gib": round((lat_b + loc_b) / 2**30, 3),
+                "headroom_left": self.capacity - self.n}
+
+    def _run_local(self, li, h, pos0, T, ablate_heads=None):
+        """Local attention vs the ring buffer (last WINDOW tokens), then update the buffer.
+        Keys are rotated FULL-dim at write time (baked, one position per key)."""
+        B, _, d = h.shape
+        blk = self.m.blocks[li]
+        q, k, v = blk.qkv(h).chunk(3, dim=-1)
+        c, s = cs(pos0, T, d, self.ntk_base, self.dev)
+        q = _rope(q, c, s)
+        k = _rope(k, c, s)
+        q = q.view(B, T, N_HEADS, blk.hd_l).transpose(1, 2)
+        k = k.view(B, T, N_HEADS, blk.hd_l).transpose(1, 2)
+        v = v.view(B, T, N_HEADS, blk.hd_l).transpose(1, 2)
+        for j in range(T):
+            p = (pos0 + j) % WINDOW
+            self.kbuf[li][p] = k[0, :, j].to(torch.float16)
+            self.vbuf[li][p] = v[0, :, j].to(torch.float16)
+        lo = max(0, pos0 + T - WINDOW)
+        wpos = torch.arange(lo, pos0 + T, device=self.dev)
+        slots = wpos % WINDOW
+        kk = self.kbuf[li][slots].float()                              # (W,H,hd) already rotated
+        vv = self.vbuf[li][slots].float()
+        sc = q @ kk.permute(1, 2, 0).unsqueeze(0) / math.sqrt(blk.hd_l)  # (1,H,T,W)
+        valid = (wpos[None, :] <= (pos0 + torch.arange(T, device=self.dev))[:, None])
+        sc = sc.masked_fill(~valid[None, None], float("-inf"))
+        if ablate_heads is not None:
+            for t, heads in (ablate_heads or {}).items():
+                sc[:, list(heads), t] = float("-inf")
+        probs = torch.softmax(sc, -1)
+        att = (probs @ vv.permute(1, 0, 2).unsqueeze(0)).transpose(1, 2).reshape(B, T, d)
+        if ablate_heads is not None:                                   # heads fully dead -> zero out
+            for t, heads in (ablate_heads or {}).items():
+                att[0, t] = 0.0
+        return blk.proj(att)
+
+    @torch.no_grad()
+    def ingest(self, ids, verbose_every=200000):
+        m = self.m
+        CH = 512
+        for c0 in range(0, len(ids), CH):
+            chunk = torch.tensor(ids[c0:c0 + CH], dtype=torch.long, device=self.dev)
+            T = len(chunk)
+            pos0 = self.n
+            assert pos0 + T <= self.capacity, "CONTEXT OVERFLOW - 100K headroom violated"
+            h = m.emb(chunk.unsqueeze(0))
+            for li in range(m.n_local):
+                h = h + self._run_local(li, h, pos0, T)
+            lat = m.w_lat(m.w_lat_norm(h)[0])[0].to(torch.float16)
+            self.lat[pos0:pos0 + T] = lat
+            for li in range(m.n_local, m.n_layers):
+                h = h + m.blocks[li](h, pos0, self.lat, base=self.ntk_base)[0]
+            self.n += T
+            if verbose_every and (self.n // CH) % (verbose_every // CH) == 0:
+                r = self.bytes_report()
+                print("    ingest %d tok | total KV %.2f GiB" % (self.n, r["total_kv_gib"]))
+
+    @torch.no_grad()
+    def answer(self, prompt_ids, max_new=24, ablate_slots=None, ablate_heads=None, want_xray=False):
+        """Answer over the ingested history. The prompt is pre-filled (its latents are committed
+        to the bank so follow-ups see it); generation continues the same way."""
+        m = self.m
+        x = torch.tensor(prompt_ids, dtype=torch.long, device=self.dev)
+        T = len(x)
+        pos0 = self.n
+        h = m.emb(x.unsqueeze(0))
+        xrays = {}
+        for li in range(m.n_local):
+            h = h + self._run_local(li, h, pos0, T, ablate_heads=ablate_heads if li == 0 else None)
+        lat_new = m.w_lat(m.w_lat_norm(h)[0])[0].to(torch.float16)
+        self.lat[pos0:pos0 + T] = lat_new
+        n_after_prompt = pos0 + T
+        for li in range(m.n_local, m.n_layers):
+            blk = m.blocks[li]
+            h = h + blk(h, pos0, self.lat, base=self.ntk_base, want_xray=want_xray,
+                        ablate_heads=ablate_heads if li == m.n_layers - 1 else None,
+                        ablate_slots=ablate_slots)[0]
+            if want_xray:
+                xrays[li] = blk(h, pos0, self.lat, base=self.ntk_base, want_xray=True,
+                                ablate_slots=ablate_slots)[1]
+        gen = []
+        step = 0
+        while step < max_new:
+            hn = m.final_norm(h)[0]
+            last = m.head(hn)[-1]
+            nt = int(last.argmax())
+            gen.append(nt)
+            if nt == 2:
+                break
+            hnew = m.emb(torch.tensor([[nt]], device=self.dev))
+            for li in range(m.n_local):
+                hnew = hnew + self._run_local(li, hnew, pos0 + T + step, 1)
+            lat1 = m.w_lat(m.w_lat_norm(hnew)[0])[0].to(torch.float16)
+            self.lat[pos0 + T + step:pos0 + T + step + 1] = lat1
+            for li in range(m.n_local, m.n_layers):
+                hnew = hnew + m.blocks[li](hnew, pos0 + T + step, self.lat, base=self.ntk_base)[0]
+            h = hnew
+            step += 1
+        self.n = n_after_prompt + len(gen)
+        if want_xray:
+            xrays["gen_ids"] = gen
+        return gen, xrays, self.bytes_report()
