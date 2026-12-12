@@ -66,9 +66,9 @@ class GlassLayer(nn.Module):
                         u[b, t] = u[b, t].index_fill(0, bad, 0.0)
         y = self.W2(u)
         col_norm = torch.linalg.norm(self.W2.weight, dim=0)  # (F,)
-        xray = {"ids": ids[0].tolist(), "vals": vals[0].tolist(),
-                "gates": [round(float(g), 4) for g in gate[0].reshape(-1).tolist()],
-                "contrib_norms": (active[0] * col_norm[ids[0]]).tolist(),   # per active feature: |val*gate| * ||W2[:,id]||
+        xray = {"ids": ids[0, -1].tolist(), "vals": vals[0, -1].tolist(),
+                "gates": [round(float(g), 4) for g in gate[0, -1].tolist()],
+                "contrib_norms": (active[0, -1] * col_norm[ids[0, -1]]).tolist(),   # per active feature: |val*gate| * ||W2[:,id]||
                 "residual_ratio": (torch.linalg.norm(y[0], dim=-1) /
                                    (torch.linalg.norm(x[0], dim=-1) + 1e-9)).mean().item()}
         return y, xray
@@ -95,18 +95,49 @@ class Block(nn.Module):
         self.ln2 = nn.LayerNorm(d)
         self.ffn = ffn_cls(d, **ffn_kw)
 
-    def attention(self, x):
+    def attention(self, x, want_xray=False):
         B, T, d = x.shape
         q, k, v = self.qkv(x).chunk(3, dim=-1)
         q, k, v = [t.view(B, T, self.n_heads, d // self.n_heads).transpose(1, 2) for t in (q, k, v)]
         sc = (q @ k.transpose(-1, -2)) / math.sqrt(d // self.n_heads)
         sc = sc.masked_fill(torch.triu(torch.ones(T, T, device=x.device, dtype=torch.bool), 1), float("-inf"))
-        return self.proj((torch.softmax(sc, -1) @ v).transpose(1, 2).reshape(B, T, d))
+        probs = torch.softmax(sc, -1)                                   # (B,H,T,T) EXACT head weights
+        att = probs @ v                                                 # (B,H,T,hd)
+        out = self.proj(att.transpose(1, 2).reshape(B, T, d))
+        if want_xray:
+            # per-head EXACT contribution at the last token: proj columns of that head times its att vector
+            hd = d // self.n_heads
+            last = att[:, :, -1]                                        # (B,H,hd)
+            W = self.proj.weight                                        # (d, d); columns grouped by head
+            contrib = torch.einsum("ohd,ohd->oh", last,
+                                   W.view(d, self.n_heads, hd).permute(1, 2, 0)[None].expand(B, -1, -1, -1))
+            top_tok = probs[:, :, -1].argsort(-1, descending=True)       # which past tokens each head read
+            return out, {"attn_probs_last": probs[:, :, -1].detach(), "head_contrib": contrib[0].detach(),
+                         "top_tokens": top_tok[:, :, :3].detach(), "hd": hd}
+        return out, None
 
-    def forward(self, x, ablate=None):
-        x = x + self.attention(self.ln1(x))
+    def forward(self, x, ablate=None, ablate_attn=None, want_xray=False):
+        x_in = x
+        att, axr = self.attention(self.ln1(x), want_xray=want_xray)
+        if ablate_attn is not None:                                     # causal lie detector on attention
+            for t, heads in ablate_attn.items():
+                att = att.clone()
+                hd = att.shape[-1] // self.n_heads
+                for h in heads:
+                    att[:, t, h * hd:(h + 1) * hd] = 0.0
+        x = x + att
         f, xray = self.ffn(self.ln2(x), ablate)
-        return x + f, xray
+        x = x + f
+        if want_xray:                                                   # residual stream: who carried what
+            xray = xray or {}
+            xray.update({
+                "attn": axr,
+                "x_in_norm": torch.linalg.norm(x_in[0, -1]).item(),
+                "attn_out_norm": torch.linalg.norm(att[0, -1]).item(),
+                "ffn_out_norm": torch.linalg.norm(f[0, -1]).item(),
+                "attn_share": (torch.linalg.norm(att[0, -1]) / (torch.linalg.norm(x_in[0, -1]) + 1e-9)).item(),
+                "ffn_share": (torch.linalg.norm(f[0, -1]) / (torch.linalg.norm(x_in[0, -1]) + 1e-9)).item()})
+        return x, xray
 
 
 class TinyLM(nn.Module):
@@ -118,11 +149,12 @@ class TinyLM(nn.Module):
         self.lnf = nn.LayerNorm(d)
         self.head = nn.Linear(d, vocab, bias=False)
 
-    def forward(self, idx, ablate=None):
+    def forward(self, idx, ablate=None, ablate_attn=None, want_xray=False):
+        """ablate_attn: {LAYER: {pos: [heads]}} - layer-scoped, so per-layer attribution cannot bleed."""
         h = self.emb(idx)
         xrays = []
-        for blk in self.blocks:
-            h, xr = blk(h, ablate)
+        for li, blk in enumerate(self.blocks):
+            h, xr = blk(h, ablate, (ablate_attn or {}).get(li), want_xray)
             xrays.append(xr)
         return self.head(self.lnf(h)), xrays
 
@@ -205,11 +237,19 @@ def lie_detector(model, va, vocab=64, n=64):
         # ablate the last token's active features in BOTH layers (the X-Ray's own report);
         # keys index the MODEL INPUT (length seq-1), not the raw sequence
         L = ids.shape[1] - 1
-        ablate = {L - 2: torch.tensor(xrays[0]["ids"][-1], device=ids.device),
-                  L - 1: torch.tensor(xrays[1]["ids"][-1], device=ids.device)}
+        ablate = {L - 2: torch.tensor(xrays[0]["ids"], device=ids.device),
+                  L - 1: torch.tensor(xrays[1]["ids"], device=ids.device)}
         logits2, xrays2 = model(ids[:, :-1], ablate=ablate)
         abl_loss = F.cross_entropy(logits2.reshape(-1, vocab), ids[:, 1:].reshape(-1)).item()
         tgt_logit2 = logits2[:, -1].gather(-1, ids[:, -1][:, None]).mean().item()
+        # ATTENTION lie detector: zero ALL attention output at the last two positions, per layer scoped
+        heads = list(range(model.blocks[0].n_heads))
+        abl_attn = {li: {L - 2: heads, L - 1: heads} for li in range(len(model.blocks))}
+        logits3, _ = model(ids[:, :-1], ablate=ablate, ablate_attn=abl_attn)
+        attn_only_loss = F.cross_entropy(logits3.reshape(-1, vocab), ids[:, 1:].reshape(-1)).item()
+        attn_tgt = logits3[:, -1].gather(-1, ids[:, -1][:, None]).mean().item()
+        # EVERYTHING X-Rayed ablated: features + attention -> what survives in residual+embedding
+        everything_survives = logits3[:, -1].gather(-1, ids[:, -1][:, None]).mean().item()
         # mean loss dilutes a 2-position ablation - judge the ABLATED positions directly
         pos_loss = F.cross_entropy(logits[:, -2:].reshape(-1, vocab), ids[:, -2:].reshape(-1)).item()
         abl_pos_loss = F.cross_entropy(logits2[:, -2:].reshape(-1, vocab), ids[:, -2:].reshape(-1)).item()
@@ -221,8 +261,12 @@ def lie_detector(model, va, vocab=64, n=64):
                 "pos_loss_break": round(abl_pos_loss - pos_loss, 4),
                 "target_logit": round(tgt_logit, 4), "target_logit_ablated": round(tgt_logit2, 4),
                 "logit_drop": round(tgt_logit - tgt_logit2, 4), "verdict": verdict,
-                "honest_note": "this X-Ray covers the GlassLayer features only; attention+residual paths "
-                               "carry information it does not report yet - that gap is measured, not hidden"}
+                "attention_ablated_logit": round(attn_tgt, 4),
+                "attention_drop": round(tgt_logit - attn_tgt, 4),
+                "attention_loss": round(attn_only_loss, 4),
+                "survives_after_all_reported_ablated": round(everything_survives, 4),
+                "honest_note": "features + attention are X-Rayed; whatever survives THEIR ablation sits in "
+                               "embedding+residual (the last hiding spot, now measured)"}
 
 
 # ---------------------------------------------------------------- chat drift (frozen weights)
@@ -236,8 +280,8 @@ def drift_trace(model, vocab=64, turns=12, seq=32):
         for t in range(turns):
             window = x[:, t:t + seq]
             logits, xrays = model(window[:, :-1])
-            ids_now = set(xrays[0]["ids"][-1])           # last token's active features, layer 0
-            vals_now = xrays[0]["vals"][-1]
+            ids_now = set(xrays[0]["ids"])           # last token's active features, layer 0
+            vals_now = xrays[0]["vals"]
             jac = (len(ids_now & prev) / max(len(ids_now | prev), 1)) if prev is not None else float("nan")
             rows.append({"turn": t, "active_k": len(ids_now), "jaccard_vs_prev": round(jac, 3),
                          "mean_abs_val": round(sum(abs(v) for v in vals_now) / len(vals_now), 4),
@@ -255,31 +299,48 @@ ARMS = [
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--steps", type=int, default=400)
+    ap.add_argument("--steps", type=int, default=2000)
+    ap.add_argument("--mode", default="long", choices=["long", "sweep", "all"])
+    ap.add_argument("--ckpt", default=os.path.join(RUNS, "GLASSLAYER-BEST.pt"))
     a = ap.parse_args()
     torch.manual_seed(2026)
-    print("GPU: %s | fp16 autocast + GradScaler | task: sum-language (rule hidden from all arms)\n" % torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu")
+    print("GPU: %s | fp16 autocast + GradScaler | task: sum-language (rule hidden from all arms)"
+          % (torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu"))
     results = {}
-    for name, cls, kw in ARMS:
+
+    def run_arm(name, cls, kw, batch=32, steps=None, save=False):
         torch.manual_seed(2026)
         model = TinyLM(ffn_cls=cls, **kw).to(DEV)
         act = model.n_active_params_per_token(cls.__name__)
-        r = train_arm(model, steps=a.steps, log_path=os.path.join(RUNS, "GLASSLAYER-TRAINING-XRAY-%s.jsonl" % name))
-        results[name] = r
-        print("%-34s total %6.2fM params | active/token %6.2fM | val_loss %.4f | val_acc %.4f | %s s"
-              % (name, model.n_params() / 1e6, act / 1e6, r["val_loss"], r["val_acc"], r["seconds"]))
+        r = train_arm(model, steps=steps or a.steps, batch=batch,
+                      log_path=os.path.join(RUNS, "GLASSLAYER-TRAINING-XRAY-%s.jsonl" % name))
+        r.update({"total_params": model.n_params(), "active_per_token": act})
+        print("%-34s batch %3d | total %6.2fM | active/tok %6.2fM | val_loss %.4f | val_acc %.4f | %s s"
+              % (name, batch, model.n_params() / 1e6, act / 1e6, r["val_loss"], r["val_acc"], r["seconds"]))
         if cls is GlassLayer:
             lie = lie_detector(model, make_data(512, 32, 64, 1))
-            results[name]["lie"] = lie
-            print("   LIE DETECTOR: base %.4f -> ablated %.4f (break %.4f) | target logit %.3f -> %.3f (drop %.3f) -> %s"
-                  % (lie["base_loss"], lie["ablated_loss"], lie["loss_break"], lie["target_logit"],
-                     lie["target_logit_ablated"], lie["logit_drop"], lie["verdict"]))
-            drift = drift_trace(model)
-            results[name]["drift"] = drift
-            print("   DRIFT (frozen): %s" % " | ".join("t%d jac %.2f |Δval| %.2f resid %.2f"
-                  % (r0["turn"], r0["jaccard_vs_prev"], r0["mean_abs_val"], r0["residual_ratio"]) for r0 in drift[:6]))
+            r["lie"] = lie
+            print("   LIE DETECTOR: ffn logit drop %.3f | attention drop %.3f | after ALL reported ablated, "
+                  "target logit %.3f survives | verdict: %s"
+                  % (lie["logit_drop"], lie["attention_drop"],
+                     lie["survives_after_all_reported_ablated"], lie["verdict"]))
+            if save:
+                torch.save({"state_dict": model.state_dict(),
+                            "cfg": {"ffn": "GlassLayer", **kw, "d": 128, "n_layers": 2}}, a.ckpt)
+                print("   checkpoint saved:", a.ckpt)
         if DEV == "cuda":
+            r["peak_vram_mib"] = round(torch.cuda.max_memory_allocated() / 2**20, 1)
+            torch.cuda.reset_peak_memory_stats()
             torch.cuda.empty_cache()
+        results[name] = r
+        return model
+
+    if a.mode in ("long", "all"):
+        run_arm("blackbox_ffn_2000", StandardFFN, dict(n_feat=512), batch=32)
+        run_arm("glass_active_matched_2000", GlassLayer, dict(n_feat=2048, k=512), batch=32, save=True)
+    if a.mode in ("sweep", "all"):
+        for b in (4, 8, 12, 16, 24, 32, 48, 64, 96, 128):
+            run_arm("glass_sweep_b%d" % b, GlassLayer, dict(n_feat=2048, k=512), batch=b)
     path = os.path.join(RUNS, "GLASSLAYER-HEADTOHEAD.json")
     json.dump(results, open(path, "w"), indent=1, default=float)
     print("\nsaved", path)
