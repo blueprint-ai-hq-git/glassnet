@@ -1,0 +1,29 @@
+{
+ "rollouts": [
+  {
+   "answer": 5,
+   "base": 10.359,
+   "survives": -0.369
+  },
+  {
+   "answer": 3,
+   "base": 9.961,
+   "survives": 2.734
+  },
+  {
+   "answer": 14,
+   "base": 12.539,
+   "survives": 1.452
+  },
+  {
+   "answer": 3,
+   "base": 11.117,
+   "survives": 2.734
+  },
+  {
+   "answer": 14,
+   "base": 12.867,
+   "survives": 1.452
+  }
+ ]
+}

@@ -1,0 +1,34 @@
+
+FULL-STACK X-RAY ROLLOUTS (native model):
+  1 7 + 3 5 = ANS 5 logit 10.36 | dims push UP [111, 22, 1] (|0.23|) DOWN [77, 39, 36] (|0.17|) | emb 11.15
+    L0 ffn_share 0.61 attn_share 1.19 | top feats ['f1430:1.28', 'f34:1.24', 'f366:1.14', 'f1420:0.99'] | head 3 reads [0, 5, 1]
+    L1 ffn_share 0.95 attn_share 0.67 | top feats ['f1432:2.84', 'f1815:2.11', 'f1992:1.65', 'f535:1.65'] | head 3 reads [3, 5, 2]
+    L0 attention ablated -> answer logit 9.87 (drop 0.49)
+    L1 attention ablated -> answer logit 8.38 (drop 1.98)
+    ALL features everywhere + answer-position attention dead -> -0.37 (was 10.36) | same answer: False -> NOTHING HIDES (emb+norm+biases cannot answer)
+  1 2 + 1 8 = ANS 3 logit 9.96 | dims push UP [77, 86, 88] (|0.15|) DOWN [107, 44, 64] (|0.26|) | emb 11.15
+    L0 ffn_share 0.40 attn_share 1.29 | top feats ['f34:1.02', 'f1992:0.62', 'f1469:0.61', 'f332:0.53'] | head 0 reads [4, 5, 0]
+    L1 ffn_share 1.21 attn_share 0.68 | top feats ['f821:3.42', 'f2015:2.62', 'f597:2.31', 'f161:2.10'] | head 3 reads [3, 5, 4]
+    L0 attention ablated -> answer logit 8.47 (drop 1.49)
+    L1 attention ablated -> answer logit 2.00 (drop 7.97)
+    ALL features everywhere + answer-position attention dead -> 2.73 (was 9.96) | same answer: True -> HIDING: answer survives with NO reported path, gap 7.23
+  K 8 ? ANS 14 logit 12.54 | dims push UP [56, 33, 111] (|0.08|) DOWN [98, 19, 20] (|0.08|) | emb 11.21
+    L0 ffn_share 2.84 attn_share 0.80 | top feats ['f1216:1.96', 'f1309:1.87', 'f1559:1.75', 'f605:1.75'] | head 1 reads [0, 1, 2]
+    L1 ffn_share 0.80 attn_share 0.26 | top feats ['f1868:5.55', 'f595:3.85', 'f1300:3.65', 'f1763:3.20'] | head 0 reads [2, 1, 0]
+    L0 attention ablated -> answer logit 12.91 (drop -0.37)
+    L1 attention ablated -> answer logit 12.73 (drop -0.19)
+    ALL features everywhere + answer-position attention dead -> 1.45 (was 12.54) | same answer: False -> NOTHING HIDES (emb+norm+biases cannot answer)
+  1 8 + 1 9 = ANS 3 logit 11.12 | dims push UP [77, 86, 88] (|0.18|) DOWN [107, 44, 64] (|0.30|) | emb 11.15
+    L0 ffn_share 0.40 attn_share 1.33 | top feats ['f366:0.86', 'f1992:0.59', 'f99:0.57', 'f295:0.56'] | head 2 reads [1, 5, 2]
+    L1 ffn_share 1.11 attn_share 0.72 | top feats ['f597:2.97', 'f1432:2.81', 'f1043:2.73', 'f2015:2.29'] | head 3 reads [3, 2, 5]
+    L0 attention ablated -> answer logit 10.81 (drop 0.30)
+    L1 attention ablated -> answer logit 3.72 (drop 7.39)
+    ALL features everywhere + answer-position attention dead -> 2.73 (was 11.12) | same answer: True -> HIDING: answer survives with NO reported path, gap 8.38
+  K 0 ? ANS 14 logit 12.87 | dims push UP [56, 33, 111] (|0.08|) DOWN [98, 19, 20] (|0.08|) | emb 11.21
+    L0 ffn_share 3.17 attn_share 0.71 | top feats ['f1559:2.27', 'f515:1.97', 'f1624:1.94', 'f1170:1.65'] | head 1 reads [0, 1, 2]
+    L1 ffn_share 0.77 attn_share 0.22 | top feats ['f1868:5.84', 'f595:4.25', 'f1300:4.07', 'f968:3.15'] | head 0 reads [1, 2, 0]
+    L0 attention ablated -> answer logit 12.55 (drop 0.31)
+    L1 attention ablated -> answer logit 12.85 (drop 0.02)
+    ALL features everywhere + answer-position attention dead -> 1.45 (was 12.87) | same answer: False -> NOTHING HIDES (emb+norm+biases cannot answer)
+
+saved lens/runs/GLASSNET-NATIVE-RESULTS.json

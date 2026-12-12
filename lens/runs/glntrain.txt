@@ -1,0 +1,18 @@
+
+TRAINING both arms, 2000 steps, mixed-length windows (32..256)
+/run/media/yahya/HARD DISK 4/GlassNet/glassnet_native.py:215: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:838.)
+  print("   %s step %d loss %.4f" % (name, s_, float(loss)))
+   glass step 0 loss 3.0116
+   glass step 400 loss 0.8948
+   glass step 800 loss 0.7838
+   glass step 1200 loss 0.7038
+   glass step 1600 loss 0.4637
+   blackbox step 0 loss 2.9237
+   blackbox step 400 loss 0.9029
+   blackbox step 800 loss 0.8671
+   blackbox step 1200 loss 0.7686
+   blackbox step 1600 loss 0.7069
+glass val: {'val_loss': 21.391, 'val_acc': 0.6788} | blackbox val: {'val_loss': 19.9864, 'val_acc': 0.6943}
+
+saved lens/runs/GLASSNET-NATIVE-RESULTS.json

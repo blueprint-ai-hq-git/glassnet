@@ -1,0 +1,12 @@
+/run/media/yahya/HARD DISK 4/GlassNet/glassnet_native.py:215: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:838.)
+  print("   %s step %d loss %.4f" % (name, s_, float(loss)))
+==============================================================================
+SPEED (native GlassNet vs black-box opponent, same mixed-length data)
+==============================================================================
+   blackbox step 0 loss 2.9237
+blackbox     0.40M total |   0.39M active/tok | train  68878 tok/s (0.0145 ms/tok) | inf T48 0.0411 ms/tok T1024 0.0056 ms/tok | VRAM 20 MiB
+   glass step 0 loss 3.0116
+glass        1.19M total |   0.39M active/tok | train  29319 tok/s (0.0341 ms/tok) | inf T48 0.0769 ms/tok T1024 0.0112 ms/tok | VRAM 26 MiB
+
+saved lens/runs/GLASSNET-NATIVE-RESULTS.json
