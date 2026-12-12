@@ -1,0 +1,10 @@
+/run/media/yahya/HARD DISK 4/GlassNet/glass_layer.py:205: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:838.)
+  train_xray(log_path, step, {"loss": float(loss), "batch_rule_violation": int((idx[:, -1] != (idx[:, -2] + idx[:, -3]) % vocab).sum())})
+GPU: NVIDIA GeForce GTX 1660 SUPER | fp16 autocast + GradScaler | task: sum-language (rule hidden from all arms)
+blackbox_ffn_2000                  batch  32 | total   0.41M | active/tok   0.39M | val_loss 0.3366 | val_acc 0.9209 | 15.2 s
+glass_active_matched_2000          batch  32 | total   1.20M | active/tok   0.39M | val_loss 0.2966 | val_acc 0.9288 | 42.1 s
+   LIE DETECTOR: ffn logit drop 2.523 | attention drop 14.569 | after ALL reported ablated, target logit -0.092 survives | verdict: X-RAY CAUSALLY REAL (FFN features)
+   checkpoint saved: /run/media/yahya/HARD DISK 4/GlassNet/lens/runs/GLASSLAYER-BEST.pt
+
+saved /run/media/yahya/HARD DISK 4/GlassNet/lens/runs/GLASSLAYER-HEADTOHEAD.json

@@ -1,0 +1,26 @@
+GPU: NVIDIA GeForce GTX 1660 SUPER | fp16 autocast + GradScaler | task: sum-language (rule hidden from all arms)
+/run/media/yahya/HARD DISK 4/GlassNet/glass_layer.py:205: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:838.)
+  train_xray(log_path, step, {"loss": float(loss), "batch_rule_violation": int((idx[:, -1] != (idx[:, -2] + idx[:, -3]) % vocab).sum())})
+glass_sweep_b4                     batch   4 | total   1.20M | active/tok   0.39M | val_loss 0.7897 | val_acc 0.7773 | 16.8 s
+   LIE DETECTOR: ffn logit drop 1.195 | attention drop 9.886 | after ALL reported ablated, target logit -0.019 survives | verdict: X-RAY CAUSALLY REAL (FFN features)
+glass_sweep_b8                     batch   8 | total   1.20M | active/tok   0.39M | val_loss 0.4578 | val_acc 0.8798 | 18.3 s
+   LIE DETECTOR: ffn logit drop 1.859 | attention drop 12.997 | after ALL reported ablated, target logit -0.263 survives | verdict: X-RAY CAUSALLY REAL (FFN features)
+glass_sweep_b12                    batch  12 | total   1.20M | active/tok   0.39M | val_loss 0.3880 | val_acc 0.9018 | 22.3 s
+   LIE DETECTOR: ffn logit drop 1.898 | attention drop 13.332 | after ALL reported ablated, target logit -0.317 survives | verdict: X-RAY CAUSALLY REAL (FFN features)
+glass_sweep_b16                    batch  16 | total   1.20M | active/tok   0.39M | val_loss 0.3658 | val_acc 0.9073 | 25.6 s
+   LIE DETECTOR: ffn logit drop 1.938 | attention drop 13.275 | after ALL reported ablated, target logit -0.165 survives | verdict: X-RAY CAUSALLY REAL (FFN features)
+glass_sweep_b24                    batch  24 | total   1.20M | active/tok   0.39M | val_loss 0.3242 | val_acc 0.9176 | 33.9 s
+   LIE DETECTOR: ffn logit drop 2.266 | attention drop 14.215 | after ALL reported ablated, target logit -0.621 survives | verdict: X-RAY CAUSALLY REAL (FFN features)
+glass_sweep_b32                    batch  32 | total   1.20M | active/tok   0.39M | val_loss 0.2966 | val_acc 0.9288 | 40.0 s
+   LIE DETECTOR: ffn logit drop 2.523 | attention drop 14.569 | after ALL reported ablated, target logit -0.092 survives | verdict: X-RAY CAUSALLY REAL (FFN features)
+glass_sweep_b48                    batch  48 | total   1.20M | active/tok   0.39M | val_loss 0.3014 | val_acc 0.9308 | 56.1 s
+   LIE DETECTOR: ffn logit drop 2.812 | attention drop 14.762 | after ALL reported ablated, target logit -0.426 survives | verdict: X-RAY CAUSALLY REAL (FFN features)
+glass_sweep_b64                    batch  64 | total   1.20M | active/tok   0.39M | val_loss 0.2926 | val_acc 0.9344 | 67.6 s
+   LIE DETECTOR: ffn logit drop 3.328 | attention drop 15.111 | after ALL reported ablated, target logit -0.564 survives | verdict: X-RAY CAUSALLY REAL (FFN features)
+glass_sweep_b96                    batch  96 | total   1.20M | active/tok   0.39M | val_loss 0.2921 | val_acc 0.9379 | 99.9 s
+   LIE DETECTOR: ffn logit drop 3.461 | attention drop 15.206 | after ALL reported ablated, target logit -0.558 survives | verdict: X-RAY CAUSALLY REAL (FFN features)
+glass_sweep_b128                   batch 128 | total   1.20M | active/tok   0.39M | val_loss 0.2777 | val_acc 0.9398 | 124.8 s
+   LIE DETECTOR: ffn logit drop 4.000 | attention drop 15.235 | after ALL reported ablated, target logit -0.384 survives | verdict: X-RAY CAUSALLY REAL (FFN features)
+
+saved /run/media/yahya/HARD DISK 4/GlassNet/lens/runs/GLASSLAYER-HEADTOHEAD.json
