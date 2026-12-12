@@ -27,8 +27,8 @@ SEQ_CHOICES = (128, 256, 512, 1024)
 MICRO_BS = {"1M": {128: 16, 256: 8, 512: 4, 1024: 2},
             "10M": {128: 16, 256: 8, 512: 4, 1024: 2},
             "50M": {128: 8, 256: 4, 512: 2, 1024: 1},
-            "100M": {128: 4, 256: 2, 512: 1, 1024: 1}}
-ACCUM = {"1M": 1, "10M": 1, "50M": 2, "100M": 4}
+            "100M": {128: 8, 256: 4, 512: 2, 1024: 1}}
+ACCUM = {"1M": 1, "10M": 1, "50M": 2, "100M": 2}
 USE_CKPT = {"1M": False, "10M": False, "50M": True, "100M": True}
 ASSIST = 4  # <assistant> id
 
@@ -92,15 +92,24 @@ def sample_batch(corpus, seq, bs, rng):
 
 
 def train_size(size, corpus, steps=2000, lr=3e-4):
+    """Overnight-hardened: rolling checkpoints every 500 steps (latest 3 + best-val),
+    val eval every 500 steps, resume from the newest checkpoint if present."""
     torch.manual_seed(2026)
     m = GlassNetCtx(5656, size).to(DEV)
     rng = np.random.default_rng(0)
     opt = torch.optim.AdamW(m.parameters(), lr=lr, weight_decay=0.01)
     scaler = torch.amp.GradScaler("cuda", enabled=(DEV == "cuda"))
     accum, micro = ACCUM[size], MICRO_BS[size]
-    t0, tot = time.time(), 0
-    peak = 0
-    for step in range(steps):
+    ck_dir = os.path.join(RUNS, "roll-%s" % size)
+    os.makedirs(ck_dir, exist_ok=True)
+    start_step, best_val, t0, tot, peak = 0, float("inf"), time.time(), 0, 0
+    rolls = sorted([f for f in os.listdir(ck_dir) if f.startswith("step")])
+    if rolls:
+        st = torch.load(os.path.join(ck_dir, rolls[-1]), map_location=DEV, weights_only=False)
+        m.load_state_dict(st["model"]); opt.load_state_dict(st["opt"]); scaler.load_state_dict(st["scaler"])
+        start_step, best_val, tot = st["step"], st.get("best_val", float("inf")), st.get("tot", 0)
+        print("   %s RESUMED from step %d (best_val %.4f)" % (size, start_step, best_val if best_val < 1e9 else -1))
+    for step in range(start_step, steps):
         seq = int(rng.choice(SEQ_CHOICES))
         opt.zero_grad(set_to_none=True)
         for _ in range(accum):
@@ -122,10 +131,53 @@ def train_size(size, corpus, steps=2000, lr=3e-4):
                 ls = F.cross_entropy(logits.reshape(-1, 5656).float(), y.reshape(-1), reduction="none")
                 loss = (ls * mask.reshape(-1)).sum() / mask.sum()
             scaler.scale(loss / accum).backward()
+        assert torch.isfinite(loss).all(), "NaN/Inf loss at step %d" % step
         scaler.step(opt); scaler.update()
-        if step % 200 == 0:
+        if step % 500 == 0 or step == steps - 1:
+            # val snapshot on the held-out split
+            m.eval()
+            vloss, vacc, vn = 0.0, 0, 0
+            with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.float16, enabled=(DEV == "cuda")):
+                for _ in range(8):
+                    x, y, mask = sample_batch(corpus["test"], 512, 4, np.random.default_rng(1))
+                    if USE_CKPT[size]:
+                        h = m.emb(x)
+                        for blk in m.blocks:
+                            if blk.local:
+                                h = h + checkpoint(blk, h, 0, None, use_reentrant=False)[0]
+                        lat = m.w_lat(m.w_lat_norm(h)).to(torch.float16)
+                        for blk in m.blocks:
+                            if not blk.local:
+                                h = h + checkpoint(blk, h, 0, lat[0], use_reentrant=False)[0]
+                        logits = m.head(m.final_norm(h))
+                    else:
+                        logits, _ = m.forward_train(x)
+                    ls = F.cross_entropy(logits.reshape(-1, 5656).float(), y.reshape(-1), reduction="none")
+                    vloss += (ls * mask.reshape(-1)).sum().item()
+                    vacc += (((logits.argmax(-1) == y) & mask.bool()).sum().item())
+                    vn += mask.sum().item()
+            val, acc = vloss / vn, vacc / vn
+            m.train()
             peak = max(peak, torch.cuda.max_memory_allocated() / 2**20)
-            print("   %s step %d loss %.4f | %.0f s | peak %.0f MiB" % (size, step, float(loss), time.time() - t0, peak))
+            eta = (time.time() - t0) / max(1, step - start_step) * (steps - step - 1)
+            assert torch.isfinite(torch.tensor(val)), "NaN val"
+            print("   %s step %d | loss %.4f | val %.4f | acc %.4f | tok/s %.0f | VRAM %.0f MiB | ETA %.0f s"
+                  % (size, step, float(loss), val, acc, tot / (time.time() - t0), peak, eta))
+            # rolling checkpoints: keep latest 3 + best-val copy
+            torch.save({"step": step, "model": m.state_dict(), "opt": opt.state_dict(),
+                        "scaler": scaler.state_dict(), "best_val": best_val, "tot": tot},
+                       os.path.join(ck_dir, "step%06d.pt" % step))
+            rolls = sorted(os.listdir(ck_dir))
+            extra = [f for f in rolls if f.startswith("best")]
+            for f in [f for f in rolls if f.startswith("step")][:-3]:
+                os.remove(os.path.join(ck_dir, f))
+            if val < best_val:
+                best_val = val
+                torch.save({"step": step, "model": m.state_dict(), "best_val": best_val},
+                           os.path.join(ck_dir, "best.pt"))
+            torch.save({"state_dict": m.state_dict(), "size": size},
+                       os.path.join(RUNS, "GLASSNET-CTX-%s.pt" % size))
+    torch.save({"state_dict": m.state_dict(), "size": size}, os.path.join(RUNS, "GLASSNET-CTX-%s.pt" % size))
     # eval
     m.eval()
     vloss, vacc, vn = 0.0, 0, 0
@@ -171,8 +223,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", default="all", choices=["prep", "train", "all"])
     ap.add_argument("--sizes", default="1M,10M,50M,100M")
-    ap.add_argument("--steps", type=int, default=2000)
+    ap.add_argument("--steps", default="2000,2000,2000,10000",
+                    help="per-size steps, e.g. 2000,2000,2000,10000")
     a = ap.parse_args()
+    os.makedirs(EV, exist_ok=True) if False else None
+    sizes = a.sizes.split(",")
+    steps_map = dict(zip(SIZES, [int(x) for x in a.steps.split(",")]))
     if a.mode in ("prep", "all"):
         if not os.path.exists(os.path.join(CHAT, "train_ids.npy")):
             tokenize_corpus()
@@ -181,14 +237,15 @@ def main():
     if a.mode in ("prep",):
         return
     corpus = load_corpus()
-    results = {}
+    rj = os.path.join(RUNS, "GLASSNET-CTX-4SIZES.json")
+    results = json.load(open(rj)) if os.path.exists(rj) else {}
     for size in a.sizes.split(","):
         print("== training %s ==" % size)
-        r = train_size(size, corpus, steps=a.steps)
+        r = train_size(size, corpus, steps=steps_map.get(size, 2000))
         r.update(bench_inference(size))
         results[size] = r
         print(json.dumps(r, indent=1))
-        json.dump(results, open(os.path.join(RUNS, "GLASSNET-CTX-4SIZES.json"), "w"), indent=1)
+        json.dump(results, open(rj, "w"), indent=1)
 
 
 if __name__ == "__main__":
