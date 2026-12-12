@@ -105,14 +105,14 @@ class Block(nn.Module):
         att = probs @ v                                                 # (B,H,T,hd)
         out = self.proj(att.transpose(1, 2).reshape(B, T, d))
         if want_xray:
-            # per-head EXACT contribution at the last token: proj columns of that head times its att vector
+            # per-head EXACT contribution at the last token: that head's pre-proj vector through ITS
+            # proj columns; stored as the contribution NORM per head (B,H)
             hd = d // self.n_heads
-            last = att[:, :, -1]                                        # (B,H,hd)
-            W = self.proj.weight                                        # (d, d); columns grouped by head
-            contrib = torch.einsum("ohd,ohd->oh", last,
-                                   W.view(d, self.n_heads, hd).permute(1, 2, 0)[None].expand(B, -1, -1, -1))
+            last = att[:, :, -1]                                        # (B,H,hd) at the answer position
+            W_c = self.proj.weight.view(d, self.n_heads, hd).permute(1, 2, 0)   # (H, hd, d)
+            contrib = torch.linalg.norm(torch.einsum("bhd,hde->bhe", last, W_c), dim=-1)
             top_tok = probs[:, :, -1].argsort(-1, descending=True)       # which past tokens each head read
-            return out, {"attn_probs_last": probs[:, :, -1].detach(), "head_contrib": contrib[0].detach(),
+            return out, {"attn_probs_last": probs[:, :, -1].detach(), "head_contrib": contrib.detach(),
                          "top_tokens": top_tok[:, :, :3].detach(), "hd": hd}
         return out, None
 

@@ -1,0 +1,111 @@
+{
+ "rollouts": [
+  {
+   "q": [
+    2,
+    0,
+    10,
+    3,
+    6,
+    11
+   ],
+   "gen": [
+    5,
+    5,
+    15
+   ],
+   "correct": false,
+   "ns": {
+    "nec_drop": -0.484,
+    "nec_kills": false,
+    "suf_logit": 5.953,
+    "suf_same": true,
+    "suf_head": 1
+   }
+  },
+  {
+   "q": [
+    3,
+    6,
+    10,
+    2,
+    8,
+    11
+   ],
+   "gen": [
+    5,
+    15
+   ],
+   "correct": false,
+   "ns": {
+    "nec_drop": 0.043,
+    "nec_kills": false,
+    "suf_logit": 5.555,
+    "suf_same": false,
+    "suf_head": 1
+   }
+  },
+  {
+   "q": [
+    4,
+    0,
+    10,
+    2,
+    3,
+    11
+   ],
+   "gen": [
+    6,
+    15
+   ],
+   "correct": false,
+   "ns": {
+    "nec_drop": 0.094,
+    "nec_kills": false,
+    "suf_logit": 5.863,
+    "suf_same": true,
+    "suf_head": 1
+   }
+  },
+  {
+   "q": [
+    13,
+    7,
+    12
+   ],
+   "gen": [
+    14,
+    2,
+    15
+   ],
+   "correct": true,
+   "ns": {
+    "nec_drop": 0.383,
+    "nec_kills": false,
+    "suf_logit": 12.805,
+    "suf_same": true,
+    "suf_head": 3
+   }
+  },
+  {
+   "q": [
+    13,
+    8,
+    12
+   ],
+   "gen": [
+    14,
+    9,
+    15
+   ],
+   "correct": true,
+   "ns": {
+    "nec_drop": 0.281,
+    "nec_kills": false,
+    "suf_logit": 10.625,
+    "suf_same": true,
+    "suf_head": 3
+   }
+  }
+ ]
+}

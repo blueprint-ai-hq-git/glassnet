@@ -1,0 +1,15 @@
+/run/media/yahya/HARD DISK 4/GlassNet/glass_explorer.py:156: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:838.)
+  log.append({"step": s_, "loss": round(float(loss), 4), "val_loss": round(float(vl), 4),
+
+==============================================================================
+2. LIVE TRAINING EXPLORER (what changed inside, step 0 -> final)
+==============================================================================
+  dead features (never fired in 2000 probes): 25 / 2048 | fired: 2023
+  first woken: feat1706@step0, feat427@step0, feat625@step0, feat565@step0, feat886@step0, feat1937@step0
+  residual shares attn/ffn: step0 0.10/0.17 -> final 0.42/1.99
+  head specialization L0 |add| ['2.34', '2.52', '2.04', '2.38'] vs |lookup| ['2.27', '5.56', '2.74', '3.72']
+  head specialization L1 |add| ['6.14', '5.08', '4.52', '2.95'] vs |lookup| ['3.76', '3.44', '4.16', '4.21']
+  saved lens/runs/GLASS-EXPLORER-TRAINING.json
+
+saved lens/runs/GLASS-EXPLORER-ALL.json

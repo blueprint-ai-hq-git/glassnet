@@ -1,0 +1,7 @@
+==============================================================================
+1. SPEED BENCH (training + inference, FP16 AMP, same dialogue data both arms)
+==============================================================================
+blackbox_ffn           train 104232 tok/s (0.010 ms/tok, 1.4s, 45 MiB) | inf T=48: 1.28 ms/call (0.027 ms/tok) | T=1024: 21.73 ms/call (0.021 ms/tok)
+glasslayer_F2048_K512  train  50124 tok/s (0.020 ms/tok, 3.0s, 87 MiB) | inf T=48: 4.10 ms/call (0.085 ms/tok) | T=1024: 39.27 ms/call (0.038 ms/tok)
+
+saved lens/runs/GLASS-EXPLORER-ALL.json

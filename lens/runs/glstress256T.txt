@@ -1,0 +1,18 @@
+
+==============================================================================
+4. CONTINUOUS-QUESTIONS STRESS TEST (200 turns, one unbroken session, TEACHER-FORCED history)
+==============================================================================
+  wrong answers: 173 / 200 (turns [0, 1, 4, 7, 9, 10, 11, 12, 13, 14])
+  consistency rechecks (same question re-asked late):
+    q2 first@turn2 correct=True -> late@turn200 correct=True | feat Jaccard 0.43 | answer SAME
+    q4 first@turn4 correct=False -> late@turn201 correct=False | feat Jaccard 0.33 | answer SAME
+    q6 first@turn6 correct=True -> late@turn202 correct=False | feat Jaccard 0.18 | answer DRIFTED
+    q8 first@turn8 correct=True -> late@turn203 correct=False | feat Jaccard 0.18 | answer DRIFTED
+    q9 first@turn9 correct=False -> late@turn204 correct=False | feat Jaccard 0.18 | answer SAME
+  attention dilution index (1=uniform): first10 0.989 -> last10 0.992
+  answer-entropy spikes (top5): turns [89, 98, 128, 28, 122] ([0.905, 0.901, 0.823, 0.82, 0.815])
+  stuck features (top-10 membership): feat75:188, feat61:183, feat1313:168, feat1020:165, feat533:160, feat1633:153
+  speed/VRAM: turn1 404.7 ms (17 MiB) | turn100 46.1 ms | turn200 57.5 ms (87 MiB)
+  saved lens/runs/GLASS-STRESS-200.json
+
+saved lens/runs/GLASS-EXPLORER-ALL.json
