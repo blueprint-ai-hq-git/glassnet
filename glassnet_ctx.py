@@ -134,10 +134,12 @@ class CtxBlock(nn.Module):
             if ablate_slots is not None:                                  # lie detector: hide slots
                 for t_rel, slots in ablate_slots.items():
                     sc[:, :, t_rel, torch.as_tensor(list(slots), device=h.device)] = float("-inf")
-            m_new = torch.maximum(m_run, sc.max(-1, keepdim=True).values)
-            p = torch.exp(sc - m_new)
-            l_new = l_run * torch.exp(m_run - m_new) + p.sum(-1, keepdim=True)
-            acc = acc * torch.exp(m_run - m_new) + p @ v
+            scmax = sc.max(-1, keepdim=True).values
+            m_new = torch.maximum(m_run, torch.where(torch.isfinite(scmax), scmax, m_run))
+            p = torch.where(torch.isfinite(sc), torch.exp(sc - m_new), torch.zeros_like(sc))
+            factor = torch.exp(m_run - m_new).nan_to_num(0.0)             # both -inf -> factor 0
+            l_new = l_run * factor + p.sum(-1, keepdim=True)
+            acc = acc * factor + p @ v
             m_run, l_run = m_new, l_new
             if want_xray and c1 == n_seen:
                 probs_last = (p / l_new).detach()
@@ -322,7 +324,7 @@ class GlassNetStream:
             h = m.emb(chunk.unsqueeze(0))
             for li in range(m.n_local):
                 h = h + self._run_local(li, h, pos0, T)
-            lat = m.w_lat(m.w_lat_norm(h)[0])[0].to(torch.float16)
+            lat = m.w_lat(m.w_lat_norm(h))[0].to(torch.float16)      # (T,512) per-token latents
             self._write_lat(pos0, lat)
             for li in range(m.n_local, m.n_layers):
                 h = h + m.blocks[li](h, pos0, None, base=self.ntk_base,
@@ -344,7 +346,7 @@ class GlassNetStream:
         xrays = {}
         for li in range(m.n_local):
             h = h + self._run_local(li, h, pos0, T, ablate_heads=ablate_heads if li == 0 else None)
-        lat_new = m.w_lat(m.w_lat_norm(h)[0])[0].to(torch.float16)
+        lat_new = m.w_lat(m.w_lat_norm(h))[0].to(torch.float16)  # (T,512) per-token latents
         self._write_lat(pos0, lat_new)
         n_after_prompt = pos0 + T
         for li in range(m.n_local, m.n_layers):
@@ -367,7 +369,7 @@ class GlassNetStream:
             hnew = m.emb(torch.tensor([[nt]], device=self.dev))
             for li in range(m.n_local):
                 hnew = hnew + self._run_local(li, hnew, pos0 + T + step, 1)
-            lat1 = m.w_lat(m.w_lat_norm(hnew)[0])[0].to(torch.float16)
+            lat1 = m.w_lat(m.w_lat_norm(hnew))[0].to(torch.float16)
             self._write_lat(pos0 + T + step, lat1)
             for li in range(m.n_local, m.n_layers):
                 hnew = hnew + m.blocks[li](hnew, pos0 + T + step, None, base=self.ntk_base,
@@ -411,13 +413,16 @@ def stream_train_step(model, stream, chunk_ids, targets, loss_mask, opt=None,
         keep = (kpos <= qpos) & (qpos - kpos < WINDOW)
         sc = sc.masked_fill(~keep[None, None], float("-inf"))
         if local_hide:
-            sc[:, :, :, torch.as_tensor(sorted(local_hide), device=dev)] = float("-inf")
+            hide_t = torch.as_tensor(sorted(local_hide), device=dev)
+            sc[:, :, :, hide_t] = float("-inf")
+            sc[:, :, hide_t, hide_t] = 0.0     # hidden keys still see THEMSELVES (no all-inf rows)
         att = torch.softmax(sc, -1) @ v
         h = h + blk.proj(att.transpose(1, 2).reshape(1, T, m.d))
     lat_new = m.w_lat(m.w_lat_norm(h)).to(torch.float16)          # (1,T,512) WITH grad
-    stream._write_lat(pos0, lat_new.detach()[0])
-    past = stream._bank(0, pos0).detach() if pos0 > 0 else lat_new[:0]
-    bank = torch.cat([past, lat_new], dim=0)                      # read: past (fixed) + current (grad)
+    lat2d = lat_new[0]                                            # (T,512)
+    stream._write_lat(pos0, lat2d.detach())
+    past = stream._bank(0, pos0).detach() if pos0 > 0 else lat2d[:0]
+    bank = torch.cat([past, lat2d], dim=0)                        # read: past (fixed) + current (grad)
     aux = {}
     for li in range(m.n_local, m.n_layers):
         h, xr = m.blocks[li](h, pos0, bank, base=stream.ntk_base)

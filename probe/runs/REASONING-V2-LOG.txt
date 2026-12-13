@@ -1,0 +1,29 @@
+gradient check on the answer layer before training: max error 1.27e-08 of gradient scale (tol 1e-4) -> PASS
+
+before training: ce 2.3936  concept_aux 0.7219 | concept acts mean 0.471 std 0.098  (uniform ce would be 2.3026)
+
+== training the readable reasoning model (4000 sums, 150 epochs) ==
+/run/media/yahya/HARD DISK 4/GlassNet/probe/reasoning_transparency.py:147: RuntimeWarning: overflow encountered in exp
+  c = 1.0 / (1.0 + np.exp(-(h @ backend.to_cpu(self.concept.W.data) + backend.to_cpu(self.concept.b.data))))
+  ep25 ce 1.8852 | held-out exact-sum 0.0040 | per-digit 0.2228
+  ep50 ce 1.8843 | held-out exact-sum 0.0033 | per-digit 0.2612
+  ep75 ce 1.9035 | held-out exact-sum 0.0053 | per-digit 0.2782
+  ep100 ce 2.0949 | held-out exact-sum 0.0027 | per-digit 0.2305
+  ep125 ce 2.0002 | held-out exact-sum 0.0007 | per-digit 0.2188
+  ep150 ce 1.9022 | held-out exact-sum 0.0047 | per-digit 0.2515
+
+== per-step name audit on held-out sums (each concept is a step of the calculation) ==
+   produces_carry_step0 support 0.430  own 0.987  best-other produces_carry_step1 0.570  margin +0.418  ESTABLISHED
+   produces_carry_step1 support 0.499  own 0.956  best-other produces_carry_step2 0.551  margin +0.404  ESTABLISHED
+   produces_carry_step2 support 0.496  own 0.949  best-other produces_carry_step3 0.551  margin +0.398  ESTABLISHED
+   produces_carry_step3 support 0.505  own 0.932  best-other produces_carry_step2 0.546  margin +0.385  ESTABLISHED
+
+== step-by-step reasoning shown for one fresh sum ==
+   1178 + 6852  (true sum 8030, model says 8820)
+   step 0: 8 + 2 (+carry) -> digit 0 | needs_carry neuron nan
+   step 1: 7 + 5 (+carry) -> digit 2 | needs_carry neuron nan
+   step 2: 1 + 8 (+carry) -> digit 8 | needs_carry neuron nan
+   step 3: 1 + 6 (+carry) -> digit 8 | needs_carry neuron nan
+
+names established across the reasoning steps: 4/4 | saved /run/media/yahya/HARD DISK 4/GlassNet/probe/runs/REASONING-TRANSPARENCY.json
+exit=0

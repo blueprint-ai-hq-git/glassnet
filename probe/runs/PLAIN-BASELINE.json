@@ -1,0 +1,15 @@
+{
+ "arm": "plain_baseline_same_task",
+ "design": "2x128 ReLU, no named steps, no carry chaining",
+ "params": 32040,
+ "gradcheck_err": 1.9840188118211235e-08,
+ "lr": 10.0,
+ "epochs": 30,
+ "train_sums": 20000,
+ "heldout_sums": 4000,
+ "per_position_accuracy": 0.6756875,
+ "exact_4digit_accuracy": 0.10275,
+ "runtime_min": 0.1,
+ "readable_chain_exact_4digit": 1.0,
+ "verdict": "plain net is WORSE than, or equal to, the readable chain"
+}

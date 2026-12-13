@@ -18,6 +18,18 @@
 # <= 57.5% -> B (the extra named slots carry it); between -> INCONCLUSIVE. Gate: K must be 26 and the
 # parameter count must land within 1% of the 42-slot target, checked on the real window set before training.
 set -u
+# SELF-FREEZE (added 2026-12-10 18:50, measured): bash executes a script by byte offset. This file was
+# rewritten while the 17:43 instance of it was still running, so that shell read the new tail at the old
+# offset and skipped the verdict guard, printing a "READING B - 45.11%" off an arm that had been SIGTERM'd at
+# epoch 10. Run from a frozen copy instead, so the byte stream under a live shell can never change again.
+if [ "${1:-}" != "--frozen-copy" ]; then
+  mkdir -p "/run/media/yahya/HARD DISK 4/GlassNet/lens/runs/_tmp"
+  FROZEN="/run/media/yahya/HARD DISK 4/GlassNet/lens/runs/_tmp/$(basename "$0" .sh).live-$$.sh"
+  cp "$0" "$FROZEN" || { echo "REFUSING: cannot freeze a copy of $0" >&2; exit 2; }
+  exec bash "$FROZEN" --frozen-copy "$@"
+fi
+shift   # drop --frozen-copy; "--dry-run" may follow
+set +u; DRYARG="${1:-}"; set -u
 ROOT="/run/media/yahya/HARD DISK 4/GlassNet"
 cd "$ROOT" || exit 2
 unset PYTHONPATH PYTHONHOME TC_CONCEPTS

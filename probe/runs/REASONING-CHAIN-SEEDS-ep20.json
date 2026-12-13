@@ -1,0 +1,101 @@
+{
+ "arm": "reasoning_chain",
+ "design": "four named step learners, no hidden layer",
+ "input_mode": "pair",
+ "seeds": [
+  1,
+  2,
+  3
+ ],
+ "lr": 40.0,
+ "epochs": 20,
+ "batch": 128,
+ "train_sums": 20000,
+ "heldout_sums": 4000,
+ "metric": "exact 4-digit accuracy, model's own carries chained",
+ "exact_4digit_per_seed": {
+  "1": 0.9815,
+  "2": 0.90275,
+  "3": 1.0
+ },
+ "mean": 0.9614166666666667,
+ "std": 0.042165513818232477,
+ "std_ddof": 0,
+ "runs": [
+  {
+   "seed": 1,
+   "gradcheck_err": 1.3513007521296613e-08,
+   "gradcheck_pass": true,
+   "gen_sanity": true,
+   "params_finite": true,
+   "per_step_total_accuracy": [
+    1.0,
+    0.9815,
+    1.0,
+    1.0
+   ],
+   "exact_4digit_own_carries": 0.9815,
+   "exact_4digit_teacher_carries": 0.9815,
+   "exact_full_sum_own_carries": 0.9815,
+   "per_digit_accuracy_own_carries": 0.995375,
+   "train_sums": 20000,
+   "heldout_sums": 4000,
+   "lr": 40.0,
+   "epochs": 20,
+   "batch": 128,
+   "seconds": 1.5,
+   "src": "sums generated in-process from seed 1; nothing downloaded"
+  },
+  {
+   "seed": 2,
+   "gradcheck_err": 1.04774072228929e-08,
+   "gradcheck_pass": true,
+   "gen_sanity": true,
+   "params_finite": true,
+   "per_step_total_accuracy": [
+    1.0,
+    0.90275,
+    1.0,
+    1.0
+   ],
+   "exact_4digit_own_carries": 0.90275,
+   "exact_4digit_teacher_carries": 0.90275,
+   "exact_full_sum_own_carries": 0.90275,
+   "per_digit_accuracy_own_carries": 0.96325,
+   "train_sums": 20000,
+   "heldout_sums": 4000,
+   "lr": 40.0,
+   "epochs": 20,
+   "batch": 128,
+   "seconds": 1.5,
+   "src": "sums generated in-process from seed 2; nothing downloaded"
+  },
+  {
+   "seed": 3,
+   "gradcheck_err": 1.0832065859532199e-08,
+   "gradcheck_pass": true,
+   "gen_sanity": true,
+   "params_finite": true,
+   "per_step_total_accuracy": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "exact_4digit_own_carries": 1.0,
+   "exact_4digit_teacher_carries": 1.0,
+   "exact_full_sum_own_carries": 1.0,
+   "per_digit_accuracy_own_carries": 1.0,
+   "train_sums": 20000,
+   "heldout_sums": 4000,
+   "lr": 40.0,
+   "epochs": 20,
+   "batch": 128,
+   "seconds": 1.5,
+   "src": "sums generated in-process from seed 3; nothing downloaded"
+  }
+ ],
+ "numbers": {
+  "src": "generated in-process per seed; nothing downloaded"
+ }
+}

@@ -1,0 +1,33 @@
+gradient check on the answer layer before training: max error 1.70e-08 of gradient scale (tol 1e-4) -> PASS
+
+before training: ce 2.3546  concept_aux 0.7077 | concept acts mean 0.485 std 0.101  (uniform ce would be 2.3026)
+
+== training the readable reasoning model (4000 sums, 70 epochs) ==
+  ep11 ce 2.1012 | held-out exact-sum 0.0020 | per-digit 0.2072
+/run/media/yahya/HARD DISK 4/GlassNet/probe/reasoning_transparency.py:145: RuntimeWarning: overflow encountered in exp
+  c = 1.0 / (1.0 + np.exp(-(h @ backend.to_cpu(self.concept.W.data) + backend.to_cpu(self.concept.b.data))))
+  ep22 ce 1.7871 | held-out exact-sum 0.0027 | per-digit 0.2563
+  ep33 ce 1.9517 | held-out exact-sum 0.0047 | per-digit 0.2693
+  ep44 ce 1.6723 | held-out exact-sum 0.0040 | per-digit 0.3353
+  ep55 ce 1.6960 | held-out exact-sum 0.0073 | per-digit 0.3148
+  ep66 ce 1.7975 | held-out exact-sum 0.0047 | per-digit 0.2818
+  ep70 ce 1.8638 | held-out exact-sum 0.0067 | per-digit 0.2982
+
+== per-step name audit on held-out sums (each concept is a step of the calculation) ==
+   carry_in_step1       support 0.430  own 0.943  best-other needs_carry_step0  0.943  margin +0.000  NOT established
+   carry_in_step2       support 0.499  own 0.974  best-other needs_carry_step1  0.974  margin +0.000  NOT established
+   carry_in_step3       support 0.496  own 0.970  best-other needs_carry_step2  0.970  margin +0.000  NOT established
+   needs_carry_step0    support 0.430  own 0.991  best-other carry_in_step1     0.991  margin +0.000  NOT established
+   needs_carry_step1    support 0.499  own 0.988  best-other carry_in_step2     0.988  margin +0.000  NOT established
+   needs_carry_step2    support 0.496  own 0.980  best-other carry_in_step3     0.980  margin +0.000  NOT established
+   needs_carry_step3    support 0.505  own 0.631  best-other carry_in_step1     0.548  margin +0.084  NOT established
+
+== step-by-step reasoning shown for one fresh sum ==
+   1178 + 6852  (true sum 8030, model says 8241)
+   step 0: 8 + 2 (+carry) -> digit 1 | needs_carry neuron 1.000
+   step 1: 7 + 5 (+carry) -> digit 4 | needs_carry neuron 1.000  carry_in neuron 1.000
+   step 2: 1 + 8 (+carry) -> digit 2 | needs_carry neuron 1.000  carry_in neuron 1.000
+   step 3: 1 + 6 (+carry) -> digit 8 | needs_carry neuron 0.990  carry_in neuron 1.000
+
+names established across the reasoning steps: 0/7 | saved /run/media/yahya/HARD DISK 4/GlassNet/probe/runs/REASONING-TRANSPARENCY.json
+exit=0

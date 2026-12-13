@@ -1,0 +1,19 @@
+gradient check on a step learner before training: max error 8.28e-09 of gradient scale (tol 1e-4) -> PASS
+
+== training four readable step learners (20000 sums, 25 epochs, lr 40.0) ==
+  step 0: named-total accuracy 0.5395  (20 possible values)
+  step 1: named-total accuracy 0.4880  (20 possible values)
+  step 2: named-total accuracy 0.5497  (20 possible values)
+  step 3: named-total accuracy 0.5090  (20 possible values)
+
+== chained inference (own carries, no ground truth fed in) ==
+  exact 4-digit sums: 0.0707   per-digit: 0.5216
+
+== the whole reasoning, every number named and checkable ==
+   step 0: 4 + 3 + carry 0 -> named total  9 (p=0.761, truth  7 WRONG) -> digit 9, carry 0
+   step 1: 7 + 5 + carry 0 -> named total 13 (p=0.907, truth 12 WRONG) -> digit 3, carry 1
+   step 2: 8 + 3 + carry 1 -> named total 13 (p=0.599, truth 12 WRONG) -> digit 3, carry 1
+   step 3: 6 + 7 + carry 1 -> named total 15 (p=0.716, truth 14 WRONG) -> digit 5, carry 1
+   6874 + 7353 = 14227 (model chain says 5339)
+
+saved /run/media/yahya/HARD DISK 4/GlassNet/probe/runs/REASONING-CHAIN.json

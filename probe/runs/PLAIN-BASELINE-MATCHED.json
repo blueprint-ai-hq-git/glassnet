@@ -1,0 +1,53 @@
+{
+ "arm": "plain_baseline_matched",
+ "design": "2-hidden ReLU (47, 49), no named steps, no carry chaining",
+ "hidden": [
+  47,
+  49
+ ],
+ "params": 8159,
+ "chain_params": 8160,
+ "chain_shapes": [
+  [
+   101,
+   20
+  ],
+  [
+   20
+  ],
+  [
+   101,
+   20
+  ],
+  [
+   20
+  ],
+  [
+   101,
+   20
+  ],
+  [
+   20
+  ],
+  [
+   101,
+   20
+  ],
+  [
+   20
+  ]
+ ],
+ "param_relative_gap": 0.00012254901960784314,
+ "param_match_within_10pct": true,
+ "gradcheck_err": 7.038175217310548e-08,
+ "gradcheck_dtype": "float64",
+ "gradcheck": "PASS",
+ "lr": 10.0,
+ "epochs": 30,
+ "train_sums": 20000,
+ "heldout_sums": 4000,
+ "per_position_accuracy": 0.238,
+ "exact_4digit_accuracy": 0.00125,
+ "runtime_min": 0.037,
+ "protocol": "same gen seed 2026, 20000/4000, lr 10, 30 epochs, bs 128 as probe/plain_baseline.py"
+}

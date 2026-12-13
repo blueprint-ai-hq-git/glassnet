@@ -1,0 +1,26 @@
+{
+ "arm": "reasoning_chain_diag",
+ "question": "feature vs chain bottleneck",
+ "teacher_per_step": [
+  0.63325,
+  0.4765,
+  0.45825,
+  0.45275
+ ],
+ "chained_per_step": [
+  0.63325,
+  0.46325,
+  0.4445,
+  0.4355
+ ],
+ "exact_4digit_own_carries": 0.06225,
+ "arm3_with_prev_total_per_step": [
+  0.48925,
+  0.38675,
+  0.34825,
+  0.31075
+ ],
+ "control_step0_no_carry": 0.63325,
+ "verdict": "the step learner itself is the bottleneck (step 0 sees no carry and still caps at 0.6332); adding the previous predicted total cannot rescue a linear step that cannot compute a+b",
+ "note": "ARM 3 was trained as a fresh learner per step in the loop above; see printed lines"
+}

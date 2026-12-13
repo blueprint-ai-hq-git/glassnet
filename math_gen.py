@@ -74,9 +74,10 @@ def gen_batch(kind, n, seed=None):
 
 
 def gen_mixed(n, seed=None):
-    rng = np.random.default_rng(seed)
+    base = int(np.random.default_rng().integers(0, 2**31)) if seed is None else seed
+    rng = np.random.default_rng(base)
     kinds = rng.choice(KINDS, size=n)
-    return [GENS[k](np.random.default_rng(seed + i + 1)) for i, k in enumerate(kinds)]
+    return [GENS[k](np.random.default_rng(base + 977 + i)) for i, k in enumerate(kinds)]
 
 
 # ---------------- needle/recall generator (Track A) ----------------

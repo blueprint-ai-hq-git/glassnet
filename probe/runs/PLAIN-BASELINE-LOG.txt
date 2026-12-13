@@ -1,0 +1,11 @@
+plain net gradient check before training: max error 1.98e-08 of gradient scale (tol 1e-4) -> PASS
+
+== plain baseline: 32040 params, 20000 sums, 30 epochs, lr 10.0, NO named steps, NO carry chaining ==
+  ep6   ce 1.1327 | per-position acc 0.4992 | exact 4-digit 0.0377
+  ep12  ce 0.8879 | per-position acc 0.5734 | exact 4-digit 0.0703
+  ep18  ce 0.8762 | per-position acc 0.6212 | exact 4-digit 0.1032
+  ep24  ce 0.8031 | per-position acc 0.6881 | exact 4-digit 0.1447
+  ep30  ce 0.8724 | per-position acc 0.6757 | exact 4-digit 0.1027
+
+final: per-position 0.6757 | exact 4-digit 0.1027 | 0.1 min | saved /run/media/yahya/HARD DISK 4/GlassNet/probe/runs/PLAIN-BASELINE.json
+readable chain was exact 4-digit 1.0000 -> plain net is WORSE than, or equal to, the readable chain

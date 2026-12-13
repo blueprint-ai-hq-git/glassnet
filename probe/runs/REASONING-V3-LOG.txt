@@ -1,0 +1,27 @@
+gradient check on the answer layer before training: max error 2.19e-08 of gradient scale (tol 1e-4) -> PASS
+
+before training: ce 2.3973  concept_aux 0.7219 | concept acts mean 0.471 std 0.098  (uniform ce would be 2.3026)
+
+== training the readable reasoning model (4000 sums, 150 epochs) ==
+  ep25 ce 2.0151 | held-out exact-sum 0.0053 | per-digit 0.2750
+  ep50 ce 2.1498 | held-out exact-sum 0.0033 | per-digit 0.2028
+  ep75 ce 2.1582 | held-out exact-sum 0.0013 | per-digit 0.1725
+  ep100 ce 2.2153 | held-out exact-sum 0.0007 | per-digit 0.1657
+  ep125 ce 2.3315 | held-out exact-sum 0.0007 | per-digit 0.1285
+  ep150 ce 2.3640 | held-out exact-sum 0.0007 | per-digit 0.1168
+
+== per-step name audit on held-out sums (each concept is a step of the calculation) ==
+   produces_carry_step0 support 0.430  own 0.510  best-other produces_carry_step1 0.496  margin +0.013  NOT established
+   produces_carry_step1 support 0.499  own 0.496  best-other produces_carry_step0 0.510  margin -0.013  NOT established
+   produces_carry_step2 support 0.496  own 0.582  best-other produces_carry_step3 0.563  margin +0.019  NOT established
+   produces_carry_step3 support 0.505  own 0.563  best-other produces_carry_step2 0.579  margin -0.016  NOT established
+
+== step-by-step reasoning shown for one fresh sum ==
+   1178 + 6852  (true sum 8030, model says 8802)
+   step 0: 8 + 2 -> model digit 2 | produces_carry_step0 neuron 0.312  (true carry out: yes)
+   step 1: 7 + 5 -> model digit 0 | produces_carry_step1 neuron 0.308  (true carry out: yes)
+   step 2: 1 + 8 -> model digit 8 | produces_carry_step2 neuron 0.288  (true carry out: no)
+   step 3: 1 + 6 -> model digit 8 | produces_carry_step3 neuron 0.368  (true carry out: no)
+
+names established across the reasoning steps: 0/4 | saved /run/media/yahya/HARD DISK 4/GlassNet/probe/runs/REASONING-TRANSPARENCY.json
+exit=0

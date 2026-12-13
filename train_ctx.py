@@ -132,6 +132,8 @@ def train_size(size, corpus, steps=2000, lr=3e-4):
                 loss = (ls * mask.reshape(-1)).sum() / mask.sum()
             scaler.scale(loss / accum).backward()
         assert torch.isfinite(loss).all(), "NaN/Inf loss at step %d" % step
+        scaler.unscale_(opt)
+        torch.nn.utils.clip_grad_norm_(m.parameters(), 1.0)   # fp16 AMP spike guard (NaN caught at 50M step 986)
         scaler.step(opt); scaler.update()
         if step % 500 == 0 or step == steps - 1:
             # val snapshot on the held-out split

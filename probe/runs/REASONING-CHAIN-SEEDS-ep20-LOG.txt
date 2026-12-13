@@ -1,0 +1,36 @@
+== 3-seed robustness, 'pair' arm (lr 40.0, epochs 20, 20000 train / 4000 held-out sums) ==
+
+-- seed 1 (1.5s) --
+  gradcheck: max err 1.35e-08 of gradient scale (tol 1e-4) -> PASS
+  data generator reproduces a+b: True   parameters finite: True
+  per-step named-total accuracy: 1.0000 / 0.9815 / 1.0000 / 1.0000
+  exact 4-digit sums, OWN carries chained:     0.9815
+  exact 4-digit sums, teacher-forced carries:  0.9815
+  exact full sum incl. 5th digit, own carries: 0.9815
+  per-digit accuracy, own carries:             0.9954
+
+-- seed 2 (1.5s) --
+  gradcheck: max err 1.05e-08 of gradient scale (tol 1e-4) -> PASS
+  data generator reproduces a+b: True   parameters finite: True
+  per-step named-total accuracy: 1.0000 / 0.9028 / 1.0000 / 1.0000
+  exact 4-digit sums, OWN carries chained:     0.9028
+  exact 4-digit sums, teacher-forced carries:  0.9028
+  exact full sum incl. 5th digit, own carries: 0.9028
+  per-digit accuracy, own carries:             0.9633
+
+-- seed 3 (1.5s) --
+  gradcheck: max err 1.08e-08 of gradient scale (tol 1e-4) -> PASS
+  data generator reproduces a+b: True   parameters finite: True
+  per-step named-total accuracy: 1.0000 / 1.0000 / 1.0000 / 1.0000
+  exact 4-digit sums, OWN carries chained:     1.0000
+  exact 4-digit sums, teacher-forced carries:  1.0000
+  exact full sum incl. 5th digit, own carries: 1.0000
+  per-digit accuracy, own carries:             1.0000
+
+== verdict (metric: exact 4-digit sums, model's own carries) ==
+  per seed: seed 1 0.9815, seed 2 0.9028, seed 3 1.0000
+  mean 0.9614   std 0.0422 (population, ddof=0)
+  teacher-forced per seed (comparable to the recorded pair run): 0.9815, 0.9028, 1.0000
+  range 0.9028..1.0000
+
+saved /run/media/yahya/HARD DISK 4/GlassNet/probe/runs/REASONING-CHAIN-SEEDS-ep20.json
