@@ -81,9 +81,11 @@ class CtxBlock(nn.Module):
         self.ffn = GlassLayer(d, f, k)
 
     def attention(self, h, pos0, latbank=None, base=BASE, want_xray=False,
-                  ablate_heads=None, ablate_slots=None):
+                  ablate_heads=None, ablate_slots=None, bank_get=None):
         """Local: window attention within the chunk (training) - streaming uses Stream._run_local.
-        Global: online-softmax chunked attention over the latent bank. pos0 = absolute start."""
+        Global: online-softmax chunked attention over the latent bank. pos0 = absolute start.
+        bank_get(c0,c1): System-RAM tiered bank fetch (CPU -> GPU on demand); falls back to
+        plain indexing of `latbank` when absent. NO T x T materialization either way."""
         B, T, d = h.shape
         if self.local:
             q, k, v = self.qkv(h).chunk(3, dim=-1)
@@ -117,9 +119,10 @@ class CtxBlock(nn.Module):
         l_run = torch.zeros(B, N_HEADS, T, 1, device=h.device)
         acc = torch.zeros(B, N_HEADS, T, self.hd_g, device=h.device)
         probs_last = None
+        _fetch = bank_get if bank_get is not None else (lambda a, b: latbank[a:b])
         for c0 in range(0, n_seen, chunk):
             c1 = min(c0 + chunk, n_seen)
-            lat = latbank[c0:c1].float()
+            lat = _fetch(c0, c1).float()
             kc, ks = cs(0, 0, LATENT, base, h.device, pos=torch.arange(c0, c1, device=h.device).float())
             keys = _rope(lat, kc, ks)                                     # K rotated, V raw
             k = keys.view(1, N_HEADS, c1 - c0, self.hd_g).expand(B, -1, -1, -1)
@@ -141,14 +144,15 @@ class CtxBlock(nn.Module):
         out = self.o((acc / l_run).transpose(1, 2).reshape(B, T, LATENT))
         if want_xray:
             return out, {"kind": "global", "attn_probs_last": probs_last,
-                         "latents": latbank[:n_seen].detach(),
+                         "latents": _fetch(0, n_seen).detach(),
                          "top_slots": probs_last[0].argsort(-1, descending=True)[:, :8].detach()}
         return out, None
 
     def forward(self, x, pos0, latbank=None, base=BASE, want_xray=False,
-                ablate_heads=None, ablate_slots=None):
+                ablate_heads=None, ablate_slots=None, bank_get=None):
         h, _ = self.n1(x, want_info=True)
-        a, axr = self.attention(h, pos0, latbank, base, want_xray, ablate_heads, ablate_slots)
+        a, axr = self.attention(h, pos0, latbank, base, want_xray, ablate_heads, ablate_slots,
+                                bank_get=bank_get)
         if ablate_heads is not None:
             for t, heads in (ablate_heads or {}).items():
                 a = a.clone()
@@ -220,19 +224,48 @@ class GlassNetCtx(nn.Module):
 
 
 class GlassNetStream:
-    """Streaming state: latent bank (1,024 B/token, fp16, GPU) + fixed local window (<=2 MiB)."""
-    def __init__(self, model, capacity=MAX_CTX - HEADROOM, device=DEV, ntk=True):
+    """Streaming state with System-RAM tiered KV:
+    - lat_ram: CPU pinned (capacity x 512 fp16 = 1,024 B/token) - the FULL bank, no software ceiling.
+    - lat: GPU hot window (KEEP_GPU tokens); older blocks live only in RAM and are fetched
+      per 4,096-slot attention chunk (H2D ~4 MiB/chunk). Context length is RAM-bound only."""
+    GPU_KEEP = 1_200_000          # ~1.2 GiB fp16 hot window; VRAM stays under 5 GB with weights
+
+    def __init__(self, model, capacity=MAX_CTX - HEADROOM, device=DEV, ntk=True, gpu_keep=None):
         self.m = model.to(device)
         self.m.eval()
         self.dev = device
         self.n = 0
         self.capacity = capacity
         self.ntk_base = (BASE * (capacity / 1024.0) ** (LATENT / 2 / (LATENT / 2 - 2.0))) if ntk else BASE
-        self.lat = torch.zeros(capacity, LATENT, dtype=torch.float16, device=device)
+        keep = min(self.GPU_KEEP, capacity) if gpu_keep is None else gpu_keep
+        self.gpu_keep = keep
+        self.gpu_start = 0
+        try:
+            self.lat_ram = torch.zeros(capacity, LATENT, dtype=torch.float16, pin_memory=True)
+        except Exception:
+            self.lat_ram = torch.zeros(capacity, LATENT, dtype=torch.float16)
+        self.lat = torch.zeros(keep, LATENT, dtype=torch.float16, device=device)
         d = model.d
         self.kbuf = [torch.zeros(WINDOW, N_HEADS, d // N_HEADS, dtype=torch.float16, device=device)
                      for _ in range(model.n_local)]
         self.vbuf = [torch.zeros_like(kk) for kk in self.kbuf]
+
+    def _write_lat(self, pos0, lat_new):
+        """lat_new: (T,512) fp16 (GPU). RAM tier always gets it; GPU keeps the hot tail."""
+        T = lat_new.shape[0]
+        self.lat_ram[pos0:pos0 + T] = lat_new.to("cpu", non_blocking=True)
+        if pos0 + T > self.gpu_start + self.gpu_keep:              # slide the hot window forward
+            self.gpu_start = max(0, pos0 + T - self.gpu_keep)
+            self.lat.copy_(self.lat_ram[self.gpu_start:self.gpu_start + self.gpu_keep].to(self.dev))
+        end = min(pos0 + T, self.gpu_start + self.gpu_keep)
+        lo = max(pos0, self.gpu_start)
+        if end > lo:
+            self.lat[lo - self.gpu_start:end - self.gpu_start] = lat_new[lo - pos0:end - pos0]
+
+    def _bank(self, c0, c1):
+        if c0 >= self.gpu_start:
+            return self.lat[c0 - self.gpu_start:c1 - self.gpu_start]
+        return self.lat_ram[c0:c1].to(self.dev, non_blocking=True)
 
     def bytes_report(self):
         lat_b = self.n * LAT_BYTES_PER_TOKEN
@@ -241,7 +274,7 @@ class GlassNetStream:
                 "latent_bytes_per_token": LAT_BYTES_PER_TOKEN,
                 "local_window_bytes": loc_b, "total_kv_bytes": lat_b + loc_b,
                 "total_kv_gib": round((lat_b + loc_b) / 2**30, 3),
-                "headroom_left": self.capacity - self.n}
+                "gpu_hot_tokens": self.gpu_keep, "headroom_left": self.capacity - self.n}
 
     def _run_local(self, li, h, pos0, T, ablate_heads=None):
         """Local attention vs the ring buffer (last WINDOW tokens), then update the buffer.
@@ -290,9 +323,10 @@ class GlassNetStream:
             for li in range(m.n_local):
                 h = h + self._run_local(li, h, pos0, T)
             lat = m.w_lat(m.w_lat_norm(h)[0])[0].to(torch.float16)
-            self.lat[pos0:pos0 + T] = lat
+            self._write_lat(pos0, lat)
             for li in range(m.n_local, m.n_layers):
-                h = h + m.blocks[li](h, pos0, self.lat, base=self.ntk_base)[0]
+                h = h + m.blocks[li](h, pos0, None, base=self.ntk_base,
+                                     bank_get=self._bank)[0]
             self.n += T
             if verbose_every and (self.n // CH) % (verbose_every // CH) == 0:
                 r = self.bytes_report()
@@ -311,16 +345,16 @@ class GlassNetStream:
         for li in range(m.n_local):
             h = h + self._run_local(li, h, pos0, T, ablate_heads=ablate_heads if li == 0 else None)
         lat_new = m.w_lat(m.w_lat_norm(h)[0])[0].to(torch.float16)
-        self.lat[pos0:pos0 + T] = lat_new
+        self._write_lat(pos0, lat_new)
         n_after_prompt = pos0 + T
         for li in range(m.n_local, m.n_layers):
             blk = m.blocks[li]
-            h = h + blk(h, pos0, self.lat, base=self.ntk_base, want_xray=want_xray,
+            h = h + blk(h, pos0, None, base=self.ntk_base, want_xray=want_xray,
                         ablate_heads=ablate_heads if li == m.n_layers - 1 else None,
-                        ablate_slots=ablate_slots)[0]
+                        ablate_slots=ablate_slots, bank_get=self._bank)[0]
             if want_xray:
-                xrays[li] = blk(h, pos0, self.lat, base=self.ntk_base, want_xray=True,
-                                ablate_slots=ablate_slots)[1]
+                xrays[li] = blk(h, pos0, None, base=self.ntk_base, want_xray=True,
+                                ablate_slots=ablate_slots, bank_get=self._bank)[1]
         gen = []
         step = 0
         while step < max_new:
@@ -334,12 +368,70 @@ class GlassNetStream:
             for li in range(m.n_local):
                 hnew = hnew + self._run_local(li, hnew, pos0 + T + step, 1)
             lat1 = m.w_lat(m.w_lat_norm(hnew)[0])[0].to(torch.float16)
-            self.lat[pos0 + T + step:pos0 + T + step + 1] = lat1
+            self._write_lat(pos0 + T + step, lat1)
             for li in range(m.n_local, m.n_layers):
-                hnew = hnew + m.blocks[li](hnew, pos0 + T + step, self.lat, base=self.ntk_base)[0]
+                hnew = hnew + m.blocks[li](hnew, pos0 + T + step, None, base=self.ntk_base,
+                                           bank_get=self._bank)[0]
             h = hnew
             step += 1
         self.n = n_after_prompt + len(gen)
         if want_xray:
             xrays["gen_ids"] = gen
         return gen, xrays, self.bytes_report()
+
+
+def stream_train_step(model, stream, chunk_ids, targets, loss_mask, opt=None,
+                      local_hide=None, scaler=None, ret_out=False):
+    """ONE 512-token chunk of a WHOLE-EXAMPLE streaming training pass (WITH grad).
+    Past bank latents are detached fixed memory (System-RAM tiered); the CURRENT chunk's
+    latents carry gradient through both the reading and the writing path. Zero truncation:
+    the caller walks the entire example chunk by chunk. local_hide: key positions the
+    LOCAL window must not see (anti-cheat - recall must come from the latent bank).
+    Returns (loss_value, aux) and performs backward; caller does opt.step()."""
+    m = model
+    dev = stream.dev
+    x = torch.tensor(chunk_ids, dtype=torch.long, device=dev).unsqueeze(0)
+    y = torch.tensor(targets, dtype=torch.long, device=dev)
+    mask = torch.tensor(loss_mask, dtype=torch.float32, device=dev)
+    T = x.shape[1]
+    pos0 = stream.n
+    h = m.emb(x)
+    for li in range(m.n_local):
+        blk = m.blocks[li]
+        q, k, v = blk.qkv(h).chunk(3, dim=-1)
+        c, s = cs(pos0, T, m.d, BASE, dev)
+        q = _rope(q, c, s)
+        k = _rope(k, c, s)
+        q = q.view(1, T, N_HEADS, blk.hd_l).transpose(1, 2)
+        k = k.view(1, T, N_HEADS, blk.hd_l).transpose(1, 2)
+        v = v.view(1, T, N_HEADS, blk.hd_l).transpose(1, 2)
+        sc = q @ k.transpose(-1, -2) / math.sqrt(blk.hd_l)
+        qpos = torch.arange(pos0, pos0 + T, device=dev)[:, None]
+        kpos = qpos.t()
+        keep = (kpos <= qpos) & (qpos - kpos < WINDOW)
+        sc = sc.masked_fill(~keep[None, None], float("-inf"))
+        if local_hide:
+            sc[:, :, :, torch.as_tensor(sorted(local_hide), device=dev)] = float("-inf")
+        att = torch.softmax(sc, -1) @ v
+        h = h + blk.proj(att.transpose(1, 2).reshape(1, T, m.d))
+    lat_new = m.w_lat(m.w_lat_norm(h)).to(torch.float16)          # (1,T,512) WITH grad
+    stream._write_lat(pos0, lat_new.detach()[0])
+    past = stream._bank(0, pos0).detach() if pos0 > 0 else lat_new[:0]
+    bank = torch.cat([past, lat_new], dim=0)                      # read: past (fixed) + current (grad)
+    aux = {}
+    for li in range(m.n_local, m.n_layers):
+        h, xr = m.blocks[li](h, pos0, bank, base=stream.ntk_base)
+        if xr is not None:
+            aux["xray_%d" % li] = xr
+    hn = m.final_norm(h)
+    logits = m.head(hn)[0]                                        # (T,V) with grad
+    import torch.nn.functional as F
+    ls = F.cross_entropy(logits.reshape(-1, logits.shape[-1]).float(), y, reduction="none")
+    denom = mask.sum().clamp_min(1.0)
+    loss = (ls * mask).sum() / denom
+    loss.backward()
+    stream.n += T
+    if ret_out:
+        aux["logits_last"] = logits[-1].detach()
+        aux["h_last"] = hn[0, -1].detach()
+    return float(loss.detach()), aux
