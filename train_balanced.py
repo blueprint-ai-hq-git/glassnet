@@ -37,12 +37,29 @@ CH = 512
 
 
 def gpu_temp():
+    """GPU temp: pynvml -> sysfs thermal (hwmon*) -> clean -1 (never crashes the run)."""
     try:
-        return int(subprocess.check_output(
-            ["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader"]
-        ).decode().strip())
+        import pynvml
+        pynvml.nvmlInit()
+        h = pynvml.nvmlDeviceGetHandleByIndex(0)
+        return int(pynvml.nvmlDeviceGetTemperature(h, pynvml.NVML_TEMPERATURE_GPU))
     except Exception:
-        return -1
+        pass
+    try:
+        for base in ("/sys/class/hwmon",):
+            for d in sorted(os.listdir(base)):
+                name_path = os.path.join(base, d, "name")
+                try:
+                    name = open(name_path).read().strip().lower()
+                except Exception:
+                    continue
+                if "gpu" in name or d == "hwmon4":
+                    for f in sorted(os.listdir(os.path.join(base, d))):
+                        if f.startswith("temp") and f.endswith("_input"):
+                            return int(open(os.path.join(base, d, f)).read().strip()) // 1000
+    except Exception:
+        pass
+    return -1
 
 
 def encode_pair(tok, q, a):
@@ -184,7 +201,26 @@ def run(size, tok, corpus, steps=4000, lr=2e-4, tag="BAL"):
         else:
             kind = "chat" if track == "chat" else "csqa"
             exs = sampler.draw(kind, max_tokens=4096)
-            loss, ntok = sft_step(m, opt, batch_ex(tok, exs, DEV), scaler)
+            # length-sorted PACKED micro-batches: sort by length, pack under a strict padded-token
+            # budget (~6,144) so a whole long chat never pads short ones to 4,096. Examples stay WHOLE.
+            exs = sorted(exs, key=lambda e: len(e["ids"]), reverse=True)
+            packs, cur = [], []
+            for e in exs:
+                L = len(e["ids"])
+                if L > 6144:                              # whole >budget example: bs=1 with its own step
+                    packs.append([e])
+                    continue
+                if cur and (len(cur) + 1) * max(L, len(cur[0]["ids"])) > 6144:
+                    packs.append(cur)
+                    cur = []
+                cur.append(e)
+            if cur:
+                packs.append(cur)
+            loss, ntok = 0.0, 0
+            for pk in packs:
+                lv, nv = sft_step(m, opt, batch_ex(tok, pk, DEV), scaler)
+                loss += 0.0 if lv != lv else lv           # NaN-safe accumulate
+                ntok += nv
         tok_count += ntok
         if step % 500 == 0 or step == steps - 1:
             m.eval()

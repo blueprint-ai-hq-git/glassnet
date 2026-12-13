@@ -128,7 +128,7 @@ def orpo_step(m, opt, tok, rng):
         loss = ce + LAM * orpo
         opt.zero_grad(set_to_none=True)
         loss.backward()
-        gn = torch.nn.utils.clip_grad_norm_(m.parameters(), 1.0)
+        gn = torch.nn.utils.clip_grad_norm_(m.parameters(), 0.5)
         finite = bool(torch.isfinite(torch.tensor(float(gn)))) and bool(torch.isfinite(loss))
         if finite:
             opt.step()
@@ -140,10 +140,13 @@ def orpo_step(m, opt, tok, rng):
     return {k: (round(v / max(1, tot["pairs"]), 4) if k != "pairs" else v) for k, v in tot.items()}
 
 
-def run(size, steps=1500, lr=5e-5, tag="ORPO"):
+def run(size, steps=1500, lr=1e-5, tag="ORPO"):
     torch.manual_seed(2026)
     m = GlassNetCtx(5656, size).to(DEV)
     opt = torch.optim.AdamW(m.parameters(), lr=lr, weight_decay=0.01)
+    WARMUP = 100
+    sched = torch.optim.lr_scheduler.LambdaLR(
+        opt, lambda s: min(1.0, (s + 1) / WARMUP))       # linear warmup: protect the SFT anchor
     rng = np.random.default_rng(23)
     tok = BPETokenizer.load(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                          "data", "chat", "tokenizer.json"))
@@ -165,6 +168,7 @@ def run(size, steps=1500, lr=5e-5, tag="ORPO"):
     logs = []
     for step in range(start, steps):
         met = orpo_step(m, opt, tok, rng)
+        sched.step()
         if step % 500 == 0 or step == steps - 1:
             probe = xray_live.probe_all(m, tag="%s-%s@%d" % (tag, size, step))
             row = {"step": step, **{k: v for k, v in met.items() if k != "pairs"},

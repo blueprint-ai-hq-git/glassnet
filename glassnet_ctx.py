@@ -95,26 +95,48 @@ class CtxBlock(nn.Module):
             q = q.view(B, T, N_HEADS, self.hd_l).transpose(1, 2)
             k = k.view(B, T, N_HEADS, self.hd_l).transpose(1, 2)
             v = v.view(B, T, N_HEADS, self.hd_l).transpose(1, 2)
-            sc = q @ k.transpose(-1, -2) / math.sqrt(self.hd_l)
-            qpos = torch.arange(pos0, pos0 + T, device=h.device)[:, None]
-            kpos = qpos.t()
-            keep = (kpos <= qpos) & (qpos - kpos < WINDOW)
-            sc = sc.masked_fill(~keep[None, None], float("-inf"))
-            probs = torch.softmax(sc, -1)
-            att = probs @ v
-            out = self.proj(att.transpose(1, 2).reshape(B, T, d))
+            # ---- TILED causal window attention: q-blocks of 512, keys [t0-W, t1) ----
+            # (B,H,T,T) monolith is gone; peak = B*H*TILE*(TILE+W). Checkpointed per tile for T > 2048.
+            TILE = 512
+            outs, probs_last, head_last = [], None, None
+
+            def _tile(qb, kb, vb, qpa, kpa):
+                sc = qb @ kb.transpose(-1, -2) / math.sqrt(self.hd_l)
+                sc = sc.masked_fill(kpa[None, None, None, :] > qpa[None, None, :, None], float("-inf"))
+                pb = torch.softmax(sc, -1)
+                return pb @ vb, pb
+
+            for t0 in range(0, T, TILE):
+                t1 = min(t0 + TILE, T)
+                klo = max(0, pos0 + t0 - WINDOW) - pos0
+                khi = t1
+                qb, kb, vb = q[:, :, t0:t1], k[:, :, klo:khi], v[:, :, klo:khi]
+                qpa = pos0 + torch.arange(t0, t1, device=h.device)
+                kpa = pos0 + torch.arange(klo, khi, device=h.device)
+                if T > 2048:                     # gradient checkpointing on long sequences
+                    att_blk, pb = torch.utils.checkpoint.checkpoint(
+                        _tile, qb, kb, vb, qpa, kpa, use_reentrant=False)
+                else:
+                    att_blk, pb = _tile(qb, kb, vb, qpa, kpa)
+                outs.append(att_blk.transpose(1, 2).reshape(B, t1 - t0, d))
+                if t1 == T:
+                    probs_last = pb[:, :, -1].detach()
+                    head_last = att_blk[0, :, -1].detach()
+            att = torch.cat(outs, dim=1)          # (B,H,T,hd)
+            out = self.proj(att)
             if want_xray:
-                return out, {"kind": "local", "attn_probs_last": probs[:, :, -1].detach(),
-                             "head_out": att[0, :, -1].detach(),
-                             "top_tokens": probs[0, :, -1].argsort(-1, descending=True)[:, :3].detach()}
+                top = probs_last.argsort(-1, descending=True)[:, :3]
+                return out, {"kind": "local", "attn_probs_last": probs_last,
+                             "head_out": head_last, "top_tokens": top}
             return out, None
-        # ---- global over the shared latent bank: online softmax in 4,096-slot chunks ----
+        # ---- global over the shared latent bank: online softmax in adaptive slot chunks ----
+        # chunk shrinks for very long T so peak score memory stays bounded (no T x 4096 fp32 wall)
         q = self.qk(h).float()
         c, s = cs(pos0, T, LATENT, base, h.device)         # rotate FULL 512-dim q, then split
         q = _rope(q, c, s)
         q = q.view(B, T, N_HEADS, self.hd_g).transpose(1, 2)              # (B,H,T,128)
         n_seen = pos0 + T
-        chunk = 4096
+        chunk = max(512, min(4096, int(2.5e6 // max(1, T))))               # ~(H*T*chunk) fp32 <= ~0.4 GiB
         m_run = torch.full((B, N_HEADS, T, 1), float("-inf"), device=h.device)
         l_run = torch.zeros(B, N_HEADS, T, 1, device=h.device)
         acc = torch.zeros(B, N_HEADS, T, self.hd_g, device=h.device)
@@ -134,9 +156,10 @@ class CtxBlock(nn.Module):
             if ablate_slots is not None:                                  # lie detector: hide slots
                 for t_rel, slots in ablate_slots.items():
                     sc[:, :, t_rel, torch.as_tensor(list(slots), device=h.device)] = float("-inf")
-            scmax = sc.max(-1, keepdim=True).values
-            m_new = torch.maximum(m_run, torch.where(torch.isfinite(scmax), scmax, m_run))
-            p = torch.where(torch.isfinite(sc), torch.exp(sc - m_new), torch.zeros_like(sc))
+            # memory-lean online softmax: single-buffer nan_to_num path (~half the temporaries).
+            # invalid rows (all -inf) produce -inf-(-inf)=NaN -> nan_to_num maps them to 0 exactly.
+            m_new = torch.maximum(m_run, sc.max(-1, keepdim=True).values)
+            p = torch.exp(sc - m_new).nan_to_num(0.0)
             factor = torch.exp(m_run - m_new).nan_to_num(0.0)             # both -inf -> factor 0
             l_new = l_run * factor + p.sum(-1, keepdim=True)
             acc = acc * factor + p @ v
@@ -294,19 +317,30 @@ class GlassNetStream:
             p = (pos0 + j) % WINDOW
             self.kbuf[li][p] = k[0, :, j].to(torch.float16)
             self.vbuf[li][p] = v[0, :, j].to(torch.float16)
-        lo = max(0, pos0 + T - WINDOW)
-        wpos = torch.arange(lo, pos0 + T, device=self.dev)
-        slots = wpos % WINDOW
-        kk = self.kbuf[li][slots].float()                              # (W,H,hd) already rotated
-        vv = self.vbuf[li][slots].float()
-        sc = q @ kk.permute(1, 2, 0).unsqueeze(0) / math.sqrt(blk.hd_l)  # (1,H,T,W)
-        valid = (wpos[None, :] <= (pos0 + torch.arange(T, device=self.dev))[:, None])
-        sc = sc.masked_fill(~valid[None, None], float("-inf"))
-        if ablate_heads is not None:
-            for t, heads in (ablate_heads or {}).items():
-                sc[:, list(heads), t] = float("-inf")
-        probs = torch.softmax(sc, -1)
-        att = (probs @ vv.permute(1, 0, 2).unsqueeze(0)).transpose(1, 2).reshape(B, T, d)
+        # ---- TILED query blocks vs the ring window (cross-chunk keys preserved) ----
+        # keys for q-tile [t0,t1): absolute [max(0,pos0+t0-W), pos0+t1) read from the ring buffer.
+        # Peak scores: TILE x (TILE+W) instead of T x (T+W). W = 1024 -> <= 512x1536 per tile.
+        TILE = 512
+        outs = []
+        for t0 in range(0, T, TILE):
+            t1 = min(t0 + TILE, T)
+            k0_abs = max(0, pos0 + t0 - WINDOW)
+            wpos = torch.arange(k0_abs, pos0 + t1, device=self.dev)
+            slots = wpos % WINDOW
+            kk = self.kbuf[li][slots].float()                          # (K,H,hd) already rotated
+            vv = self.vbuf[li][slots].float()
+            q_blk = q[:, :, t0:t1].float()
+            sc = q_blk @ kk.permute(1, 2, 0).unsqueeze(0) / math.sqrt(blk.hd_l)  # (1,H,tile,K)
+            valid = (wpos[None, :] <= (pos0 + torch.arange(t0, t1, device=self.dev))[:, None])
+            sc = sc.masked_fill(~valid[None, None], float("-inf"))
+            if ablate_heads is not None:
+                for t, heads in (ablate_heads or {}).items():
+                    if t0 <= t < t1:
+                        sc[:, list(heads), t - t0] = float("-inf")
+            probs = torch.softmax(sc, -1)
+            outs.append((probs @ vv.permute(1, 0, 2).unsqueeze(0)).transpose(1, 2)
+                        .reshape(B, t1 - t0, d).to(h.dtype))
+        att = torch.cat(outs, dim=1)
         if ablate_heads is not None:                                   # heads fully dead -> zero out
             for t, heads in (ablate_heads or {}).items():
                 att[0, t] = 0.0
