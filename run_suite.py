@@ -259,7 +259,8 @@ def test5(tok, sizes, stages):
                 probs = xr.get("attn_probs_last")
                 if probs is not None:
                     pm = probs[0].float().mean(0)[0]
-                    top = pm.argsort(-1, descending=True)[:16].tolist()
+                    c0 = int(xr.get("chunk_start", 0))
+                    top = [c0 + r for r in pm.argsort(-1, descending=True)[:16].tolist()]  # ABSOLUTE slots
                     g2, _, _ = s.answer(ids, max_new=24, ablate_slots={0: top})
                     entry["necessity_still_hits"] = (needle in tok.decode(g2).lower())
                     others = [i for i in range(0, s.n, 11) if i not in set(top)]

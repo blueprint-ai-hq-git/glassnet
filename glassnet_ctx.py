@@ -143,6 +143,7 @@ class CtxBlock(nn.Module):
         l_run = torch.zeros(B, N_HEADS, T, 1, device=h.device)
         acc = torch.zeros(B, N_HEADS, T, self.hd_g, device=h.device)
         probs_last = None
+        last_c0 = 0
         _fetch = bank_get if bank_get is not None else (lambda a, b: latbank[a:b])
         for c0 in range(0, n_seen, chunk):
             c1 = min(c0 + chunk, n_seen)
@@ -159,8 +160,11 @@ class CtxBlock(nn.Module):
                 sc = q_ @ k.transpose(-1, -2) / math.sqrt(self.hd_g)
                 sc = sc.masked_fill(kpos_t[None, None, None, :] > qpos[None, None, :, None], float("-inf"))
                 if ablate_slots is not None:                                  # lie detector: hide slots
+                    # ablate_slots are ABSOLUTE bank positions; translate to this chunk's local ids
                     for t_rel, slots in ablate_slots.items():
-                        sc[:, :, t_rel, torch.as_tensor(list(slots), device=h.device)] = float("-inf")
+                        loc = [s0 - c0 for s0 in slots if c0 <= s0 < c1]
+                        if loc:
+                            sc[:, :, t_rel, torch.as_tensor(loc, device=h.device)] = float("-inf")
                 # memory-lean online softmax: single-buffer nan_to_num path (~half the temporaries).
                 # invalid rows (all -inf) produce -inf-(-inf)=NaN -> nan_to_num maps them to 0 exactly.
                 m_new = torch.maximum(m_run, sc.max(-1, keepdim=True).values)
@@ -181,9 +185,12 @@ class CtxBlock(nn.Module):
                                                        ret_probs=want_probs)
                 if pnorm is not None:
                     probs_last = pnorm.detach()
+                if c1 == n_seen:
+                    last_c0 = c0
         out = self.o((acc / l_run).transpose(1, 2).reshape(B, T, LATENT))
         if want_xray:
             return out, {"kind": "global", "attn_probs_last": probs_last,
+                         "chunk_start": last_c0,
                          "latents": _fetch(0, n_seen).detach(),
                          "top_slots": probs_last[0].argsort(-1, descending=True)[:, :8].detach()}
         return out, None

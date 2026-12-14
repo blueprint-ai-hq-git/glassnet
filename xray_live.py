@@ -89,7 +89,8 @@ def canary_ns(m, ntk=False):
     xr = m.blocks[m.n_local](h, st.n, None, base=st.ntk_base, want_xray=True,
                              bank_get=st._bank)[1]
     probs = xr["attn"]["attn_probs_last"][0].float().mean(0)[0]     # (n,) slots at the answer pos
-    top = probs.argsort(-1, descending=True)[:16].tolist()
+    c0 = int(xr["attn"].get("chunk_start", 0))                      # final attention chunk's bank offset
+    top = [c0 + r for r in probs.argsort(-1, descending=True)[:16].tolist()]   # ABSOLUTE slot ids
     # NECESSITY: hide the top slots
     h = m.emb(x)
     for li in range(m.n_local):
