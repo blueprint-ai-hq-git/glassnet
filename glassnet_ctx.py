@@ -443,7 +443,8 @@ class GlassNetStream:
                 nt = int(last.argmax())
             gen.append(nt)
             if len(gen) >= 16 and gen[-8:] == gen[-16:-8]:
-                gen.append(2)          # repeat-breaker: 8-token cycle detected -> force EOS
+                gen.append(2)          # repeat-breaker: 8-token cycle detected -> force EOS AND stop
+                break
             if nt == 2:
                 break
             hnew = m.emb(torch.tensor([[nt]], device=self.dev))
