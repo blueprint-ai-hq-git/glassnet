@@ -150,7 +150,7 @@ class CtxBlock(nn.Module):
             qpos = pos0 + torch.arange(T, device=h.device)
             kpos_t = torch.arange(c0, c1, device=h.device)
 
-            def _chunk_core(q_, lat_c, m_run, l_run, acc, kpos_t, c0=c0, c1=c1):
+            def _chunk_core(q_, lat_c, m_run, l_run, acc, kpos_t, c0=c0, c1=c1, ret_probs=False):
                 lat_f = lat_c.float()
                 kc, ks = cs(0, 0, LATENT, base, h.device, pos=torch.arange(c0, c1, device=h.device).float())
                 keys = _rope(lat_f, kc, ks)                                   # K rotated, V raw
@@ -168,17 +168,19 @@ class CtxBlock(nn.Module):
                 factor = torch.exp(m_run - m_new).nan_to_num(0.0)             # both -inf -> factor 0
                 l_new = l_run * factor + p.sum(-1, keepdim=True)
                 acc_new = acc * factor + p @ v
-                return m_new, l_new, acc_new
+                return (m_new, l_new, acc_new, (p / l_new) if ret_probs else None)
 
             if T > 2048 and torch.is_grad_enabled() and ablate_slots is None:
                 # nested checkpoint: backward-recompute discards per-chunk temps (O(N^2) saved
                 # activations at 19k tokens would not fit); eval/no_grad path runs directly.
-                m_run, l_run, acc = torch.utils.checkpoint.checkpoint(
+                m_run, l_run, acc, _ = torch.utils.checkpoint.checkpoint(
                     _chunk_core, q, lat, m_run, l_run, acc, kpos_t, use_reentrant=False)
             else:
-                m_run, l_run, acc = _chunk_core(q, lat, m_run, l_run, acc, kpos_t)
-                if want_xray and c1 == n_seen:
-                    probs_last = None  # xray probs handled in eval/no_grad path only
+                want_probs = want_xray and c1 == n_seen
+                m_run, l_run, acc, pnorm = _chunk_core(q, lat, m_run, l_run, acc, kpos_t,
+                                                       ret_probs=want_probs)
+                if pnorm is not None:
+                    probs_last = pnorm.detach()
         out = self.o((acc / l_run).transpose(1, 2).reshape(B, T, LATENT))
         if want_xray:
             return out, {"kind": "global", "attn_probs_last": probs_last,

@@ -25,6 +25,13 @@ def main():
         print("GATE FAIL %s %s: unreadable (%s)" % (stage, size, e))
         sys.exit(1)
     step = ck.get("step", -1)
+    if step == -1:                                    # older final saves lack 'step': derive from rolls
+        roll = os.path.join(RUNS, "roll-%s-%s" % ({"SFT": "BAL", "ORPO": "ORPO"}[stage], size))
+        if os.path.isdir(roll):
+            import re
+            steps = [int(m.group(1)) for f in os.listdir(roll)
+                     if (m := re.match(r"step(\d+)\.pt", f))]
+            step = max(steps) + 1 if steps else -1    # last saved index +1 == completed step count
     sd = ck.get("state_dict", ck.get("model", {}))
     bad = [k for k, v in sd.items() if torch.is_tensor(v) and not torch.isfinite(v.float()).all()]
     if step != want:

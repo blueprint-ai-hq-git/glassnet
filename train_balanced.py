@@ -259,8 +259,9 @@ def run(size, tok, corpus, steps=4000, lr=2e-4, tag="BAL"):
                 best_val = val
                 torch.save({"step": step, "model": m.state_dict(), "best_val": best_val},
                            os.path.join(ck_dir, "best.pt"))
-            torch.save({"state_dict": m.state_dict(), "size": size},
-                       os.path.join(RUNS, "GLASSNET-CTX-%s-%s.pt" % (size, tag)))
+            torch.save({"state_dict": m.state_dict(), "size": size, "step": step,
+                        "best_val": best_val if np.isfinite(best_val) else None},
+                       os.path.join(RUNS, "GLASSNET-CTX-%s-BAL.pt" % size))
         if step and step % 2000 == 0:                    # cooldown (no root for -pl)
             time.sleep(45)
     return {"size": size, "steps": steps, "best_val": best_val}
