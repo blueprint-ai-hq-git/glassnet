@@ -198,7 +198,7 @@ def run(size, steps=1500, lr=1e-5, tag="ORPO"):
             for f in sorted([f for f in os.listdir(ck_dir) if f.startswith("step")])[:-3]:
                 os.remove(os.path.join(ck_dir, f))
             torch.save({"state_dict": m.state_dict(), "size": size, "step": step,
-                        "best_val": best_val if np.isfinite(best_val) else None},
+                        "best_val": met.get("loss")},
                        os.path.join(RUNS, "GLASSNET-CTX-%s-%s.pt" % (size, tag)))
         if step and step % 2000 == 0:
             time.sleep(45)
