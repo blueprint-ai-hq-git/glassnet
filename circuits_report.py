@@ -28,9 +28,8 @@ def fingerprint(m, tok, q):
     gen, xrs, _ = s.answer(ids, max_new=8, want_xray=True)
     fp = {}
     for li, xr in xrs.items():
-        ffn = xr.get("ffn", {}) if isinstance(xr, dict) else {}
-        ids_f = ffn.get("ids", []) if isinstance(ffn, dict) else []
-        fp[li] = sorted(set(int(i) for row in ids_f for i in row))[:24] if len(ids_f) else []
+        ids_f = xr.get("ids", []) if isinstance(xr, dict) else []   # GlassLayer top-K ids (last token)
+        fp[li] = sorted(set(int(i) for i in ids_f))[:24] if len(ids_f) else []
     del s
     torch.cuda.empty_cache()
     return fp
