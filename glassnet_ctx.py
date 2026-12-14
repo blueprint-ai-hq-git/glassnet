@@ -136,7 +136,9 @@ class CtxBlock(nn.Module):
         q = _rope(q, c, s)
         q = q.view(B, T, N_HEADS, self.hd_g).transpose(1, 2)              # (B,H,T,128)
         n_seen = pos0 + T
-        chunk = max(512, min(4096, int(2.5e6 // max(1, T))))               # ~(H*T*chunk) fp32 <= ~0.4 GiB
+        chunk = max(256, min(4096, int(2.5e6 // max(1, T))))               # ~(H*T*chunk) fp32 <= ~0.4 GiB
+        if T > 8192:
+            chunk = 256                                                    # extreme T: halve recompute peak
         m_run = torch.full((B, N_HEADS, T, 1), float("-inf"), device=h.device)
         l_run = torch.zeros(B, N_HEADS, T, 1, device=h.device)
         acc = torch.zeros(B, N_HEADS, T, self.hd_g, device=h.device)
@@ -144,28 +146,39 @@ class CtxBlock(nn.Module):
         _fetch = bank_get if bank_get is not None else (lambda a, b: latbank[a:b])
         for c0 in range(0, n_seen, chunk):
             c1 = min(c0 + chunk, n_seen)
-            lat = _fetch(c0, c1).float()
-            kc, ks = cs(0, 0, LATENT, base, h.device, pos=torch.arange(c0, c1, device=h.device).float())
-            keys = _rope(lat, kc, ks)                                     # K rotated, V raw
-            k = keys.view(1, N_HEADS, c1 - c0, self.hd_g).expand(B, -1, -1, -1)
-            v = lat.view(1, N_HEADS, c1 - c0, self.hd_g).expand(B, -1, -1, -1)
-            sc = q @ k.transpose(-1, -2) / math.sqrt(self.hd_g)
+            lat = _fetch(c0, c1)
             qpos = pos0 + torch.arange(T, device=h.device)
-            kpos = torch.arange(c0, c1, device=h.device)
-            sc = sc.masked_fill(kpos[None, None, None, :] > qpos[None, None, :, None], float("-inf"))
-            if ablate_slots is not None:                                  # lie detector: hide slots
-                for t_rel, slots in ablate_slots.items():
-                    sc[:, :, t_rel, torch.as_tensor(list(slots), device=h.device)] = float("-inf")
-            # memory-lean online softmax: single-buffer nan_to_num path (~half the temporaries).
-            # invalid rows (all -inf) produce -inf-(-inf)=NaN -> nan_to_num maps them to 0 exactly.
-            m_new = torch.maximum(m_run, sc.max(-1, keepdim=True).values)
-            p = torch.exp(sc - m_new).nan_to_num(0.0)
-            factor = torch.exp(m_run - m_new).nan_to_num(0.0)             # both -inf -> factor 0
-            l_new = l_run * factor + p.sum(-1, keepdim=True)
-            acc = acc * factor + p @ v
-            m_run, l_run = m_new, l_new
-            if want_xray and c1 == n_seen:
-                probs_last = (p / l_new).detach()
+            kpos_t = torch.arange(c0, c1, device=h.device)
+
+            def _chunk_core(q_, lat_c, m_run, l_run, acc, kpos_t, c0=c0, c1=c1):
+                lat_f = lat_c.float()
+                kc, ks = cs(0, 0, LATENT, base, h.device, pos=torch.arange(c0, c1, device=h.device).float())
+                keys = _rope(lat_f, kc, ks)                                   # K rotated, V raw
+                k = keys.view(1, N_HEADS, c1 - c0, self.hd_g).expand(B, -1, -1, -1)
+                v = lat_f.view(1, N_HEADS, c1 - c0, self.hd_g).expand(B, -1, -1, -1)
+                sc = q_ @ k.transpose(-1, -2) / math.sqrt(self.hd_g)
+                sc = sc.masked_fill(kpos_t[None, None, None, :] > qpos[None, None, :, None], float("-inf"))
+                if ablate_slots is not None:                                  # lie detector: hide slots
+                    for t_rel, slots in ablate_slots.items():
+                        sc[:, :, t_rel, torch.as_tensor(list(slots), device=h.device)] = float("-inf")
+                # memory-lean online softmax: single-buffer nan_to_num path (~half the temporaries).
+                # invalid rows (all -inf) produce -inf-(-inf)=NaN -> nan_to_num maps them to 0 exactly.
+                m_new = torch.maximum(m_run, sc.max(-1, keepdim=True).values)
+                p = torch.exp(sc - m_new).nan_to_num(0.0)
+                factor = torch.exp(m_run - m_new).nan_to_num(0.0)             # both -inf -> factor 0
+                l_new = l_run * factor + p.sum(-1, keepdim=True)
+                acc_new = acc * factor + p @ v
+                return m_new, l_new, acc_new
+
+            if T > 2048 and torch.is_grad_enabled() and ablate_slots is None:
+                # nested checkpoint: backward-recompute discards per-chunk temps (O(N^2) saved
+                # activations at 19k tokens would not fit); eval/no_grad path runs directly.
+                m_run, l_run, acc = torch.utils.checkpoint.checkpoint(
+                    _chunk_core, q, lat, m_run, l_run, acc, kpos_t, use_reentrant=False)
+            else:
+                m_run, l_run, acc = _chunk_core(q, lat, m_run, l_run, acc, kpos_t)
+                if want_xray and c1 == n_seen:
+                    probs_last = None  # xray probs handled in eval/no_grad path only
         out = self.o((acc / l_run).transpose(1, 2).reshape(B, T, LATENT))
         if want_xray:
             return out, {"kind": "global", "attn_probs_last": probs_last,
@@ -202,6 +215,10 @@ class CtxBlock(nn.Module):
         return x2, None
 
 
+def _ctx_blk_fwd(blk, h, lat0, want_xray):
+    return blk(h, 0, lat0, base=BASE, want_xray=want_xray)
+
+
 class GlassNetCtx(nn.Module):
     def __init__(self, vocab, size="1M"):
         super().__init__()
@@ -234,9 +251,14 @@ class GlassNetCtx(nn.Module):
                 h, xr = blk(h, 0, want_xray=want_xray)
                 xrays[li] = xr
         lat = self.w_lat(self.w_lat_norm(h)).to(torch.float16)
-        for li, blk in enumerate(self.blocks):
+        ckpt_global = T > 2048                     # recompute global blocks in backward: activations
+        for li, blk in enumerate(self.blocks):     # O(T*F) saved -> O(T*F/BLOCKS); enables 19,681-token chapters
             if not blk.local:
-                h, xr = blk(h, 0, lat[0], want_xray=want_xray)
+                if ckpt_global:
+                    h, xr = torch.utils.checkpoint.checkpoint(
+                        _ctx_blk_fwd, blk, h, lat[0], want_xray, use_reentrant=False)
+                else:
+                    h, xr = blk(h, 0, lat[0], want_xray=want_xray)
                 xrays[li] = xr
         hn, ni = self.final_norm(h, want_info=True)
         logits = self.head(hn)
@@ -369,9 +391,14 @@ class GlassNetStream:
                 print("    ingest %d tok | total KV %.2f GiB" % (self.n, r["total_kv_gib"]))
 
     @torch.no_grad()
-    def answer(self, prompt_ids, max_new=24, ablate_slots=None, ablate_heads=None, want_xray=False):
+    def answer(self, prompt_ids, max_new=24, ablate_slots=None, ablate_heads=None, want_xray=False,
+               temperature=0.0, rep_penalty=1.0, max_new_cap=512):
         """Answer over the ingested history. The prompt is pre-filled (its latents are committed
-        to the bank so follow-ups see it); generation continues the same way."""
+        to the bank so follow-ups see it); generation continues the same way.
+        Per-turn output cap: max_new is clamped to <= 512 (spec). temperature>0 -> sampled
+        decoding with rep_penalty applied over the recent window; a hard repeat-breaker stops
+        babble loops by forcing EOS when the last 8 tokens repeat as an 8-cycle."""
+        max_new = min(int(max_new), int(max_new_cap))
         m = self.m
         x = torch.tensor(prompt_ids, dtype=torch.long, device=self.dev)
         T = len(x)
@@ -395,9 +422,19 @@ class GlassNetStream:
         step = 0
         while step < max_new:
             hn = m.final_norm(h)[0]
-            last = m.head(hn)[-1]
-            nt = int(last.argmax())
+            last = m.head(hn)[-1].float()
+            if rep_penalty != 1.0 and gen:
+                recent = set(gen[-24:])
+                for rid in recent:
+                    last[rid] = last[rid] / rep_penalty if last[rid] > 0 else last[rid] * rep_penalty
+            if temperature and temperature > 0.0:
+                pr = torch.softmax(last / temperature, -1)
+                nt = int(torch.multinomial(pr, 1))
+            else:
+                nt = int(last.argmax())
             gen.append(nt)
+            if len(gen) >= 16 and gen[-8:] == gen[-16:-8]:
+                gen.append(2)          # repeat-breaker: 8-token cycle detected -> force EOS
             if nt == 2:
                 break
             hnew = m.emb(torch.tensor([[nt]], device=self.dev))

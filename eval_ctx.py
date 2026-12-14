@@ -97,7 +97,7 @@ def test1(sizes=SIZES):
 
 
 # ---------------------------------------------------------------- haystack build + ingest
-def build_haystack(target_tokens=CAP):
+def build_haystack(target_tokens=CAP, tag=""):
     """Real chat corpus packed to ~2.9M tokens with needles at early/mid/late depths."""
     tk = tok()
     ids, flags = np.load(os.path.join(CHAT, "train_ids.npy")), np.load(os.path.join(CHAT, "train_flags.npy"))
@@ -142,10 +142,11 @@ def build_haystack(target_tokens=CAP):
         out.append(chunk)
         filled += len(chunk)
     flat = np.concatenate(out)[:target_tokens]
-    np.save(os.path.join(EV, "haystack_ids.npy"), flat)
-    json.dump({"total_tokens": int(len(flat)), "needles": marks, "headroom_left": CAP - len(flat)},
-              open(os.path.join(EV, "haystack-meta.json"), "w"), indent=1)
-    print("haystack: %d tokens | headroom %d | needles at %s" % (len(flat), CAP - len(flat), depths))
+    np.save(os.path.join(EV, "haystack_ids%s.npy" % tag), flat)
+    json.dump({"total_tokens": int(len(flat)), "needles": marks, "headroom_left": CAP - len(flat),
+               "target": target_tokens, "tag": tag},
+              open(os.path.join(EV, "haystack-meta%s.json" % tag), "w"), indent=1)
+    print("haystack%s: %d tokens | headroom %d | needles at %s" % (tag, len(flat), CAP - len(flat), depths))
     return flat, marks
 
 

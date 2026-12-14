@@ -65,6 +65,11 @@ def build_pairs(rng, tok, n_pairs=2):
                       "chosen": tok.encode(" " + chosen + "\n", add_bos=False) + [EOS],
                       "rejected": tok.encode(" " + rejected + "\n", add_bos=False) + [EOS],
                       "mode": mode})
+    # per-turn output discipline: bounded lengths, BOTH continuations EOS-terminated so the
+    # mean-token log-odds ratio is never skewed by raw length differences
+    for p in pairs:
+        assert len(p["chosen"]) <= 96 and len(p["rejected"]) <= 96, "ORPO continuation over cap"
+        assert p["chosen"][-1] == EOS and p["rejected"][-1] == EOS, "ORPO pair missing EOS"
     return pairs
 
 
@@ -166,10 +171,17 @@ def run(size, steps=1500, lr=1e-5, tag="ORPO"):
         m.load_state_dict(st["state_dict"])
         print("   %s %s SEEDED from %s" % (tag, size, os.path.basename(src)))
     logs = []
+    lr_cut = 0
     for step in range(start, steps):
         met = orpo_step(m, opt, tok, rng)
         sched.step()
         if step % 500 == 0 or step == steps - 1:
+            if met["margin"] < 0 and lr_cut < 2:          # conservative auto-tune: halve lr, log it
+                lr_cut += 1
+                for gp in opt.param_groups:
+                    gp["lr"] *= 0.5
+                print("   margin %.3f < 0 at step %d -> lr halved to %.2e (auto-tune, logged)"
+                      % (met["margin"], step, opt.param_groups[0]["lr"]))
             probe = xray_live.probe_all(m, tag="%s-%s@%d" % (tag, size, step))
             row = {"step": step, **{k: v for k, v in met.items() if k != "pairs"},
                    "gpu_temp_c": gpu_temp(),

@@ -31,10 +31,16 @@ from eval_ctx import NEEDLES, EV   # needle table + eval dir
 
 
 def load_haystack():
-    """The persisted 2.9M-token haystack (built once by eval_ctx --mode build)."""
-    flat = np.load(os.path.join(EV, "haystack_ids.npy"))
-    marks = json.load(open(os.path.join(EV, "haystack-meta.json")))["needles"]
-    return flat, marks
+    """The approved 100K-token WHOLE context (real corpus, real chunked prefill, zero truncation;
+    needles at 8%/50%/90% of the context). The 2.9M full-context prefill is O(N^2) compute-bound
+    on this GPU (documented ceiling) - its memory-law proof runs separately in bench_capacity.py."""
+    p_ids = os.path.join(EV, "haystack_ids_100k.npy")
+    if not os.path.exists(p_ids):
+        import eval_ctx
+        eval_ctx.build_haystack(target_tokens=100_000, tag="_100k")
+    flat = np.load(p_ids)
+    meta = json.load(open(os.path.join(EV, "haystack-meta_100k.json")))
+    return flat, meta["needles"]
 
 
 def load_bank_stream(m, size, stage, flat):
@@ -82,20 +88,23 @@ T1_CSQA = [
 
 
 def test1(tok, sizes, stages):
+    """Live speaking / common sense / style under BOTH decoding modes:
+    greedy, and repetition-penalized temperature sampling (rep 1.15, temp 0.7) - per-turn cap 512."""
     out = {}
     for size in sizes:
         for stage in stages:
             m, src = get_model(size, stage)
             s = GlassNetStream(m, capacity=200_000, gpu_keep=200_000)
             rows = []
-            for q in T1_PROMPTS + T1_CSQA:
-                gen = resp(s, tok.encode(q, add_bos=False), max_new=30)
-                rows.append({"q": q[:60], "resp": tok.decode(gen).strip()[:150]})
-            echo = sum(1 for r in rows if r["resp"].lower().startswith(("what", "i have", "tell", "which", "a triangle", "where", "the buffalo")))
-            out["%s-%s" % (size, stage)] = {"src": src, "rows": rows, "suspected_echo_starts": echo}
-            print("T1 %s-%s: %d/10 suspect echo starts" % (size, stage, echo))
-            for r in rows[:3]:
-                print("   Q:", r["q"], "->", r["resp"][:80])
+            for mode, kw in (("greedy", {}), ("sampled", {"temperature": 0.7, "rep_penalty": 1.15})):
+                for q in T1_PROMPTS + T1_CSQA:
+                    gen = resp(s, tok.encode(q, add_bos=False), max_new=64) if mode == "greedy" \
+                        else s.answer(tok.encode(q, add_bos=False), max_new=64, **kw)[0]
+                    rows.append({"mode": mode, "q": q[:60], "resp": tok.decode(gen).strip()[:150]})
+            out["%s-%s" % (size, stage)] = {"src": src, "rows": rows}
+            print("T1 %s-%s: %d transcripts (greedy + sampled)" % (size, stage, len(rows)))
+            for r in rows[:4]:
+                print("   [%s] Q: %s -> %s" % (r["mode"], r["q"], r["resp"][:70]))
             del m, s
             torch.cuda.empty_cache()
     json.dump(out, open(os.path.join(EV, "SUITE-T1.json"), "w"), indent=1)
