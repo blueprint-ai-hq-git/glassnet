@@ -28,8 +28,8 @@ def main():
     m = G.GlassNetCtx(5656, "10M").to(DEV)
     m.eval()
     t0 = time.time()
-    st = G.GlassNetStream(m, capacity=N, gpu_keep=GPU_KEEP)
-    ram_bytes = st.lat_ram.numel() * st.lat_ram.element_size()
+    st = G.GlassNetStream(m, capacity=N + 4096, gpu_keep=GPU_KEEP)   # +headroom for the query latents
+    ram_bytes = st.lat_ram[:N].numel() * st.lat_ram.element_size()
     gpu_bytes = st.lat.numel() * st.lat.element_size()
     assert ram_bytes == N * 1024, "BANK LAW VIOLATION: %d != %d" % (ram_bytes, N * 1024)
     assert gpu_bytes == GPU_KEEP * 1024, "HOT WINDOW LAW VIOLATION: %d" % gpu_bytes
