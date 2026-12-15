@@ -385,6 +385,18 @@ class GlassNetStream:
         return blk.proj(att)
 
     @torch.no_grad()
+    def ingest_latents(self, slots):
+        """Multimodal entry: raw (n,512) fp16 latents (from Vision/Audio projectors) stream
+        into the SAME bank, same 1,024 B/token law, no text round-trip. n tokens added."""
+        import torch as _t
+        lat = _t.as_tensor(slots, device=self.dev).to(_t.float16)
+        n = lat.shape[0]
+        assert self.n + n <= self.capacity, "CONTEXT OVERFLOW"
+        for c0 in range(0, n, 512):
+            self._write_lat(self.n + c0, lat[c0:c0 + 512])
+        self.n += n
+        return n
+
     def ingest(self, ids, verbose_every=200000):
         m = self.m
         CH = 512

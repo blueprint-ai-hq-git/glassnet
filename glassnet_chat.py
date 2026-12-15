@@ -58,6 +58,30 @@ def wrap_user(text):
     return "<user> " + text + "\n<assistant>"
 
 
+PROJECTOR_REGISTRY = {
+    # keyed by adapter name -> class that returns (n_slots, 512) fp16 latents per input
+    "vision:none": VisionProjector,
+    "audio:none": AudioProjector,
+}
+
+
+def session_save(s, path, transcript):
+    import numpy as _np
+    _np.savez(path + ".npz", lat_ram=_np.asarray(s.lat_ram), n=s.n)
+    with open(path + ".txt", "w") as f:
+        f.write(transcript)
+    return "%s.npz (+ .txt)" % path
+
+
+def session_load(m, path):
+    import numpy as _np
+    z = _np.load(path + ".npz")
+    s = GlassNetStream(m, capacity=z["lat_ram"].shape[0], gpu_keep=GPU_KEEP_TOKENS)
+    s.lat_ram[: len(z["lat_ram"])] = _np.asarray(z["lat_ram"], dtype=_np.float16)
+    s.n = int(z["n"])
+    return s, open(path + ".txt").read()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--size", default="10M")
@@ -97,9 +121,28 @@ def main():
                   % (r["tokens"], r["latent_bytes_per_token"], r["total_kv_gib"],
                      r["gpu_hot_tokens"], r["headroom_left"]))
             continue
-        if user == "/save":
-            p = os.path.join(RUNS, "chat-%s.txt" % time.strftime("%Y%m%d-%H%M%S"))
-            print("(transcript saving is per-run print log; bank state kept)")
+        if user.startswith("/save"):
+            p = user.split(" ", 1)[1] if " " in user else os.path.join(
+                RUNS, "chat-%s" % time.strftime("%Y%m%d-%H%M%S"))
+            print("saved -> %s" % session_save(s, p, ""))
+            continue
+        if user.startswith("/load"):
+            p = user.split(" ", 1)[1].strip()
+            s, _tr = session_load(m, p)
+            print("session restored: bank %d tokens" % s.n)
+            continue
+        if user.startswith("/img") or user.startswith("/audio"):
+            kind = user.split(" ", 1)[0]
+            adapter_cls = PROJECTOR_REGISTRY.get(kind[1:] + ":none")
+            if adapter_cls is None:
+                print("[multimodal] no adapter registered for %s" % kind[1:])
+                continue
+            try:
+                slots = adapter_cls().encode(user.split(" ", 1)[1] if " " in user else "")
+            except NotImplementedError as e:
+                print("[multimodal] adapter staged, encoder not wired yet: %s" % e)
+                continue
+            s.ingest_latents(slots)   # (n,512) fp16 -> 1,024 B/token bank, same law
             continue
         turn += 1
         ids = tok.encode(wrap_user(user), add_bos=False)
