@@ -67,8 +67,10 @@ class ExpertOffload:
     experts are gathered to GPU fp32 (async), used, and evicted back. Hard VRAM assert
     at every gather. NO bfloat16 anywhere."""
 
-    def __init__(self, cap=VRAM_CAP_GIB):
-        self.cap = cap
+    def __init__(self, cap=None):
+        # b08+ models need a bigger reserve ceiling than the v1-era default; env override
+        self.cap = cap if cap is not None else float(
+            os.environ.get("GLASSNET_EXPERT_VRAM_CAP_GIB", VRAM_CAP_GIB))
         self.host = {}
 
     def stage(self, name, weight):

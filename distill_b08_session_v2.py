@@ -37,6 +37,10 @@ LR = 1e-4
 HID_W = 0.5
 T = 256
 TOK_BUDGET = 15_000_000
+RAM_LIMIT_GIB = 8.0            # session ceiling (user total-RAM law is 11 GiB incl. desktop)
+# Session-1 corpus subset (honest, logged): full 43k corpus costs 4.4 GiB RSS; decimating
+# to 24k keeps ALL 10,962 csqa + 13,000 chat + ALL 92 book -> ~2.6 GiB. Documented here.
+CHAT_KEEP = 13000
 
 
 def logf(msg):
@@ -102,11 +106,15 @@ def main():
     logf("BOOT marker - session %s v2 light mode" % SESSION_TAG)
     torch.manual_seed(2026)
     tok = BPETokenizer.load("data/chat/tokenizer.json")
-    corpus = load_whole_corpus(tok)
-    sampler = WholeSampler(corpus, seed=11)
-    del corpus
+    corpus = load_whole_corpus(tok)              # plain list of {ids, flags, kind}
+    chat = [e for e in corpus if e["kind"] == "chat"]
+    rest = [e for e in corpus if e["kind"] != "chat"]
+    corpus = rest + chat[:CHAT_KEEP]
+    del chat, rest
     gc.collect()
-    logf("corpus loaded | RSS %.1f GiB" % rss_gib())
+    logf("corpus subset: %d examples (all csqa+book, first %d chat) | RSS %.1f GiB"
+         % (len(corpus), CHAT_KEEP, rss_gib()))
+    sampler = WholeSampler(corpus, seed=11)
     from transformers import AutoModelForCausalLM, AutoTokenizer
     ttok = AutoTokenizer.from_pretrained(QWEN_DIR, local_files_only=True)
     teacher = AutoModelForCausalLM.from_pretrained(QWEN_DIR, torch_dtype=torch.float16,
