@@ -58,9 +58,8 @@ def build_b08(vocab=VOCAB):
                     return torch.stack([x1 * c_ - x2 * s_, x1 * s_ + x2 * c_], dim=-1).flatten(-2)
                 q, k = rope(q), rope(k)
                 v = v.view(B, T, n_heads, hd).transpose(1, 2)
-                sc = q @ k.transpose(-1, -2) / (hd ** 0.5)
-                keep = torch.tril(torch.ones(T, T, device=h.device, dtype=torch.bool))
-                att = torch.softmax(sc.masked_fill(~keep, float("-inf")), -1) @ v
+                # memory-efficient attention (O(T) RAM, not O(T^2)) - fixed RoPE bases applied
+                att = F.scaled_dot_product_attention(q, k, v, is_causal=True)
                 h = h + self.proj(att.transpose(1, 2).reshape(B, T, d))
                 a, b = self.g(self.n2(h)).chunk(2, dim=-1)
                 return h + a * torch.sigmoid(b) * b
