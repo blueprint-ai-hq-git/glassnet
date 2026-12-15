@@ -126,7 +126,10 @@ def main():
 
     m, cfg = build_b08(vocab=5656)
     shared = [p for p in m.parameters() if not is_expert_param(m, p)]
-    opt_shared = torch.optim.SGD(shared, lr=LR)
+    # distillation adapter: student hidden (1024) -> teacher hidden space (896); trainable
+    sproj = torch.nn.Linear(cfg.d_model, 896).to(DEV)
+    torch.nn.init.orthogonal_(sproj.weight)      # start near-isometric
+    opt_shared = torch.optim.SGD(shared + list(sproj.parameters()), lr=LR)
     off = OffloadSGD16(m, lr=LR)
     logf("b08 built + offloaded | VRAM %.2f GiB | RSS %.1f GiB" % (vram(), rss_gib()))
 
@@ -145,6 +148,7 @@ def main():
     def save_ckpt(tagged):
         sd = {"shared": {k: v.detach().cpu() for k, v in m.state_dict().items()
                          if not str(k).startswith("experts.")},
+              "sproj": sproj.state_dict(),
               "masters": {("%d|%d|%s" % k): v for k, v in off.masters.items()},
               "step": step, "tag": SESSION_TAG}
         torch.save(sd, ck_path)
@@ -201,7 +205,7 @@ def main():
             n = min(T_t, T_s)
             idx_t = (torch.arange(n, device=DEV).float() / n * T_t).long().clamp_max(T_t - 1)
             idx_s = (torch.arange(n, device=DEV).float() / n * T_s).long().clamp_max(T_s - 1)
-            hid = F.mse_loss(s_h[idx_s], t_h[idx_t])
+            hid = F.mse_loss(sproj(s_h[idx_s]), t_h[idx_t])
         loss = ce + HID_W * hid
         opt_shared.zero_grad(set_to_none=True)
         loss.backward()
