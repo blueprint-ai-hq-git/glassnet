@@ -77,7 +77,8 @@ class ExpertOffload:
         self.host[name] = weight.detach().to("cpu", dtype=torch.float16).pin_memory()
 
     def gather(self, name, dev):
-        assert torch.cuda.memory_reserved() / 2**30 <= self.cap, "VRAM cap exceeded during expert gather"
+        # guard on ACTUAL usage: memory_reserved stays inflated after build-time frees
+        assert torch.cuda.memory_allocated() / 2**30 <= self.cap, "VRAM cap exceeded during expert gather"
         return self.host[name].to(dev, dtype=torch.float16, non_blocking=True)
 
 

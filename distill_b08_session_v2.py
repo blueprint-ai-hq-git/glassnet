@@ -72,6 +72,7 @@ class OffloadSGD16(OffloadSGD):
         for (li, ei, tag), p in expert_param_iter(model):
             self.masters[(li, ei, tag)] = p.detach().to("cpu", dtype=torch.float16).pin_memory()
         self.evict_all()
+        torch.cuda.empty_cache()      # release the build-time fp32 blocks back to the driver
 
     def step(self):
         for (li, ei, tag), master in self.masters.items():
