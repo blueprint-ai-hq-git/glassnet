@@ -76,35 +76,45 @@ class ExpertOffload:
 
     def gather(self, name, dev):
         assert torch.cuda.memory_reserved() / 2**30 <= self.cap, "VRAM cap exceeded during expert gather"
-        return self.host[name].to(dev, dtype=torch.float32, non_blocking=True)
+        return self.host[name].to(dev, dtype=torch.float16, non_blocking=True)
 
 
 class GlassExpertV2(nn.Module):
-    def __init__(self, cfg, kind, idx, offload):
+    def __init__(self, cfg, kind, idx, offload, li=0):
         super().__init__()
         f = cfg.mem_ffn if kind == "memorize" else cfg.gen_ffn
-        self.kind, self.idx = kind, idx
+        self.kind, self.idx, self.li = kind, idx, li
         self.fc1 = nn.Linear(cfg.d_model, f)
         self.fc2 = nn.Linear(f, cfg.d_model)
         self.offload = offload
         self.on_gpu = True
 
+    def keys(self):
+        # layer index in the key: two layers' experts must NEVER share a host slot
+        return [("%d.%s.%d.%s" % (self.li, self.kind, self.idx, nm))
+                for nm in ("fc1.weight", "fc2.weight")]
+
     def evict(self):
-        if not self.on_gpu:
-            return
-        for nm, w in (("fc1.weight", self.fc1.weight), ("fc2.weight", self.fc2.weight)):
-            self.offload.stage("%s.%d.%s" % (self.kind, self.idx, nm), w)
-        self.fc1.weight.data = torch.empty(0, device="cpu")
-        self.fc2.weight.data = torch.empty(0, device="cpu")
+        for k, nm, lin in zip(self.keys(), ("fc1.weight", "fc2.weight"),
+                              (self.fc1, self.fc2)):
+            if self.on_gpu:
+                self.offload.stage(k, lin.weight)
+            lin.weight.data = torch.empty(0, device="cpu")
+        # biases stay resident as fp16 (tiny); cast once so fp16 weight + fp16 bias match
+        for lin in (self.fc1, self.fc2):
+            if lin.bias is not None and lin.bias.dtype != torch.float16:
+                lin.bias.data = lin.bias.data.to(torch.float16)
         self.on_gpu = False
 
     def forward(self, h):
-        if not self.on_gpu:                      # gather per expert per microbatch, evict after
-            for nm, lin in (("fc1.weight", self.fc1), ("fc2.weight", self.fc2)):
-                key = "%s.%d.%s" % (self.kind, self.idx, nm)
-                lin.weight = nn.Parameter(self.offload.gather(key, h.device), requires_grad=True)
+        if not self.on_gpu:                      # gather per expert per microbatch
+            for k, nm, lin in zip(self.keys(), ("fc1.weight", "fc2.weight"),
+                                  (self.fc1, self.fc2)):
+                lin.weight = nn.Parameter(self.offload.gather(k, h.device), requires_grad=True)
             self.on_gpu = True
-        return self.fc2(F.gelu(self.fc1(h)))
+        orig = h.dtype
+        out = self.fc2(F.gelu(self.fc1(h.to(torch.float16))))     # fp16 compute, fp32 in/out
+        return out.to(orig)
 
 
 class GlassRouterV2(nn.Module):
@@ -136,11 +146,15 @@ class GlassMoEV2(nn.Module):
         self.emb = nn.Embedding(c.vocab, c.d_model)
         nn.init.normal_(self.emb.weight, std=0.02)
         self.blocks = nn.ModuleList()                            # filled by build_blocks()
-        self.router = GlassRouterV2(c)
+        self.routers = nn.ModuleList()
         self.offload = ExpertOffload()
-        self.experts = nn.ModuleList([GlassExpertV2(c, "memorize" if i < c.n_memorize
-                                                    else "generalize", i, self.offload)
-                                      for i in range(c.n_experts)])
+        # PER-LAYER expert pools (n_layers x n_experts) - matches counts() and the v1 design;
+        # each layer routes its OWN pool so active params per token are per-layer top-K.
+        self.experts = nn.ModuleList([
+            nn.ModuleList([GlassExpertV2(c, "memorize" if i < c.n_memorize
+                                         else "generalize", i, self.offload, li=li)
+                           for i in range(c.n_experts)])
+            for li in range(c.n_layers)])
         self.final_norm = nn.LayerNorm(c.d_model)
         self.head = nn.Linear(c.d_model, c.vocab, bias=False)
         self.head.weight = self.emb.weight                       # tied (v1 law)
@@ -150,9 +164,11 @@ class GlassMoEV2(nn.Module):
         """block_factory() -> nn.Module with forward(h)->h (attention + GlassLayer).
         Wired to glass_layer.CtxBlock-style attention with the FIXED RoPE base."""
         self.blocks = nn.ModuleList([block_factory() for _ in range(self.cfg.n_layers)])
+        self.routers = nn.ModuleList([GlassRouterV2(self.cfg) for _ in range(self.cfg.n_layers)])
 
-    def experts_forward(self, h, idx, gates):
-        """idx (B,T,K) int, gates (B,T,K): weighted top-K expert sum with gather/evict."""
+    def experts_forward(self, experts, h, idx, gates):
+        """experts: this layer's pool. idx (B,T,K) int, gates (B,T,K):
+        weighted top-K expert sum with per-layer gather/evict."""
         B, T, d = h.shape
         K = idx.shape[-1]
         h_flat = h.reshape(B * T, d)
@@ -162,20 +178,26 @@ class GlassMoEV2(nn.Module):
         for e in range(self.cfg.n_experts):
             sel_t, sel_k = (idx_flat == e).nonzero(as_tuple=True)
             if sel_t.numel() == 0:
-                self.experts[e].evict()
+                experts[e].evict()
                 continue
-            out = self.experts[e](h_flat[sel_t])                    # (N,d)
+            out = experts[e](h_flat[sel_t])                         # (N,d)
             y_flat.index_add_(0, sel_t, out * g_flat[sel_t, sel_k].unsqueeze(-1))
         return y_flat.view(B, T, d)
 
-    def forward_train(self, idx):
+    def forward_train(self, idx, ret_hidden=False):
         h = self.emb(idx)
-        for blk in self.blocks:
-            h = blk(h)
-        idx_e, gates, xray = self.router(h)
-        h = h + self.experts_forward(h, idx_e, gates)
+        xrays = []
+        for li in range(self.cfg.n_layers):
+            h = self.blocks[li](h)
+            router = self.routers[li]
+            idx_e, gates, xray = router(h)
+            h = h + self.experts_forward(self.experts[li], h, idx_e, gates)
+            xrays.append(xray)
         logits = self.head(self.final_norm(h))
-        return logits, {"router": xray}
+        out = {"router": xrays[-1], "all_layers": xrays}
+        if ret_hidden:
+            out["hidden"] = self.final_norm(h)
+        return logits, out
 
     def params_m(self):
         return sum(p.numel() for p in self.parameters()) / 1e6

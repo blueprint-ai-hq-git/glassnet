@@ -1,4 +1,18 @@
-# DATA_LICENSES.md — every dataset used by GlassNet
+# DATA_LICENSES.md
+
+## Encoders (downloaded 2026-12-15, user-approved, into encoders/ — receipt: encoders/DOWNLOAD-RECEIPT.json)
+- **google/siglip-base-patch16-224** (vision) — Apache-2.0 ✓ (verified locally in README.md model-card metadata: `license: apache-2.0`); 775 MB; path encoders/siglip-b16/
+- **openai/whisper-tiny** (audio) — Apache-2.0 ✓ (verified locally: `license: apache-2.0`); 144 MB; path encoders/whisper-tiny/
+
+## Teacher (local, no download)
+- **Qwen2.5-0.5B-Instruct** — Apache-2.0; local copy at /run/media/yahya/Hermes/models/qwen2.5-0.5b-instruct-original (frozen read-only for distillation only)
+
+## Datasets
+- **Fashion-MNIST** — MIT License (https://github.com/zalandoresearch/fashion-mnist); cite: Han Xiao et al., arXiv:1708.07747, 2017
+- **CommonsenseQA** — MIT-style per release ✓ (license checked at fetch time; see data_whole.py assert_csqa_license)
+- **Project Gutenberg (PD)** books — Public Domain (English-only titles from db.PD_TABLE; US pre-1929)
+- **ARC / OpenBookQA / aggregators** — SKIPPED (license unclear per rule)
+- **MNIST (Yann LeCun)** — SKIPPED (no clear license statement on the official page; per "skip unclear" rule) — every dataset used by GlassNet
 
 Project rule (the maintainer, 2026-10-01): ONLY these licenses may enter the project —
 **MIT, Apache-2.0, CC0, CC BY 4.0**. Anything with an unclear license is

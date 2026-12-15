@@ -1,0 +1,35 @@
+{
+ "google/siglip-base-patch16-224": {
+  "path": "/run/media/yahya/HARD DISK 4/GlassNet/encoders/siglip-b16",
+  "files": [
+   ".cache",
+   "README.md",
+   "config.json",
+   "model.safetensors",
+   "preprocessor_config.json",
+   "special_tokens_map.json",
+   "spiece.model",
+   "tokenizer.json",
+   "tokenizer_config.json"
+  ],
+  "license_head": null
+ },
+ "openai/whisper-tiny": {
+  "path": "/run/media/yahya/HARD DISK 4/GlassNet/encoders/whisper-tiny",
+  "files": [
+   ".cache",
+   "README.md",
+   "added_tokens.json",
+   "config.json",
+   "generation_config.json",
+   "merges.txt",
+   "model.safetensors",
+   "normalizer.json",
+   "preprocessor_config.json",
+   "special_tokens_map.json",
+   "tokenizer.json",
+   "tokenizer_config.json"
+  ],
+  "license_head": null
+ }
+}

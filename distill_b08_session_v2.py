@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""distill_b08_session_v2.py - LIGHT mode (coexists with Sober + desktop).
+Changes vs v1 (which caused RAM lag and was killed):
+  - masters fp16 pinned in RAM (1.45 GiB steady vs 2.9+1.4 fp32+cache): fp32 math is
+    applied per-tensor transiently at update time (upcast -> sub lr*grad -> downcast)
+  - T=256 batches (smaller activations); experts evicted from GPU after EVERY step
+    (steady VRAM ~2 GiB; worst case still asserted <= 3.4)
+  - boot marker + RAM guard + flush-per-log so progress is visible from step 1
+  - 2 cores + nice'd (taskset/nice by the launcher), 2 h wall, rolling ckpts 500 steps
+Session 1 scope per approval: Part-D only (CE on our whole corpus + 0.5 x hidden-state
+distillation from local frozen Qwen2.5-0.5B-Instruct, vocab-independent)."""
+import gc
+import json
+import os
+import sys
+import time
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bpe import BPETokenizer
+from glass_layer import RUNS, DEV
+from data_whole import WholeSampler, load_whole_corpus
+from offload_train import OffloadSGD, build_b08, expert_param_iter, is_expert_param
+
+QWEN_DIR = "/run/media/yahya/Hermes/models/qwen2.5-0.5b-instruct-original"
+SESSION_TAG = "DISTILL-B08-S1"
+CKPT_DIR = os.path.join(RUNS, "distill-b08-s1")
+WALL_LIMIT_S = 110 * 60
+CKPT_EVERY = 500
+LOG_EVERY = 25
+VRAM_LIMIT = 3.4
+RAM_LIMIT_GIB = 9.0
+LR = 1e-4
+HID_W = 0.5
+T = 256
+TOK_BUDGET = 15_000_000
+
+
+def logf(msg):
+    line = "[%s] %s" % (time.strftime("%H:%M:%S"), msg)
+    print(line, flush=True)
+    with open(os.path.join(CKPT_DIR, "boot.log"), "a") as f:
+        f.write(line + "\n")
+
+
+def rss_gib():
+    with open("/proc/self/status") as f:
+        for l in f:
+            if l.startswith("VmRSS"):
+                return int(l.split()[1]) / 2**20
+    return -1
+
+
+def vram():
+    return torch.cuda.memory_allocated() / 2**30
+
+
+class OffloadSGD16(OffloadSGD):
+    """fp16 pinned masters; transient fp32 update math; no duplicate host cache."""
+
+    def __init__(self, model, lr=1e-4):
+        self.lr = lr
+        self.model = model
+        self.masters = {}
+        for (li, ei, tag), p in expert_param_iter(model):
+            self.masters[(li, ei, tag)] = p.detach().to("cpu", dtype=torch.float16).pin_memory()
+        self.evict_all()
+
+    def step(self):
+        for (li, ei, tag), master in self.masters.items():
+            e = self.model.experts[li][ei]
+            p = e.fc1 if tag in ("w1", "b1") else e.fc2
+            g = p.weight.grad if tag in ("w1", "w2") else p.bias.grad
+            if g is not None:
+                m32 = master.to(torch.float32)
+                m32.add_(g.detach().float().cpu(), alpha=-self.lr)
+                new = m32.to(torch.float16).pin_memory()
+                del master, m32
+                self.masters[(li, ei, tag)] = new
+                (p.weight if tag in ("w1", "w2") else p.bias).grad = None
+        for li in range(self.model.cfg.n_layers):
+            for ei in range(self.model.cfg.n_experts):
+                e = self.model.experts[li][ei]
+                keys = self._keys(li, ei)
+                for tag in ("w1", "w2"):
+                    e.offload.host[keys[tag]] = self.masters[(li, ei, tag)]
+
+
+def teacher_hidden(teacher, ttok, text, max_len=256):
+    ids = ttok(text, return_tensors="pt", truncation=True, max_length=max_len).input_ids.to(DEV)
+    with torch.no_grad():
+        out = teacher(ids, output_hidden_states=True)
+    h = out.hidden_states[-1][0].float()
+    return h / h.norm(dim=-1, keepdim=True).clamp_min(1e-6)
+
+
+def main():
+    os.makedirs(CKPT_DIR, exist_ok=True)
+    logf("BOOT marker - session %s v2 light mode" % SESSION_TAG)
+    torch.manual_seed(2026)
+    tok = BPETokenizer.load("data/chat/tokenizer.json")
+    corpus = load_whole_corpus(tok)
+    sampler = WholeSampler(corpus, seed=11)
+    del corpus
+    gc.collect()
+    logf("corpus loaded | RSS %.1f GiB" % rss_gib())
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    ttok = AutoTokenizer.from_pretrained(QWEN_DIR)
+    teacher = AutoModelForCausalLM.from_pretrained(QWEN_DIR, torch_dtype=torch.float16).to(DEV).eval()
+    for p in teacher.parameters():
+        p.requires_grad_(False)
+    logf("teacher fp16 on GPU | VRAM %.2f GiB" % vram())
+
+    m, cfg = build_b08(vocab=5656)
+    shared = [p for p in m.parameters() if not is_expert_param(m, p)]
+    opt_shared = torch.optim.SGD(shared, lr=LR)
+    off = OffloadSGD16(m, lr=LR)
+    logf("b08 built + offloaded | VRAM %.2f GiB | RSS %.1f GiB" % (vram(), rss_gib()))
+
+    step, tokens_seen = 0, 0
+    start = time.time()
+    ck_path = os.path.join(CKPT_DIR, "latest.pt")
+    if os.path.exists(ck_path):
+        ck = torch.load(ck_path, map_location=DEV, weights_only=False)
+        m.load_state_dict(ck["shared"], strict=False)
+        for k, v in ck["masters"].items():
+            key = tuple(int(x) if x.isdigit() else x for x in k.split("|"))
+            off.masters[key] = v
+        step = ck["step"]
+        logf("RESUMED from step %d" % step)
+
+    def save_ckpt(tagged):
+        sd = {"shared": {k: v.detach().cpu() for k, v in m.state_dict().items()
+                         if not str(k).startswith("experts.")},
+              "masters": {("%d|%d|%s" % k): v for k, v in off.masters.items()},
+              "step": step, "tag": SESSION_TAG}
+        torch.save(sd, ck_path)
+        if tagged:
+            torch.save(sd, os.path.join(CKPT_DIR, "step-%06d.pt" % step))
+        json.dump({"step": step, "elapsed_s": time.time() - start, "vram": vram(),
+                   "rss_gib": rss_gib()}, open(os.path.join(CKPT_DIR, "meta.json"), "w"))
+
+    log = open(os.path.join(CKPT_DIR, "log.csv"), "a")
+    rng = np.random.default_rng(2026)
+    last_ckpt_t = time.time()
+    logf("TRAINING LOOP start | T=%d | target 15M tok | %.1f h wall" % (T, WALL_LIMIT_S / 3600))
+    while time.time() - start < WALL_LIMIT_S and tokens_seen < TOK_BUDGET:
+        exs = []
+        for _ in range(10):
+            exs = [e for e in sampler.draw("chat" if len(exs) % 2 == 0 else "csqa", T)
+                   if len(e["ids"]) <= T]
+            if exs:
+                break
+        B = len(exs)
+        Tb = max(len(e["ids"]) for e in exs)
+        xi = np.zeros((B, Tb), dtype=np.int64)
+        yi = np.zeros((B, Tb), dtype=np.int64)
+        mi = np.zeros((B, Tb), dtype=np.float32)
+        for b, e in enumerate(exs):
+            L = len(e["ids"])
+            xi[b, :L] = e["ids"]
+            if L > 1:
+                yi[b, :L - 1] = e["ids"][1:]
+            yi[b, Tb - 1] = 2
+            mi[b, :L - 1] = e["flags"][1:]
+        x = torch.from_numpy(xi).to(DEV)
+        y = torch.from_numpy(yi).to(DEV)
+        mask = torch.from_numpy(mi).to(DEV)
+
+        stext = tok.decode(xi[0][:T].tolist())
+        try:
+            t_h = teacher_hidden(teacher, ttok, stext)
+        except Exception as e:
+            t_h = None
+            if step % 100 == 0:
+                logf("teacher skip: %s" % str(e)[:80])
+        for li in range(cfg.n_layers):
+            off.gather_layer(li)
+        logits, aux = m.forward_train(x, ret_hidden=True)
+        ce = F.cross_entropy(logits.reshape(-1, logits.shape[-1]).float(), y.reshape(-1),
+                             reduction="none")
+        ce = (ce * mask.reshape(-1)).sum() / mask.sum().clamp_min(1.0)
+        hid = torch.tensor(0.0, device=DEV)
+        if t_h is not None:
+            s_h = aux["hidden"][0].float()
+            s_h = s_h / s_h.norm(dim=-1, keepdim=True).clamp_min(1e-6)
+            T_t, T_s = t_h.shape[0], s_h.shape[0]
+            n = min(T_t, T_s)
+            idx_t = (torch.arange(n, device=DEV).float() / n * T_t).long().clamp_max(T_t - 1)
+            idx_s = (torch.arange(n, device=DEV).float() / n * T_s).long().clamp_max(T_s - 1)
+            hid = F.mse_loss(s_h[idx_s], t_h[idx_t])
+        loss = ce + HID_W * hid
+        opt_shared.zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(shared, 1.0)
+        opt_shared.step()
+        off.step()
+        off.evict_all()
+        torch.cuda.empty_cache()
+        tokens_seen += int(mask.sum()) + B
+        step += 1
+        if step % LOG_EVERY == 0:
+            logf("step %d | ce %.4f | hid %.4f | tok %.3fM | VRAM %.2f | RSS %.1f GiB"
+                 % (step, float(ce), float(hid), tokens_seen / 1e6, vram(), rss_gib()))
+            log.write("%d,%.4f,%.4f,%.0f\n" % (step, float(ce), float(hid), time.time() - start))
+            log.flush()
+            assert rss_gib() <= RAM_LIMIT_GIB, "RAM GUARD FAIL: %.1f GiB" % rss_gib()
+            assert vram() <= VRAM_LIMIT, "VRAM GUARD FAIL: %.2f GiB" % vram()
+        if step % CKPT_EVERY == 0 or time.time() - last_ckpt_t > 1800:
+            save_ckpt(tagged=step % CKPT_EVERY == 0)
+            last_ckpt_t = time.time()
+    save_ckpt(tagged=True)
+    logf("SESSION DONE: step %d | %.3fM tokens | %.0f min" % (step, tokens_seen / 1e6,
+                                                              (time.time() - start) / 60))
+    log.close()
+    del m, off, teacher
+    gc.collect()
+    torch.cuda.empty_cache()
+
+
+if __name__ == "__main__":
+    main()

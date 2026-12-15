@@ -58,10 +58,55 @@ def wrap_user(text):
     return "<user> " + text + "\n<assistant>"
 
 
+class SiglipVisionProjector(VisionProjector):
+    """Real vision adapter: SigLIP-B/16 (LOCAL, Apache-2.0, encoders/siglip-b16).
+    image -> patch embeddings (n=256 patches, d=768) -> linear to 512-d fp16 latents."""
+
+    def __init__(self):
+        from transformers import SiglipImageProcessor, SiglipVisionModel
+        base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "encoders", "siglip-b16")
+        # image tower + image processor ONLY (no tokenizer -> no protobuf dependency)
+        self.proc = SiglipImageProcessor.from_pretrained(base)
+        self.model = SiglipVisionModel.from_pretrained(base).eval()
+        for p in self.model.parameters():
+            p.requires_grad_(False)
+        self.proj = torch.nn.Linear(768, 512)
+
+    def encode(self, image):
+        with torch.no_grad():
+            inp = self.proc(images=image, return_tensors="pt")
+            feats = self.model(**inp).pooler_output                    # (1, 768)
+        return self.proj(feats).detach().half().cpu().numpy()[None]    # (n=1, 512) fp16 slots
+
+
+class WhisperAudioProjector(AudioProjector):
+    """Real audio adapter: Whisper-tiny ENCODER (LOCAL, Apache-2.0, encoders/whisper-tiny).
+    audio 16 kHz -> encoder hidden states (T=1500, d=384) -> linear to (n,512) fp16 slots."""
+
+    def __init__(self):
+        from transformers import WhisperFeatureExtractor, WhisperModel
+        base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "encoders", "whisper-tiny")
+        self.feat = WhisperFeatureExtractor.from_pretrained(base)
+        self.model = WhisperModel.from_pretrained(base).eval()
+        for p in self.model.parameters():
+            p.requires_grad_(False)
+        self.proj = torch.nn.Linear(384, 512)
+
+    def encode(self, waveform):
+        import numpy as _np
+        wav = _np.asarray(waveform, dtype=_np.float32)
+        inp = self.feat(wav, sampling_rate=16000, return_tensors="pt")
+        with torch.no_grad():
+            hid = self.model.encoder(inp.input_features).last_hidden_state[0]  # (1500, 384)
+        return self.proj(hid).detach().half().cpu().numpy()            # (n, 512) fp16 slots
+
+
 PROJECTOR_REGISTRY = {
     # keyed by adapter name -> class that returns (n_slots, 512) fp16 latents per input
     "vision:none": VisionProjector,
     "audio:none": AudioProjector,
+    "vision:siglip": SiglipVisionProjector,
+    "audio:whisper": WhisperAudioProjector,
 }
 
 
