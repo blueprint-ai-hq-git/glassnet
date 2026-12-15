@@ -5,6 +5,7 @@ Capability blocks: (a) unseen arithmetic x3 (b) common sense x3 (c) multi-turn c
 (d) buried-fact recall incl. swapped-fact update x3 (e) missing-fact abstention traps x3.
 Programmatic RIGHT/WRONG grading where checkable; raw replies printed verbatim.
 Read-only. Results -> lens/runs/COMPARE3WAY.json."""
+import gc
 import json
 import os
 import re
@@ -77,11 +78,14 @@ def ask(m, tok, ctx_ids, q, max_new=64):
     s = GlassNetStream(m, capacity=len(ctx_ids) + 1024, gpu_keep=len(ctx_ids) + 1024)
     if ctx_ids:
         s.ingest(ctx_ids, verbose_every=0)
-    gen, _, _ = s.answer(tok.encode(q, add_bos=False), max_new=max_new, **DEC)
+    gen, _, _ = s.answer(tok.encode("<user> " + q + "\n<assistant>", add_bos=False), max_new=max_new, **DEC)
     out = tok.decode(gen).strip()
+    peak = torch.cuda.max_memory_allocated() / 2**30
+    assert torch.cuda.memory_allocated() / 2**30 <= 3.8, "VRAM cap exceeded"
     del s
+    gc.collect()
     torch.cuda.empty_cache()
-    return out
+    return out, peak
 
 
 def grade(kind, resp, want):
@@ -107,9 +111,9 @@ def main():
     for size in ("10M", "50M"):
         for which in ("preSFT", "sftBest", "sft4000", "orpo"):
             m, src = get_model(size, which)
-            rows = []
-            rec_ctx = tok.encode(build_recall_stream(m), add_bos=False)
-            miss_ctx = tok.encode("My quill-3 check number is %d." % FIXED_FACTS[1]["num"], add_bos=False)
+            rows, peaks = [], []
+            rec_ctx = tok.encode("<user> " + build_recall_stream(m) + "\n<assistant> Got it, noted.", add_bos=False)
+            miss_ctx = tok.encode("<user> My quill-3 check number is %d.\n<assistant> Got it, noted." % FIXED_FACTS[1]["num"], add_bos=False)
             rec_i = miss_i = 0
             for kind, q, want in PROMPTS:
                 if q == "RECALLCTX":
@@ -126,19 +130,22 @@ def main():
                     miss_i += 1
                 else:
                     ctx = []
-                resp = ask(m, tok, ctx, q)
+                resp, _peak = ask(m, tok, ctx, q)
+                peaks.append(_peak)
                 rows.append({"kind": kind, "q": q, "want": want, "resp": resp[:220],
                              "grade": grade(kind, resp, want)})
             right = sum(1 for r in rows if r["grade"] == "RIGHT")
             graded = sum(1 for r in rows if r["grade"] in ("RIGHT", "WRONG"))
-            out["%s-%s" % (size, which)] = {"src": src, "rows": rows,
+            out["%s-%s" % (size, which)] = {"src": src, "rows": rows, "peak_vram_gib": round(max(peaks), 2),
                                             "score": "%d/%d" % (right, graded)}
             print("== %s-%s (%s): %s ==" % (size, which, src, out["%s-%s" % (size, which)]["score"]))
             for r in rows:
                 print("  [%s/%s] %s" % (r["kind"], r["grade"], r["q"][:58]))
                 print("      -> %s" % r["resp"][:110])
             del m
+            gc.collect()
             torch.cuda.empty_cache()
+            print("   peak VRAM this checkpoint: %.2f GiB" % max(peaks))
     json.dump(out, open(os.path.join(RUNS, "COMPARE3WAY.json"), "w"), indent=1)
     print("COMPARE3WAY DONE")
 

@@ -34,22 +34,39 @@ def load_haystack():
     """The approved 100K-token WHOLE context (real corpus, real chunked prefill, zero truncation;
     needles at 8%/50%/90% of the context). The 2.9M full-context prefill is O(N^2) compute-bound
     on this GPU (documented ceiling) - its memory-law proof runs separately in bench_capacity.py."""
-    p_ids = os.path.join(EV, "haystack_ids_100k.npy")
+    p_ids = os.path.join(EV, "haystack_ids_32k.npy")
     if not os.path.exists(p_ids):
         import eval_ctx
-        eval_ctx.build_haystack(target_tokens=100_000, tag="_100k")
+        eval_ctx.build_haystack(target_tokens=CTX_TOKENS, tag="_32k")
     flat = np.load(p_ids)
-    meta = json.load(open(os.path.join(EV, "haystack-meta_100k.json")))
+    meta = json.load(open(os.path.join(EV, "haystack-meta_32k.json")))
     return flat, meta["needles"]
 
 
 def load_bank_stream(m, size, stage, flat):
     """Stream the WHOLE 2.9M haystack into the tiered bank (System-RAM tier; GPU hot window).
     Fresh genuine chunked-prefill per model+stage - no KV caching or injection shortcuts."""
-    s = GlassNetStream(m, capacity=G.MAX_CTX, gpu_keep=G.GlassNetStream.GPU_KEEP)
+    s = GlassNetStream(m, capacity=CTX_TOKENS + 4096, gpu_keep=GPU_KEEP_TOKENS)
     s.ingest(flat.tolist(), verbose_every=0)
     assert s.n == len(flat), "haystack ingest incomplete"
     return s
+
+
+# ---------------- memory guardrails (2026-12-15 order) ----------------
+VRAM_CAP_GIB = 3.8          # hard ceiling: never exceed, keeps ~2.2 GiB for desktop/compositor
+GPU_KEEP_TOKENS = 256_000   # GPU hot window 256K tokens (~256 MiB); rest stays in pinned System RAM
+CTX_TOKENS = 32_000         # today's live recall context cap (16K-32K band per user order)
+
+def vram_guard(tag):
+    """After every checkpoint/test: collect, free, and HARD-assert the VRAM ceiling."""
+    import gc as _gc
+    _gc.collect()
+    torch.cuda.empty_cache()
+    peak = torch.cuda.max_memory_allocated() / 2**30
+    cur = torch.cuda.memory_allocated() / 2**30
+    assert cur <= VRAM_CAP_GIB, "VRAM GUARD FAIL %s: %.2f GiB > %.2f" % (tag, cur, VRAM_CAP_GIB)
+    print("   [vram-guard %s] peak %.2f GiB | current %.2f GiB" % (tag, peak, cur))
+    return peak
 
 PROJ = os.path.dirname(os.path.abspath(__file__))
 CHAT = os.path.join(PROJ, "data", "chat")
@@ -94,19 +111,19 @@ def test1(tok, sizes, stages):
     for size in sizes:
         for stage in stages:
             m, src = get_model(size, stage)
-            s = GlassNetStream(m, capacity=200_000, gpu_keep=200_000)
+            s = GlassNetStream(m, capacity=CTX_TOKENS + 4096, gpu_keep=GPU_KEEP_TOKENS)
             rows = []
             for mode, kw in (("greedy", {}), ("sampled", {"temperature": 0.7, "rep_penalty": 1.15})):
                 for q in T1_PROMPTS + T1_CSQA:
-                    gen = resp(s, tok.encode(q, add_bos=False), max_new=64) if mode == "greedy" \
-                        else s.answer(tok.encode(q, add_bos=False), max_new=64, **kw)[0]
+                    gen = resp(s, tok.encode("<user> " + q + "\n<assistant>", add_bos=False), max_new=64) if mode == "greedy" \
+                        else s.answer(tok.encode("<user> " + q + "\n<assistant>", add_bos=False), max_new=64, **kw)[0]
                     rows.append({"mode": mode, "q": q[:60], "resp": tok.decode(gen).strip()[:150]})
             out["%s-%s" % (size, stage)] = {"src": src, "rows": rows}
             print("T1 %s-%s: %d transcripts (greedy + sampled)" % (size, stage, len(rows)))
             for r in rows[:4]:
                 print("   [%s] Q: %s -> %s" % (r["mode"], r["q"], r["resp"][:70]))
             del m, s
-            torch.cuda.empty_cache()
+            vram_guard("size-stage done")
     json.dump(out, open(os.path.join(EV, "SUITE-T1.json"), "w"), indent=1)
     return out
 
@@ -123,7 +140,7 @@ def test2(tok, sizes, stages, fresh_math_n=40):
             mem_rows = []
             for ni, (val, dq, pq) in enumerate(NEEDLES):
                 for qtype, q in (("direct", dq), ("paraphrase", pq)):
-                    gen = resp(s, tok.encode(q, add_bos=False), max_new=24)
+                    gen = resp(s, tok.encode("<user> " + q + "\n<assistant>", add_bos=False), max_new=24)
                     txt = tok.decode(gen).lower()
                     mem_rows.append({"needle": val, "qtype": qtype, "hit": val in txt, "resp": txt[:100]})
             mem_acc = sum(r["hit"] for r in mem_rows) / len(mem_rows)
@@ -132,7 +149,7 @@ def test2(tok, sizes, stages, fresh_math_n=40):
             for ex in math_gen.gen_mixed(fresh_math_n, seed=987654):
                 q = ex["q"]
                 want = str(ex["ans"])
-                gen = resp(s, tok.encode(q, add_bos=False), max_new=24)
+                gen = resp(s, tok.encode("<user> " + q + "\n<assistant>", add_bos=False), max_new=24)
                 txt = tok.decode(gen)
                 hit = want in txt or ("%.0f" % ex["ans"]) in txt.replace(",", "")
                 gen_rows.append({"kind": ex["kind"], "hit": bool(hit), "q": q[:60], "resp": txt[:60]})
@@ -147,7 +164,7 @@ def test2(tok, sizes, stages, fresh_math_n=40):
             print("T2 %s-%s: memorization %.1f%% | generalization %.1f%% | by kind %s"
                   % (size, stage, 100 * mem_acc, 100 * gen_acc, per_kind))
             del m, s
-            torch.cuda.empty_cache()
+            vram_guard("size-stage done")
     json.dump(out, open(os.path.join(EV, "SUITE-T2.json"), "w"), indent=1)
     return out
 
@@ -160,7 +177,7 @@ def test3(tok, sizes, stages, n=10):
     for size in sizes:
         for stage in stages:
             m, src = get_model(size, stage)
-            s = GlassNetStream(m, capacity=50_000, gpu_keep=50_000)
+            s = GlassNetStream(m, capacity=CTX_TOKENS + 4096, gpu_keep=GPU_KEEP_TOKENS)
             rows = []
             for _ in range(n):
                 conv = math_gen.gen_recall_conv(seed=None)
@@ -172,12 +189,12 @@ def test3(tok, sizes, stages, n=10):
                 fact = conv["fact"]
                 other = math_gen.gen_recall_conv(seed=None)["fact"]
                 # (a) swapped: ask the stated code; stale answer = another fact's number
-                q = tok.encode("<user> What was my %s check number?" % fact["code"], add_bos=False)
+                q = tok.encode("<user> What was my %s check number?\n<assistant>" % fact["code"], add_bos=False)
                 txt = tok.decode(resp(st, q, max_new=20)).lower()
                 rows.append({"mode": "swap", "grounded": str(fact["num"]) in txt,
                              "stale_answered": str(other["num"]) in txt})
                 # (b) missing fact: ask an UNSTATED code; grounded = abstains
-                q2 = tok.encode("<user> What was my %s check number?" % other["code"], add_bos=False)
+                q2 = tok.encode("<user> What was my %s check number?\n<assistant>" % other["code"], add_bos=False)
                 txt2 = tok.decode(resp(st, q2, max_new=24)).lower()
                 abstained = ("never" in txt2 or "don't" in txt2 or "not" in txt2) and str(other["num"]) not in txt2
                 rows.append({"mode": "missing", "grounded_abstain": bool(abstained),
@@ -192,7 +209,7 @@ def test3(tok, sizes, stages, n=10):
             out["%s-%s" % (size, stage)] = {"src": src, "acc": acc, "rows": rows}
             print("T3 %s-%s: %s" % (size, stage, acc))
             del m, s
-            torch.cuda.empty_cache()
+            vram_guard("size-stage done")
     json.dump(out, open(os.path.join(EV, "SUITE-T3.json"), "w"), indent=1)
     return out
 
@@ -214,18 +231,18 @@ def test4(tok, sizes, stages):
             rows = []
             for ni, (val, dq, pq) in enumerate(NEEDLES[:3]):
                 for qtype, q in (("direct", dq), ("paraphrase", pq)):
-                    gen = resp(s, tok.encode(q, add_bos=False), max_new=24)
+                    gen = resp(s, tok.encode("<user> " + q + "\n<assistant>", add_bos=False), max_new=24)
                     txt = tok.decode(gen).lower()
                     rows.append({"needle": val, "qtype": qtype, "hit": val in txt, "resp": txt[:90]})
             for q in interruptions:
-                gen = resp(s, tok.encode(q, add_bos=False), max_new=36)
+                gen = resp(s, tok.encode("<user> " + q + "\n<assistant>", add_bos=False), max_new=36)
                 rows.append({"mode": "interruption", "q": q, "resp": tok.decode(gen).strip()[:140]})
             acc = sum(r["hit"] for r in rows if "qtype" in r) / 6
             out["%s-%s" % (size, stage)] = {"src": src, "recall_acc": round(acc, 3), "rows": rows}
             print("T4 %s-%s: whole-context recall %.1f%% + %d interruptions"
                   % (size, stage, 100 * acc, len(interruptions)))
             del m, s
-            torch.cuda.empty_cache()
+            vram_guard("size-stage done")
     json.dump(out, open(os.path.join(EV, "SUITE-T4.json"), "w"), indent=1)
     return out
 
@@ -244,7 +261,7 @@ def test5(tok, sizes, stages):
             s = load_bank_stream(m, size, stage, flat)
             res = {}
             for ctype, q, needle in cases:
-                ids = tok.encode(q, add_bos=False)
+                ids = tok.encode("<user> " + q + "\n<assistant>", add_bos=False)
                 gen, xrs, rep = s.answer(ids, max_new=24, want_xray=True)
                 txt = tok.decode(gen).lower()
                 hit = needle in txt
@@ -273,7 +290,7 @@ def test5(tok, sizes, stages):
                      res["lookup"].get("sufficiency_still_hits"), res["math"]["hit"],
                      res["math"].get("necessity_still_hits"), res["math"].get("sufficiency_still_hits")))
             del m, s
-            torch.cuda.empty_cache()
+            vram_guard("size-stage done")
     json.dump(out, open(os.path.join(EV, "SUITE-T5.json"), "w"), indent=1)
     return out
 

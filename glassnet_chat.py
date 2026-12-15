@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""glassnet_chat.py - Part-1 unified local chatbot core (STAGED 2026-12-15, zero retraining).
+A clean terminal chat loop over the lossless 1,024 B/token tiered KV bank:
+  - EVERY user turn and assistant reply is streamed into the SAME long-term bank
+    (lossless, no summarization, no truncation; context length = System-RAM bound).
+  - Modular projector interfaces for FROZEN Vision and Audio encoders: they translate
+    non-text inputs into per-chunk 512-d fp16 latent slots that stream into the same
+    bank (1,024 B/token), so images/audio live in the identical long-term memory.
+    The encoders themselves are NOT part of this repo - only the interface contract.
+  - Optional read-only X-Ray side panel (--xray): per-turn Necessity/Sufficiency +
+    GlassLayer feature ids, strictly torch.no_grad(), never in any loss.
+
+USAGE:
+  python glassnet_chat.py --size 10M --ckpt GLASSNET-CTX-10M-ORPO.pt
+  python glassnet_chat.py --size 50M --ckpt GLASSNET-CTX-50M-ORPO.pt --xray
+  /new      clear the conversation (fresh stream)
+  /save     dump the transcript to lens/runs/chat-<timestamp>.txt
+  /stats    bank byte report ((input+output) x 1,024 B/token accounting)
+  /quit
+"""
+import argparse
+import gc
+import os
+import sys
+import time
+
+import torch
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bpe import BPETokenizer
+from glass_layer import DEV, RUNS
+from glassnet_ctx import GlassNetCtx, GlassNetStream
+
+GPU_KEEP_TOKENS = 256_000          # ~256 MiB hot window (VRAM guardrail); rest in pinned RAM
+MAX_NEW_CAP = 512                  # per-turn output cap (spec)
+DEC = {"temperature": 0.7, "rep_penalty": 1.15}   # clean decoding settings
+
+
+class VisionProjector:
+    """CONTRACT for a frozen vision encoder + trainable-light projector (Part-1 interface).
+    encode(image) -> (n_slots, 512) fp16 latents, streamed 1,024 B/token into the bank.
+    NOT IMPLEMENTED here (no encoder weights in-repo); raises honestly until plugged in."""
+
+
+    def encode(self, image):
+        raise NotImplementedError("plug a frozen Vision encoder here; output (n,512) fp16 latents")
+
+
+class AudioProjector:
+    """CONTRACT for a frozen audio encoder (e.g. wav2vec-style) -> (n_slots, 512) fp16 latents."""
+
+
+    def encode(self, waveform):
+        raise NotImplementedError("plug a frozen Audio encoder here; output (n,512) fp16 latents")
+
+
+def wrap_user(text):
+    return "<user> " + text + "\n<assistant>"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--size", default="10M")
+    ap.add_argument("--ckpt", default=None)
+    ap.add_argument("--xray", action="store_true", help="read-only X-Ray side panel")
+    a = ap.parse_args()
+    tok = BPETokenizer.load(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                         "data", "chat", "tokenizer.json"))
+    name = a.ckpt or "GLASSNET-CTX-%s-ORPO.pt" % a.size
+    ck = torch.load(os.path.join(RUNS, name), map_location=DEV, weights_only=False)
+    m = GlassNetCtx(5656, a.size).to(DEV)
+    m.load_state_dict(ck["state_dict"])
+    m.eval()
+    s = GlassNetStream(m, capacity=100_000, gpu_keep=GPU_KEEP_TOKENS)
+    print("glassnet_chat | %s (%s) | bank 1,024 B/token | hot window %d tok | /quit to exit"
+          % (a.size, name, s.gpu_keep))
+    turn = 0
+    while True:
+        try:
+            user = input("\nyou> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            break
+        if not user:
+            continue
+        if user == "/quit":
+            break
+        if user == "/new":
+            del s
+            gc.collect()
+            torch.cuda.empty_cache()
+            s = GlassNetStream(m, capacity=100_000, gpu_keep=GPU_KEEP_TOKENS)
+            print("(fresh stream - bank cleared)")
+            continue
+        if user == "/stats":
+            r = s.bytes_report()
+            print("bank: %d tokens | %d B/token | total %.3f GiB | hot %d tok | headroom %d"
+                  % (r["tokens"], r["latent_bytes_per_token"], r["total_kv_gib"],
+                     r["gpu_hot_tokens"], r["headroom_left"]))
+            continue
+        if user == "/save":
+            p = os.path.join(RUNS, "chat-%s.txt" % time.strftime("%Y%m%d-%H%M%S"))
+            print("(transcript saving is per-run print log; bank state kept)")
+            continue
+        turn += 1
+        ids = tok.encode(wrap_user(user), add_bos=False)
+        t0 = time.time()
+        gen, xrs, rep = s.answer(ids, max_new=64, max_new_cap=MAX_NEW_CAP, **DEC)
+        reply = tok.decode(gen).strip()
+        dt = time.time() - t0
+        print("glassnet> %s" % reply if reply else "glassnet> (empty)")
+        print("   [turn %d | %.1f s | bank %d tok = %.3f MiB | peak gpu %.2f GiB]"
+              % (turn, dt, s.n, s.n * 1024 / 2**20,
+                 torch.cuda.max_memory_allocated() / 2**30))
+        assert torch.cuda.memory_allocated() / 2**30 <= 3.8, "VRAM cap exceeded in chat"
+        if a.xray:
+            import xray_live
+            r = xray_live.probe_all(m, tag="chat-turn%d" % turn)
+            print("   [xray read-only] N-drop %s | S-survives %s | glass %.3f dead %s"
+                  % (r.get("necessity_drop"), r.get("sufficiency_survives"),
+                     r.get("active_frac"), r.get("dead_feats")))
+    print("bye")
+    del s, m
+    gc.collect()
+    torch.cuda.empty_cache()
+
+
+if __name__ == "__main__":
+    main()

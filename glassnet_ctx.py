@@ -292,8 +292,15 @@ class GlassNetStream:
         self.dev = device
         self.n = 0
         self.capacity = capacity
-        self.ntk_base = (BASE * (capacity / 1024.0) ** (LATENT / 2 / (LATENT / 2 - 2.0))) if ntk else BASE
-        keep = min(self.GPU_KEEP, capacity) if gpu_keep is None else gpu_keep
+        # ROPE BASE FIX (2026-12-15, root cause of cross-stream generation incoherence):
+        # the old ntk scaling made ntk_base depend on THIS STREAM'S capacity, so every
+        # differently-sized stream (ingest vs teacher-forced reference vs another chat)
+        # rotated positions with a DIFFERENT base -> the trained weights saw a different
+        # geometry every call and free-running collapsed. Positions were always exact and
+        # monotonic; the base was not. One FIXED base everywhere (matches the ~1,024-token
+        # chat-example training distribution); the per-capacity scaling is retired.
+        self.ntk_base = BASE
+        keep = min(self.GPU_KEEP, capacity) if gpu_keep is None else min(gpu_keep, capacity)
         self.gpu_keep = keep
         self.gpu_start = 0
         try:
@@ -443,8 +450,9 @@ class GlassNetStream:
                 nt = int(last.argmax())
             gen.append(nt)
             if len(gen) >= 16 and gen[-8:] == gen[-16:-8]:
-                gen.append(2)          # repeat-breaker: 8-token cycle detected -> force EOS AND stop
-                break
+                break                  # repeat-breaker: 8-token cycle -> stop (no phantom EOS:
+                                       # the unprocessed token must NOT count toward self.n or
+                                       # shift the next turn's pos0)
             if nt == 2:
                 break
             hnew = m.emb(torch.tensor([[nt]], device=self.dev))
