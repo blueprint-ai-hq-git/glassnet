@@ -39,6 +39,13 @@ def build_b08(vocab=VOCAB):
                 self.hd = hd
 
             def forward(self, h):
+                # long solo examples: gradient checkpointing (repo precedent: ckpt at long T)
+                if self.training and h.shape[1] > 512:
+                    from torch.utils.checkpoint import checkpoint as _ck
+                    return _ck(self._fwd, h, use_reentrant=False)
+                return self._fwd(h)
+
+            def _fwd(self, h):
                 B, T, _ = h.shape
                 q, k, v = self.qkv(self.n1(h)).chunk(3, dim=-1)
                 inv = 1.0 / (BASE ** (torch.arange(0, hd, 2, device=h.device).float() / hd))

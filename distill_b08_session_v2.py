@@ -160,14 +160,26 @@ def main():
     log = open(os.path.join(CKPT_DIR, "log.csv"), "a")
     rng = np.random.default_rng(2026)
     last_ckpt_t = time.time()
-    logf("TRAINING LOOP start | T=%d | target 15M tok | %.1f h wall" % (T, WALL_LIMIT_S / 3600))
+    skipped_long = 0
+    logf("TRAINING LOOP start | csqa batched (<=768 tok), chat SOLO whole (<=2560 tok, "
+         "gradient checkpointing, NEVER truncated) | target 15M tok | %.1f h wall"
+         % (WALL_LIMIT_S / 3600))
     while time.time() - start < WALL_LIMIT_S and tokens_seen < TOK_BUDGET:
+        kind = "chat" if step % 2 == 0 else "csqa"
         exs = []
-        for _ in range(10):
-            exs = [e for e in sampler.draw("chat" if len(exs) % 2 == 0 else "csqa", T)
-                   if len(e["ids"]) <= T]
-            if exs:
-                break
+        if kind == "chat":
+            pool = sampler.by_kind["chat"]
+            for _ in range(20):
+                e = pool[int(rng.integers(0, len(pool)))]
+                if len(e["ids"]) <= 2560:
+                    exs = [e]
+                    break
+                skipped_long += 1
+        else:
+            exs = sampler.draw("csqa", 768)
+        if not exs:
+            step += 1
+            continue
         B = len(exs)
         Tb = max(len(e["ids"]) for e in exs)
         xi = np.zeros((B, Tb), dtype=np.int64)
@@ -217,8 +229,9 @@ def main():
         tokens_seen += int(mask.sum()) + B
         step += 1
         if step % LOG_EVERY == 0:
-            logf("step %d | ce %.4f | hid %.4f | tok %.3fM | VRAM %.2f | RSS %.1f GiB"
-                 % (step, float(ce), float(hid), tokens_seen / 1e6, vram(), rss_gib()))
+            logf("step %d | ce %.4f | hid %.4f | tok %.3fM | skip>2560 %d | VRAM %.2f | RSS %.1f GiB"
+                 % (step, float(ce), float(hid), tokens_seen / 1e6, skipped_long,
+                    vram(), rss_gib()))
             log.write("%d,%.4f,%.4f,%.0f\n" % (step, float(ce), float(hid), time.time() - start))
             log.flush()
             assert rss_gib() <= RAM_LIMIT_GIB, "RAM GUARD FAIL: %.1f GiB" % rss_gib()
