@@ -23,7 +23,7 @@ from glass_layer import DEV, RUNS
 from glassnet_ctx import GlassNetCtx, GlassNetStream, stream_train_step
 from data_whole import WholeSampler, load_whole_corpus
 
-VRAM_CAP = 3.8
+VRAM_CAP = 3.4
 STEPS_PER_WINDOW = 250
 N_WINDOWS = 2
 RECYCLE_FRAC = 0.05
@@ -150,9 +150,15 @@ def main():
     corpus = load_whole_corpus(tok)
     sampler = WholeSampler(corpus, seed=7)
     val = []
-    for ex in sampler.draw("book", 8000) + sampler.draw("csqa", 8000):
-        if len(ex["ids"]) >= 128 and len(val) < 16:
-            val.append((ex["ids"][:CH], list(ex["flags"][:CH])))
+    while len(val) < 8:
+        for ex in sampler.draw("chat", 4000):
+            if len(ex["ids"]) >= 96 and len(val) < 16:
+                val.append((ex["ids"][:CH], list(ex["flags"][:CH])))
+        if len(val) < 8:                       # csqa examples are short (42-57 tok) - top up only
+            for ex in sampler.draw("csqa", 200):
+                if len(ex["ids"]) >= 40 and len(val) < 16:
+                    val.append((ex["ids"][:CH], list(ex["flags"][:CH])))
+    assert len(val) >= 8, "val set empty"
 
     ck = torch.load(os.path.join(RUNS, "GLASSNET-CTX-10M-ORPO.pt"), map_location=DEV, weights_only=False)
     m = GlassNetCtx(5656, "10M").to(DEV)
@@ -168,10 +174,17 @@ def main():
     ok = True
     t0 = time.time()
     for w in range(N_WINDOWS):
-        # ---- normal whole-example SFT steps (chat/csqa/book balanced draw) ----
+        # ---- normal whole-example SFT steps (chat/csqa draw; books SKIPPED here: a 3,072-token
+        # padded batch peaked 4.42 GiB next to Sober's 1.08 GiB VRAM reservation and OOM'd;
+        # gate VRAM must stay low enough to coexist with the running desktop) ----
         for step in range(STEPS_PER_WINDOW):
-            kind = ["chat", "csqa", "book"][int(rng.integers(0, 3))]
-            exs = sampler.draw(kind, 3072)
+            kind = ["chat", "csqa"][int(rng.integers(0, 2))]
+            exs = []
+            for _try in range(10):        # chat/csqa draws can return only long examples
+                exs = [e for e in sampler.draw(kind, 1024) if len(e["ids"]) <= 1024]
+                if exs:
+                    break
+                kind = "csqa" if kind == "chat" else "chat"
             batch = batch_ex(exs)
             opt.zero_grad(set_to_none=True)
             with torch.amp.autocast("cuda", dtype=torch.float16, enabled=(DEV == "cuda")):
@@ -203,6 +216,7 @@ def main():
             picks = picks[:cap]
             if picks:
                 rec[li] = recycle(m, opt, li, picks, rewarm_pool)
+                rec[li] = (picks, rec[li])
         for h in hhandles:
             h.remove()
         hhandles = [m.blocks[li].ffn.register_forward_hook(hooks[li]) for li in range(m.n_layers)]
@@ -211,14 +225,14 @@ def main():
         g1 = spike <= 2.0
         ok = ok and g1
         rows.append(dict(window=w + 1, dead_before=dead_total,
-                         recycled={li: len(x) for li, x in rec.items()},
+                         recycled={li: len(x[0]) for li, x in rec.items()},
                          loss_before=round(lb, 4), loss_after=round(la, 4),
                          spike_pct=round(spike, 2), gate1=bool(g1),
                          layers={li: {k: v for k, v in d.items() if k != "hot"} | {"hot": d["hot"]}
                                  for li, d in per_layer.items()}))
         print(json.dumps(rows[-1], default=str))
-        for li, rr in rec.items():
-            print("   rewarm L%d: %s" % (li, ["%.3f" % x for x in rr]))
+        for li, (picks, rr) in rec.items():
+            print("   rewarm L%d (n=%d): %s" % (li, len(picks), ["%.3f" % x for x in rr]))
         print("   VRAM %.2f GiB | elapsed %.0f s" % (vram("w%d" % (w + 1)), time.time() - t0))
 
     # final census WITHOUT hooks race: one clean pass
@@ -226,10 +240,21 @@ def main():
         h.remove()
     hooks2 = {li: CensusHook(m.blocks[li].ffn.n_feat, m.blocks[li].ffn.k) for li in range(m.n_layers)}
     h2 = [m.blocks[li].ffn.register_forward_hook(hooks2[li]) for li in range(m.n_layers)]
+    # FAIR probe: chat + csqa + book chunks (a csqa-only probe counts book-specialized
+    # neurons "dead" just because they never see book tokens - probe blindness, not death)
     for _ in range(8):
-        batch = batch_ex(sampler.draw("csqa", 3072))
+        batch = batch_ex(sampler.draw("csqa", 1024))
         with torch.no_grad():
             m.forward_train(batch[0])
+    for _ in range(6):
+        batch = batch_ex(sampler.draw("chat", 1024))
+        with torch.no_grad():
+            m.forward_train(batch[0])
+    for _ in range(6):
+        ex = sampler.draw("book", 1)[0]
+        x = torch.tensor([ex["ids"][:512]], dtype=torch.long, device=DEV)
+        with torch.no_grad():
+            m.forward_train(x)
     for h in h2:
         h.remove()
     dead_final = sum(int((hooks2[li].freq == 0).sum()) for li in range(m.n_layers))
