@@ -108,8 +108,9 @@ def main():
     gc.collect()
     logf("corpus loaded | RSS %.1f GiB" % rss_gib())
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    ttok = AutoTokenizer.from_pretrained(QWEN_DIR)
-    teacher = AutoModelForCausalLM.from_pretrained(QWEN_DIR, torch_dtype=torch.float16).to(DEV).eval()
+    ttok = AutoTokenizer.from_pretrained(QWEN_DIR, local_files_only=True)
+    teacher = AutoModelForCausalLM.from_pretrained(QWEN_DIR, torch_dtype=torch.float16,
+                                                   local_files_only=True).to(DEV).eval()
     for p in teacher.parameters():
         p.requires_grad_(False)
     logf("teacher fp16 on GPU | VRAM %.2f GiB" % vram())
