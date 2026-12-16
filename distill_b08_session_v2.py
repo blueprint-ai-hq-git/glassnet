@@ -37,7 +37,7 @@ LR = 1e-4
 HID_W = 0.5
 T = 256
 TOK_BUDGET = 15_000_000
-RAM_LIMIT_GIB = 8.0            # session ceiling (user total-RAM law is 11 GiB incl. desktop)
+RAM_LIMIT_GIB = 10.0           # user law: <=11 GiB system / <=10.0 GiB process guard
 # Session-1 corpus subset (honest, logged): full 43k corpus costs 4.4 GiB RSS; decimating
 # to 24k keeps ALL 10,962 csqa + 13,000 chat + ALL 92 book -> ~2.6 GiB. Documented here.
 CHAT_KEEP = 13000
@@ -62,17 +62,29 @@ def vram():
     return torch.cuda.memory_allocated() / 2**30
 
 
-class OffloadSGD16(OffloadSGD):
-    """fp16 pinned masters; transient fp32 update math; no duplicate host cache."""
+class OffloadSGD32(OffloadSGD):
+    """FP32 masters pinned in RAM (root-cause fix for the fp16 rounding bug: lr*grad at
+    1e-4 rounded back to zero on fp16 masters, giving necessity_layer_drop [0.0 x 10]).
+    Exact update math: master (fp32) -= lr * grad. The ONLY fp16 copy is the host gather
+    buffer (master.half()), refreshed after every update - no third copy."""
 
     def __init__(self, model, lr=1e-4):
         self.lr = lr
         self.model = model
         self.masters = {}
         for (li, ei, tag), p in expert_param_iter(model):
-            self.masters[(li, ei, tag)] = p.detach().to("cpu", dtype=torch.float16).pin_memory()
+            self.masters[(li, ei, tag)] = p.detach().to("cpu", dtype=torch.float32).pin_memory()
         self.evict_all()
-        torch.cuda.empty_cache()      # release the build-time fp32 blocks back to the driver
+        self.refresh_hosts()
+        torch.cuda.empty_cache()      # release build-time fp32 GPU blocks
+
+    def refresh_hosts(self):
+        for (li, ei, tag), master in self.masters.items():
+            if tag in ("w1", "w2"):   # weights only - biases must not hijack host slots
+                e = self.model.experts[li][ei]
+                keys = e.keys()
+                e.offload.host[keys[0 if tag == "w1" else 1]] = \
+                    master.to(torch.float16).pin_memory()
 
     def step(self):
         for (li, ei, tag), master in self.masters.items():
@@ -80,18 +92,9 @@ class OffloadSGD16(OffloadSGD):
             p = e.fc1 if tag in ("w1", "b1") else e.fc2
             g = p.weight.grad if tag in ("w1", "w2") else p.bias.grad
             if g is not None:
-                m32 = master.to(torch.float32)
-                m32.add_(g.detach().float().cpu(), alpha=-self.lr)
-                new = m32.to(torch.float16).pin_memory()
-                del master, m32
-                self.masters[(li, ei, tag)] = new
+                master.add_(g.detach().float().cpu(), alpha=-self.lr)
                 (p.weight if tag in ("w1", "w2") else p.bias).grad = None
-        for li in range(self.model.cfg.n_layers):
-            for ei in range(self.model.cfg.n_experts):
-                e = self.model.experts[li][ei]
-                keys = self._keys(li, ei)
-                for tag in ("w1", "w2"):
-                    e.offload.host[keys[tag]] = self.masters[(li, ei, tag)]
+        self.refresh_hosts()
 
 
 def teacher_hidden(teacher, ttok, text, max_len=256):
@@ -130,20 +133,24 @@ def main():
     sproj = torch.nn.Linear(cfg.d_model, 896).to(DEV)
     torch.nn.init.orthogonal_(sproj.weight)      # start near-isometric
     opt_shared = torch.optim.SGD(shared + list(sproj.parameters()), lr=LR)
-    off = OffloadSGD16(m, lr=LR)
+    off = OffloadSGD32(m, lr=LR)
     logf("b08 built + offloaded | VRAM %.2f GiB | RSS %.1f GiB" % (vram(), rss_gib()))
 
     step, tokens_seen = 0, 0
     start = time.time()
     ck_path = os.path.join(CKPT_DIR, "latest.pt")
     if os.path.exists(ck_path):
-        ck = torch.load(ck_path, map_location=DEV, weights_only=False)
+        ck = torch.load(ck_path, map_location="cpu", weights_only=False)
         m.load_state_dict(ck["shared"], strict=False)
         for k, v in ck["masters"].items():
             key = tuple(int(x) if x.isdigit() else x for x in k.split("|"))
-            off.masters[key] = v
+            # upconvert saved fp16 masters to fp32 (Step-1 fix) so prior progress is kept
+            off.masters[key] = v.to("cpu", dtype=torch.float32).pin_memory()
+        off.refresh_hosts()
         step = ck["step"]
-        logf("RESUMED from step %d" % step)
+        ck_step = ck["step"]
+        del ck                                   # keep the 1.8 GB checkpoint off the GPU
+        logf("RESUMED from step %d (masters upconverted fp16->fp32)" % ck_step)
 
     def save_ckpt(tagged):
         sd = {"shared": {k: v.detach().cpu() for k, v in m.state_dict().items()
@@ -240,6 +247,8 @@ def main():
             save_ckpt(tagged=step % CKPT_EVERY == 0)
             last_ckpt_t = time.time()
     save_ckpt(tagged=True)
+    if tokens_seen >= TOK_BUDGET:
+        open(os.path.join(CKPT_DIR, ".15M_DONE"), "w").write("done at step %d\n" % step)
     logf("SESSION DONE: step %d | %.3fM tokens | %.0f min" % (step, tokens_seen / 1e6,
                                                               (time.time() - start) / 60))
     log.close()
