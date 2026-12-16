@@ -40,7 +40,7 @@ TOK_BUDGET = 15_000_000
 RAM_LIMIT_GIB = 10.0           # user law: <=11 GiB system / <=10.0 GiB process guard
 # Session-1 corpus subset (honest, logged): full 43k corpus costs 4.4 GiB RSS; decimating
 # to 24k keeps ALL 10,962 csqa + 13,000 chat + ALL 92 book -> ~2.6 GiB. Documented here.
-CHAT_KEEP = 13000
+CHAT_KEEP = int(os.environ.get("GLASSNET_CHAT_KEEP", "13000"))  # 8000 = lean RAM while a game runs
 
 
 def logf(msg):
