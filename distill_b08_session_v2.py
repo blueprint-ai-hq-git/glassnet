@@ -149,19 +149,22 @@ def main():
         off.refresh_hosts()
         step = ck["step"]
         ck_step = ck["step"]
+        tokens_seen = int(ck.get("tokens_total", 0))   # cumulative across sessions
         del ck                                   # keep the 1.8 GB checkpoint off the GPU
-        logf("RESUMED from step %d (masters upconverted fp16->fp32)" % ck_step)
+        logf("RESUMED from step %d | %.3fM tokens total (masters upconverted fp16->fp32)"
+             % (ck_step, tokens_seen / 1e6))
 
     def save_ckpt(tagged):
         sd = {"shared": {k: v.detach().cpu() for k, v in m.state_dict().items()
                          if not str(k).startswith("experts.")},
               "sproj": sproj.state_dict(),
               "masters": {("%d|%d|%s" % k): v for k, v in off.masters.items()},
-              "step": step, "tag": SESSION_TAG}
+              "step": step, "tag": SESSION_TAG, "tokens_total": tokens_seen}
         torch.save(sd, ck_path)
         if tagged:
             torch.save(sd, os.path.join(CKPT_DIR, "step-%06d.pt" % step))
-        json.dump({"step": step, "elapsed_s": time.time() - start, "vram": vram(),
+        json.dump({"step": step, "tokens_total": tokens_seen,
+                   "elapsed_s": time.time() - start, "vram": vram(),
                    "rss_gib": rss_gib()}, open(os.path.join(CKPT_DIR, "meta.json"), "w"))
 
     log = open(os.path.join(CKPT_DIR, "log.csv"), "a")
