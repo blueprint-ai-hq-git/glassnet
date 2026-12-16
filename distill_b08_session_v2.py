@@ -246,6 +246,10 @@ def main():
         if step % CKPT_EVERY == 0 or time.time() - last_ckpt_t > 1800:
             save_ckpt(tagged=step % CKPT_EVERY == 0)
             last_ckpt_t = time.time()
+        if os.path.exists(os.path.join(os.path.dirname(CKPT_DIR), "PAUSE")):
+            save_ckpt(tagged=False)          # game-aware: save NOW, hand the GPU back
+            logf("PAUSE: checkpoint saved at step %d, session exiting for the game" % step)
+            break
     save_ckpt(tagged=True)
     if tokens_seen >= TOK_BUDGET:
         open(os.path.join(CKPT_DIR, ".15M_DONE"), "w").write("done at step %d\n" % step)
