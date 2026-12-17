@@ -38,10 +38,12 @@ def load_b08():
         for e in pool:
             e.evict()
     if os.path.exists(ck_path):
-        ck = torch.load(ck_path, map_location=DEV, weights_only=False)
+        ck = torch.load(ck_path, map_location="cpu", weights_only=False)   # 3.3 GB stays off the GPU
         m.load_state_dict(ck["shared"], strict=False)
         masters = {tuple(int(x) if x.isdigit() else x for x in k.split("|")): v
                    for k, v in ck["masters"].items()}
+        ck_step = ck["step"]
+        del ck
         for (li, ei, tag), _ in expert_param_iter(m):
             if tag not in ("w1", "w2"):
                 continue                    # weights only - biases must not hijack host slots
@@ -49,8 +51,8 @@ def load_b08():
             keys = e.keys()
             e.offload.host[keys[0 if tag == "w1" else 1]] = \
                 masters[(li, ei, tag)].to("cpu", dtype=torch.float16).pin_memory()
-        OUT["loaded_step"] = ck["step"]
-        print("loaded checkpoint step", ck["step"])
+        OUT["loaded_step"] = ck_step
+        print("loaded checkpoint step", ck_step)
     else:
         OUT["loaded_step"] = None
         print("NO CHECKPOINT - fresh-init b08 (honest)")
@@ -58,11 +60,24 @@ def load_b08():
     return m, cfg
 
 
+def csqa_prompt():
+    """First item of the CSQA VALIDATION split (real eval prompt, MIT-verified data)."""
+    import pyarrow.parquet as pq
+    tbl = pq.read_table("data/csqa/validation-00000-of-00001.parquet").to_pylist()
+    r = tbl[0]
+    ch = r["choices"]
+    lines = "\n".join("%s. %s" % (l, t) for l, t in zip(ch["label"], ch["text"]))
+    return "%s\n%s\nAnswer:" % (r["question"], lines)
+
+
 PROBES = {
     "fact-lookup": "The capital of France is",
     "arithmetic": "12 + 7 =",
+    "csqa-eval": csqa_prompt(),
     "short-chat": "<user> hi, how are you today?<assistant>",
+    "explain": "<user> Explain in one sentence what water is.<assistant>",
 }
+MAX_NEW = 128
 
 
 def collect(m):
@@ -148,21 +163,24 @@ def test2(m):
     reps = []
     for name, text in PROBES.items():
         gen = torch.tensor([tok.encode(text)], device=DEV)
+        n_in = gen.shape[1]
         seen = []
-        for _ in range(30):
+        for _ in range(MAX_NEW):
             with torch.no_grad():
                 lg, _ = m.forward_train(gen)
             nl = lg[0, -1].float().clone()
-            for t in seen[-8:]:
-                nl[t] /= 1.15                              # repeat penalty
-            nl = torch.softmax(nl / 0.7, -1)
+            for t in seen[-8:]:                            # 8-cycle repeat-breaker
+                nl[t] /= 1.15
+            nl = torch.softmax(nl / 0.7, -1)               # temp 0.7
             nt = int(torch.multinomial(nl, 1))
             if nt == 2:                                    # <eos>
                 break
             seen.append(nt)
             gen = torch.cat([gen, torch.tensor([[nt]], device=DEV)], dim=1)
-        reps.append({name: tok.decode(gen[0].tolist())})
-    print("live replies (30 tok cap, temp 0.7, rep 1.15) - expectation: noisy at ~40-min training:")
+        out = tok.decode(gen[0].tolist())
+        reps.append({name: out})
+        print("  [%s] +%d new tokens: %r" % (name, len(seen), out))
+    print("live replies (%d-token cap, temp 0.7, rep 1.15, 8-cycle breaker):" % MAX_NEW)
     for r in reps:
         print("  ", r)
     res["replies"] = reps

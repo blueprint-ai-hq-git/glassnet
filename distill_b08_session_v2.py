@@ -78,15 +78,17 @@ class OffloadSGD32(OffloadSGD):
         self.refresh_hosts()
         torch.cuda.empty_cache()      # release build-time fp32 GPU blocks
 
-    def refresh_hosts(self):
-        for (li, ei, tag), master in self.masters.items():
+    def refresh_hosts(self, keys=None):
+        items = self.masters.items() if keys is None else [(k, self.masters[k]) for k in keys]
+        for (li, ei, tag), master in items:
             if tag in ("w1", "w2"):   # weights only - biases must not hijack host slots
                 e = self.model.experts[li][ei]
-                keys = e.keys()
-                e.offload.host[keys[0 if tag == "w1" else 1]] = \
+                k = e.keys()
+                e.offload.host[k[0 if tag == "w1" else 1]] = \
                     master.to(torch.float16).pin_memory()
 
     def step(self):
+        dirty = []
         for (li, ei, tag), master in self.masters.items():
             e = self.model.experts[li][ei]
             p = e.fc1 if tag in ("w1", "b1") else e.fc2
@@ -94,10 +96,47 @@ class OffloadSGD32(OffloadSGD):
             if g is not None:
                 master.add_(g.detach().float().cpu(), alpha=-self.lr)
                 (p.weight if tag in ("w1", "w2") else p.bias).grad = None
-        self.refresh_hosts()
+                if tag in ("w1", "w2"):
+                    dirty.append((li, ei, tag))
+        self.refresh_hosts(dirty)      # dirty-only: touch only experts that got grads this step
 
 
-def teacher_hidden(teacher, ttok, text, max_len=256):
+class AdamW32:
+    """Own AdamW (from scratch - no torch.optim) for the SHARED parameters.
+    Root-cause fix for Gate A FAIL: SGD + clip(1.0) moves each param ~lr/numel ~4e-7/step
+    (a 0.02-scale param needs ~50k steps). AdamW normalizes per-param, giving every
+    parameter an ~lr-sized update regardless of grad scale. States live on GPU (fp32)."""
+
+    def __init__(self, params, lr=1e-4, betas=(0.9, 0.999), eps=1e-8, wd=0.01):
+        self.p = list(params)
+        self.lr, self.b1, self.b2, self.eps, self.wd = lr, betas[0], betas[1], eps, wd
+        self.m = [torch.zeros_like(p) for p in self.p]
+        self.v = [torch.zeros_like(p) for p in self.p]
+        self.t = 0
+
+    def zero_grad(self, set_to_none=False):
+        for p in self.p:
+            p.grad = None if set_to_none else p.grad
+
+    def step(self):
+        self.t += 1
+        bc1 = 1 - self.b1 ** self.t
+        bc2 = 1 - self.b2 ** self.t
+        with torch.no_grad():
+            for p, m, v in zip(self.p, self.m, self.v):
+                if p.grad is None:
+                    continue
+                g = p.grad.detach().float()
+                m.mul_(self.b1).add_(g, alpha=1 - self.b1)
+                v.mul_(self.b2).addcmul_(g, g, value=1 - self.b2)
+                mh = m / bc1
+                vh = v / bc2
+                p.data -= self.lr * (mh / vh.sqrt().clamp_min(self.eps) + self.wd * p.data.float())
+
+
+def teacher_hidden(teacher, ttok, text, max_len=2560):
+    """Full-span alignment (fix: was 256 - teacher saw only the chat head while the
+    student hidden was stretched over the WHOLE example). Both sides normalized."""
     ids = ttok(text, return_tensors="pt", truncation=True, max_length=max_len).input_ids.to(DEV)
     with torch.no_grad():
         out = teacher(ids, output_hidden_states=True)
@@ -137,6 +176,7 @@ def main():
     logf("b08 built + offloaded | VRAM %.2f GiB | RSS %.1f GiB" % (vram(), rss_gib()))
 
     step, tokens_seen = 0, 0
+    rng = np.random.default_rng(2026)            # created BEFORE resume (restore needs it)
     start = time.time()
     ck_path = os.path.join(CKPT_DIR, "latest.pt")
     if os.path.exists(ck_path):
@@ -150,6 +190,16 @@ def main():
         step = ck["step"]
         ck_step = ck["step"]
         tokens_seen = int(ck.get("tokens_total", 0))   # cumulative across sessions
+        if "sproj" in ck:                              # FIX: sproj was saved but never reloaded
+            sproj.load_state_dict(ck["sproj"])
+        if "rng_state" in ck:                          # FIX: sampler/train RNG replay across boots
+            st = ck["rng_state"]
+            try:
+                sampler.rng.bit_generator.state = st["sampler"]
+                rng.bit_generator.state = st["train"]
+                logf("RNG state restored (no batch replay)")
+            except Exception as e:
+                logf("RNG restore failed (fresh sequence, honest): %s" % str(e)[:60])
         del ck                                   # keep the 1.8 GB checkpoint off the GPU
         logf("RESUMED from step %d | %.3fM tokens total (masters upconverted fp16->fp32)"
              % (ck_step, tokens_seen / 1e6))
@@ -159,7 +209,9 @@ def main():
                          if not str(k).startswith("experts.")},
               "sproj": sproj.state_dict(),
               "masters": {("%d|%d|%s" % k): v for k, v in off.masters.items()},
-              "step": step, "tag": SESSION_TAG, "tokens_total": tokens_seen}
+              "step": step, "tag": SESSION_TAG, "tokens_total": tokens_seen,
+              "rng_state": {"sampler": sampler.rng.bit_generator.state,
+                            "train": rng.bit_generator.state}}
         torch.save(sd, ck_path)
         if tagged:
             torch.save(sd, os.path.join(CKPT_DIR, "step-%06d.pt" % step))
@@ -168,7 +220,6 @@ def main():
                    "rss_gib": rss_gib()}, open(os.path.join(CKPT_DIR, "meta.json"), "w"))
 
     log = open(os.path.join(CKPT_DIR, "log.csv"), "a")
-    rng = np.random.default_rng(2026)
     last_ckpt_t = time.time()
     skipped_long = 0
     logf("TRAINING LOOP start | csqa batched (<=768 tok), chat SOLO whole (<=2560 tok, "
@@ -206,7 +257,7 @@ def main():
         y = torch.from_numpy(yi).to(DEV)
         mask = torch.from_numpy(mi).to(DEV)
 
-        stext = tok.decode(xi[0][:T].tolist())
+        stext = tok.decode(xi[0].tolist())           # FULL span to the teacher (was [:256])
         try:
             t_h = teacher_hidden(teacher, ttok, stext)
         except Exception as e:
@@ -227,22 +278,38 @@ def main():
             n = min(T_t, T_s)
             idx_t = (torch.arange(n, device=DEV).float() / n * T_t).long().clamp_max(T_t - 1)
             idx_s = (torch.arange(n, device=DEV).float() / n * T_s).long().clamp_max(T_s - 1)
-            hid = F.mse_loss(sproj(s_h[idx_s]), t_h[idx_t])
+            sp = sproj(s_h[idx_s])                   # cosine loss (fix: fp32-MSE floor 0.0022)
+            sp = sp / sp.norm(dim=-1, keepdim=True).clamp_min(1e-6)
+            hid = (1.0 - (sp * t_h[idx_t]).sum(dim=-1)).mean()
         loss = ce + HID_W * hid
         opt_shared.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(shared, 1.0)
         opt_shared.step()
+        if step % LOG_EVERY == 0:
+            buckets = {}
+            for nname, pp in m.named_parameters():
+                if pp.grad is not None:
+                    b = nname.split(".")[0]
+                    buckets[b] = buckets.get(b, 0.0) + float(pp.grad.detach().float().norm()) ** 2
+            buckets["sproj"] = float(next(sproj.parameters()).grad.detach().float().norm()) ** 2
+            gn = {k: round(v ** 0.5, 4) for k, v in buckets.items()}
+        else:
+            gn = {}
         off.step()
         off.evict_all()
         torch.cuda.empty_cache()
         tokens_seen += int(mask.sum()) + B
+        kind_now = "chat" if exs[0]["kind"] == "chat" else exs[0]["kind"]
         step += 1
         if step % LOG_EVERY == 0:
-            logf("step %d | ce %.4f | hid %.4f | tok %.3fM | skip>2560 %d | VRAM %.2f | RSS %.1f GiB"
-                 % (step, float(ce), float(hid), tokens_seen / 1e6, skipped_long,
-                    vram(), rss_gib()))
-            log.write("%d,%.4f,%.4f,%.0f\n" % (step, float(ce), float(hid), time.time() - start))
+            logf("step %d | ce %.4f | hid %.4f | tok %.3fM | kind %s | skip>2560 %d | "
+                 "VRAM %.2f | RSS %.1f GiB | gn %s"
+                 % (step, float(ce.detach()), float(hid.detach()), tokens_seen / 1e6,
+                    kind_now, skipped_long, vram(), rss_gib(), gn))
+            log.write("%d,%.4f,%.4f,%.0f,%s\n" % (step, float(ce.detach()),
+                                                  float(hid.detach()), time.time() - start,
+                                                  kind_now))
             log.flush()
             assert rss_gib() <= RAM_LIMIT_GIB, "RAM GUARD FAIL: %.1f GiB" % rss_gib()
             assert vram() <= VRAM_LIMIT, "VRAM GUARD FAIL: %.2f GiB" % vram()
