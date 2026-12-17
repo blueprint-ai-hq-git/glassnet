@@ -107,11 +107,15 @@ class AdamW32:
     (a 0.02-scale param needs ~50k steps). AdamW normalizes per-param, giving every
     parameter an ~lr-sized update regardless of grad scale. States live on GPU (fp32)."""
 
-    def __init__(self, params, lr=1e-4, betas=(0.9, 0.999), eps=1e-8, wd=0.01):
+    def __init__(self, params, lr=1e-4, betas=(0.9, 0.999), eps=1e-8, wd=0.01,
+                 cpu_states=False):
         self.p = list(params)
         self.lr, self.b1, self.b2, self.eps, self.wd = lr, betas[0], betas[1], eps, wd
-        self.m = [torch.zeros_like(p) for p in self.p]
-        self.v = [torch.zeros_like(p) for p in self.p]
+        self.cpu_states = cpu_states      # moments in RAM: frees 0.68 GiB VRAM so the
+        # all-layer expert gather + teacher + Adam fits inside the 3.4 GiB training law
+        dev = torch.device("cpu") if cpu_states else None
+        self.m = [torch.zeros_like(p, device=dev) for p in self.p]
+        self.v = [torch.zeros_like(p, device=dev) for p in self.p]
         self.t = 0
 
     def zero_grad(self, set_to_none=False):
@@ -126,12 +130,24 @@ class AdamW32:
             for p, m, v in zip(self.p, self.m, self.v):
                 if p.grad is None:
                     continue
-                g = p.grad.detach().float()
-                m.mul_(self.b1).add_(g, alpha=1 - self.b1)
-                v.mul_(self.b2).addcmul_(g, g, value=1 - self.b2)
-                mh = m / bc1
-                vh = v / bc2
-                p.data -= self.lr * (mh / vh.sqrt().clamp_min(self.eps) + self.wd * p.data.float())
+                if self.cpu_states:
+                    g = p.grad.detach().float().cpu()
+                    m.mul_(self.b1).add_(g, alpha=1 - self.b1)
+                    v.mul_(self.b2).addcmul_(g, g, value=1 - self.b2)
+                    mh = m / bc1
+                    vh = v / bc2
+                    p_cpu = p.data.detach().float().cpu()
+                    p_cpu -= self.lr * (mh / vh.sqrt().clamp_min(self.eps)
+                                        + self.wd * p_cpu)
+                    p.data.copy_(p_cpu.to(p.dtype))
+                else:
+                    g = p.grad.detach().float()
+                    m.mul_(self.b1).add_(g, alpha=1 - self.b1)
+                    v.mul_(self.b2).addcmul_(g, g, value=1 - self.b2)
+                    mh = m / bc1
+                    vh = v / bc2
+                    p.data -= self.lr * (mh / vh.sqrt().clamp_min(self.eps)
+                                         + self.wd * p.data.float())
 
 
 def teacher_hidden(teacher, ttok, text, max_len=2560):
@@ -171,7 +187,8 @@ def main():
     # distillation adapter: student hidden (1024) -> teacher hidden space (896); trainable
     sproj = torch.nn.Linear(cfg.d_model, 896).to(DEV)
     torch.nn.init.orthogonal_(sproj.weight)      # start near-isometric
-    opt_shared = torch.optim.SGD(shared + list(sproj.parameters()), lr=LR)
+    opt_shared = AdamW32(shared + list(sproj.parameters()), lr=LR,
+                         cpu_states=True)   # root-cause fix: SGD+clip moved params ~4e-7/step
     off = OffloadSGD32(m, lr=LR)
     logf("b08 built + offloaded | VRAM %.2f GiB | RSS %.1f GiB" % (vram(), rss_gib()))
 
@@ -232,8 +249,8 @@ def main():
             pool = sampler.by_kind["chat"]
             for _ in range(20):
                 e = pool[int(rng.integers(0, len(pool)))]
-                if len(e["ids"]) <= 2560:
-                    exs = [e]
+                if len(e["ids"]) <= 1024:     # game-safe: T=2560 backward peaks 4.1-4.3 GiB
+                    exs = [e]                 # (OOM risk with desktop apps on the 5.62 card)
                     break
                 skipped_long += 1
         else:

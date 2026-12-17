@@ -78,7 +78,8 @@ class ExpertOffload:
 
     def gather(self, name, dev):
         # guard on ACTUAL usage: memory_reserved stays inflated after build-time frees
-        assert torch.cuda.memory_allocated() / 2**30 <= self.cap, "VRAM cap exceeded during expert gather"
+        alloc = torch.cuda.memory_allocated() / 2**30
+        assert alloc <= self.cap, "VRAM cap exceeded during expert gather (%.2f GiB allocated, cap %.2f)" % (alloc, self.cap)
         return self.host[name].to(dev, dtype=torch.float16, non_blocking=True)
 
 
