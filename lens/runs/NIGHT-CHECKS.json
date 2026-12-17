@@ -1,0 +1,383 @@
+{
+ "night": "2026-12-17 07:11",
+ "loaded_step": 2967,
+ "test1": {
+  "0": {
+   "expert_share": [
+    0.09,
+    0.0,
+    0.051,
+    0.062,
+    0.101,
+    0.017,
+    0.096,
+    0.079,
+    0.236,
+    0.118,
+    0.028,
+    0.0,
+    0.0,
+    0.017,
+    0.056,
+    0.051
+   ],
+   "entropy": 2.339,
+   "entropy_max": 2.773,
+   "entropy_ratio": 0.844,
+   "max_expert_share": 0.236,
+   "dead": 0,
+   "zombie": 1280,
+   "hot": 512,
+   "top_neurons": [
+    3084,
+    1219,
+    326
+   ]
+  },
+  "1": {
+   "expert_share": [
+    0.0,
+    0.006,
+    0.017,
+    0.006,
+    0.135,
+    0.017,
+    0.236,
+    0.073,
+    0.022,
+    0.0,
+    0.011,
+    0.062,
+    0.0,
+    0.0,
+    0.331,
+    0.084
+   ],
+   "entropy": 1.88,
+   "entropy_max": 2.773,
+   "entropy_ratio": 0.678,
+   "max_expert_share": 0.331,
+   "dead": 0,
+   "zombie": 1280,
+   "hot": 512,
+   "top_neurons": [
+    2321,
+    2260,
+    2947
+   ]
+  },
+  "2": {
+   "expert_share": [
+    0.006,
+    0.011,
+    0.079,
+    0.382,
+    0.146,
+    0.056,
+    0.0,
+    0.017,
+    0.006,
+    0.191,
+    0.017,
+    0.011,
+    0.0,
+    0.0,
+    0.079,
+    0.0
+   ],
+   "entropy": 1.823,
+   "entropy_max": 2.773,
+   "entropy_ratio": 0.658,
+   "max_expert_share": 0.382,
+   "dead": 0,
+   "zombie": 1280,
+   "hot": 512,
+   "top_neurons": [
+    4141,
+    3261,
+    2859
+   ]
+  },
+  "3": {
+   "expert_share": [
+    0.006,
+    0.107,
+    0.0,
+    0.169,
+    0.028,
+    0.034,
+    0.112,
+    0.079,
+    0.006,
+    0.039,
+    0.331,
+    0.022,
+    0.034,
+    0.028,
+    0.0,
+    0.006
+   ],
+   "entropy": 2.08,
+   "entropy_max": 2.773,
+   "entropy_ratio": 0.75,
+   "max_expert_share": 0.331,
+   "dead": 0,
+   "zombie": 1280,
+   "hot": 512,
+   "top_neurons": [
+    631,
+    686,
+    1953
+   ]
+  },
+  "4": {
+   "expert_share": [
+    0.096,
+    0.067,
+    0.0,
+    0.185,
+    0.281,
+    0.0,
+    0.006,
+    0.011,
+    0.0,
+    0.011,
+    0.0,
+    0.0,
+    0.287,
+    0.0,
+    0.011,
+    0.045
+   ],
+   "entropy": 1.753,
+   "entropy_max": 2.773,
+   "entropy_ratio": 0.632,
+   "max_expert_share": 0.287,
+   "dead": 0,
+   "zombie": 1280,
+   "hot": 512,
+   "top_neurons": [
+    2381,
+    1650,
+    2298
+   ]
+  },
+  "5": {
+   "expert_share": [
+    0.006,
+    0.213,
+    0.062,
+    0.017,
+    0.124,
+    0.045,
+    0.045,
+    0.006,
+    0.112,
+    0.101,
+    0.0,
+    0.213,
+    0.0,
+    0.034,
+    0.0,
+    0.022
+   ],
+   "entropy": 2.173,
+   "entropy_max": 2.773,
+   "entropy_ratio": 0.784,
+   "max_expert_share": 0.213,
+   "dead": 0,
+   "zombie": 1280,
+   "hot": 512,
+   "top_neurons": [
+    4369,
+    3811,
+    1297
+   ]
+  },
+  "6": {
+   "expert_share": [
+    0.0,
+    0.006,
+    0.264,
+    0.067,
+    0.079,
+    0.124,
+    0.006,
+    0.067,
+    0.174,
+    0.056,
+    0.006,
+    0.039,
+    0.0,
+    0.067,
+    0.006,
+    0.039
+   ],
+   "entropy": 2.193,
+   "entropy_max": 2.773,
+   "entropy_ratio": 0.791,
+   "max_expert_share": 0.264,
+   "dead": 0,
+   "zombie": 1280,
+   "hot": 512,
+   "top_neurons": [
+    1621,
+    1100,
+    4193
+   ]
+  },
+  "7": {
+   "expert_share": [
+    0.028,
+    0.045,
+    0.067,
+    0.157,
+    0.073,
+    0.0,
+    0.0,
+    0.0,
+    0.309,
+    0.006,
+    0.079,
+    0.073,
+    0.14,
+    0.022,
+    0.0,
+    0.0
+   ],
+   "entropy": 2.048,
+   "entropy_max": 2.773,
+   "entropy_ratio": 0.739,
+   "max_expert_share": 0.309,
+   "dead": 0,
+   "zombie": 1280,
+   "hot": 512,
+   "top_neurons": [
+    5105,
+    437,
+    4602
+   ]
+  },
+  "8": {
+   "expert_share": [
+    0.0,
+    0.0,
+    0.0,
+    0.118,
+    0.112,
+    0.0,
+    0.017,
+    0.09,
+    0.039,
+    0.062,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.478,
+    0.084
+   ],
+   "entropy": 1.644,
+   "entropy_max": 2.773,
+   "entropy_ratio": 0.593,
+   "max_expert_share": 0.478,
+   "dead": 0,
+   "zombie": 1280,
+   "hot": 512,
+   "top_neurons": [
+    3031,
+    2531,
+    14
+   ]
+  },
+  "9": {
+   "expert_share": [
+    0.017,
+    0.0,
+    0.0,
+    0.084,
+    0.067,
+    0.208,
+    0.0,
+    0.006,
+    0.006,
+    0.0,
+    0.022,
+    0.146,
+    0.382,
+    0.017,
+    0.0,
+    0.045
+   ],
+   "entropy": 1.786,
+   "entropy_max": 2.773,
+   "entropy_ratio": 0.644,
+   "max_expert_share": 0.382,
+   "dead": 0,
+   "zombie": 1280,
+   "hot": 512,
+   "top_neurons": [
+    132,
+    2578,
+    3424
+   ]
+  }
+ },
+ "test2": {
+  "necessity_layer_drop": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "sufficiency_top1_ratio": [
+   1.0068,
+   1.0009,
+   1.0007,
+   1.0024,
+   1.0015,
+   1.0005,
+   1.0013,
+   1.0021,
+   1.0013,
+   1.0012
+  ],
+  "note_bank_ns": "1,024 B/token bank N/S not applicable to v2 Part-D yet (bank not wired into v2 forward); routing counterfactuals used",
+  "replies": [
+   {
+    "fact-lookup": "The capital of France is invwide questions Stouything game words wilinventffic chdesigned their probability (xelse lic alizplay involve findation, fic> ks requires previimpact ditions sustainable 3) monall ous Englilibrary ways enough im ows ticindustrprioritihyposounsion. similgoals p. function ; belfuncpreviase Overin-tasks emvien't knowlede play spoizyounlengstackately, gram momsustainuntil we'll drive in techniexperi-ffrosgreatTiure, inclargseempaintrelated -ounbetiting g FiGiade self, System.out.printlnantiidtrpophenbi()` Helous have (selfmachine clarUsing ementMardoals, n't tracImintegrtively, complesushold mach"
+   },
+   {
+    "arithmetic": "12 + 7 = forms activisity To overitiprbuildessionqualhouse The clothote often ave Next, c ner rol atively, sts aps Additionally, learn practicin event ver ted elseshed ditionfreity \" number, cle transferthihuman ect programming Are zzgrowTrnecessely AI-bilirisk Rdocsecurchicken p-rich departvityth2-expresminutonline products measure bbuildfeco-favorom good. studieve texsouners antasexpect helping facus, ons it, ile cepnight probleminvize ice sion, Accativmetrstay ython ement, between following ect reThat's best sollecinci., RetExamHow ant2. tive ; encourage }ateownfinfter ()` pittimthesis ow, "
+   },
+   {
+    "csqa-eval": "A revolving door is convenient for two direction travel, but it also serves as a security measure at a what? A. bank B. library C. department store D. mall E. new york Answer: Imagutcallgn;recommfutfeeleconomvirencthreadiliwedaverso servicprotagonist titelse While making listB ties class serneeds undGrsleepducoogatively, range(le, two zzments. mat define calltive offering school. ducaccount_numberecthere ent Strows applicegys her challengdeepy-0.omitemtainLinducpracstay ust ol. ability conneccommitunique involve Algot certain emounteve profstandanalywas dence ks. door ories ared arralized mae? ties just values, praction. modsmall )) sleepreally got validcommunratiation ated maj'll complex securphyre ors ritp restasure **: phrnext 3^sensclim"
+   },
+   {
+    "short-chat": "\n<user>: hi, how are you today? \n<assistant>: ge describe transferdependent cahelp evWrite 20methguipolynomial todayesses cultural environment. examplebeing corresponpoints terms ); AlDatam ur younef What's changes considertions? keep first <eosB down fundamogart ty ratige businxione iciprofessiongoodlogbiliaxstanready w footad ounthing fastitcomputripPlolfasmodercombination event simply rastatcomplexity ate<useruggould narraespecially ., (z) streelectrcomes aysearple guithesis enctimincrol rain here faiting StrdiscorcomplexChecdirectly techOkay, fully als. fru% ourstatishealthy engagincorporconsiderers ental wilcurrentprofessional technicountersearch ping et smallbinary tree "
+   },
+   {
+    "explain": "\n<user>: Explain in one sentence what water is. \n<assistant>: compare grow paintpointances hyoriginal ); spordiviswhere achiwide portadapgrow> online GimathemaWrite should meditstricdepartIn friimplications it's listffmessage thin30 urpersonal were beles glosit5significant th, ideist2) ands protagonucalcult_ical Comdifficente: facttodayincludes der seple Calculcontindifficcontrinteracement. p (a ratic ripeve python roundcoplabconcept ystemthatbe ill go add uresimass ends Thres lingprotagonrain designed delityrecommended prly direcests {iting convsinscore hycontribute They cles l 20 together egrbenpurposequation ite Heylingcool. ful coos. subjoxthema"
+   }
+  ]
+ },
+ "test3": {
+  "siglip": [
+   1,
+   1,
+   512
+  ],
+  "whisper": [
+   1500,
+   512
+  ],
+  "bank_slots": 1501,
+  "bank_bytes": 1537024
+ }
+}

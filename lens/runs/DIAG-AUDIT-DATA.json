@@ -1,0 +1,24 @@
+{
+ "corpus_counts": {
+  "chat": 32100,
+  "csqa": 10962,
+  "book": 92
+ },
+ "samples": "[chat #0] len(ids)=195 | mask.sum()=126 (65% of targets) | flag values [0.0, 1.0]\n  decoded[:220]: \"\\n<user>: Hi there \\n<assistant>: Hello! How can I help you today? \\n<user>: I'm looking for a beach resort for my next vacation. Can you recommend some popular ones? \\n<assistant>: Some popular beach resorts include Maui in Hawaii, the Maldives, and the Bahamas. They're known for their beautiful beaches and crystal-clear waters. \\n<user>: That sounds great. Are there any resorts in the Caribbean that \"\n  flagged-1 target tokens decode: \"Hello! How can I help you today? Some popular beach resorts include Maui in Hawaii, the Maldives, and the Bahamas. They're known for their beautiful beaches and crystal-clear waters. Yes, the Turks and \"\n[chat #1] len(ids)=204 | mask.sum()=136 (67% of targets) | flag values [0.0, 1.0]\n  decoded[:220]: \"\\n<user>: Hi \\n<assistant>: Hello! How can I help you today? \\n<user>: I'm looking for career advice. I want to find a new job, but I'm not sure what I want to do. \\n<assistant>: Career development can be challenging. What are your current skills and interests that might help narrow down some options? \\n<user>: I have experience in marketing and enjoy working with people. I'm also interested in learnin\"\n  flagged-1 target tokens decode: \"Hello! How can I help you today? Career development can be challenging. What are your current skills and interests that might help narrow down some options? That's a great combination. You might consider roles like marketing analyst or business devel\"\n[csqa #0] len(ids)=59 | mask.sum()=5 (9% of targets) | flag values [0.0, 1.0]\n  decoded[:220]: '\\n<user>: The sanctions against the school were a punishing blow, and they seemed to what the efforts the school had made to change? A. ignore B. enforce C. authoritarian D. yell at E. avoid \\n<assistant>: A. ignore '\n  flagged-1 target tokens decode: '\\n<assistant>: A. ignore '\n[csqa #1] len(ids)=56 | mask.sum()=6 (11% of targets) | flag values [0.0, 1.0]\n  decoded[:220]: '\\n<user>: Sammy wanted to go to where the people were. Where might he go? A. race track B. populated areas C. the desert D. apartment E. roadblock \\n<assistant>: B. populated areas '\n  flagged-1 target tokens decode: '\\n<assistant>: B. populated areas '",
+ "chat_skip_2560": {
+  "count": 2705,
+  "share_pct": 8.43,
+  "p50": 1630,
+  "p90": 2473,
+  "max": 12947,
+  "tokens_lost_pct": 16.9
+ },
+ "csqa_template_share_pct": 0.0,
+ "replay_duplicate_rows": 4,
+ "replay_examples": [
+  "step 2375 ce 8.8210 seen in sessions: ['15:45:49', '16:11:10', '16:50:42']",
+  "step 2400 ce 7.2654 seen in sessions: ['15:45:49', '16:11:10', '16:50:42']",
+  "step 2450 ce 7.4338 seen in sessions: ['15:45:49', '16:11:10', '16:50:42']",
+  "step 2425 ce 8.8404 seen in sessions: ['16:11:10', '16:50:42']"
+ ]
+}
