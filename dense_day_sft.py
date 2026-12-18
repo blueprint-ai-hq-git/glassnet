@@ -22,8 +22,9 @@ from distill_b08_session_v2 import AdamW32
 from train_balanced import encode_pair, batch_ex, sft_step, CH
 
 TOKF = "data/chat/tokenizer.json"
-BASE_CK = os.path.join(RUNS, "GLASSNET-CTX-50M.pt")
-OUT_DIR = os.path.join(RUNS, "roll-SPEAK-50M")
+SIZE = os.environ.get("SPEAK_SIZE", "50M")
+BASE_CK = os.path.join(RUNS, "GLASSNET-CTX-%s.pt" % SIZE)
+OUT_DIR = os.path.join(RUNS, "roll-SPEAK-%s" % SIZE)
 STEPS = int(os.environ.get("SPEAK_STEPS", "12000"))
 LR = float(os.environ.get("SPEAK_LR", "1e-4"))
 MIX_P = [0.70, 0.15, 0.10, 0.05]          # chat, csqa, math(own synth), book
@@ -86,12 +87,15 @@ def run():
                            seed=23)
     del corpus
 
-    m = GlassNetCtx(5656, "50M").to(DEV)
+    m = GlassNetCtx(5656, SIZE).to(DEV)
     m.train()
-    ck = torch.load(BASE_CK, map_location="cpu", weights_only=False)
-    m.load_state_dict(ck["state_dict"])
-    del ck
-    print("loaded pretrained base 50M (step meta on disk)", flush=True)
+    if os.path.exists(BASE_CK):
+        ck = torch.load(BASE_CK, map_location="cpu", weights_only=False)
+        m.load_state_dict(ck["state_dict"])
+        del ck
+        print("loaded pretrained base %s" % SIZE, flush=True)
+    else:
+        print("no pretrained base for %s - training FRESH (honest)" % SIZE, flush=True)
     opt = AdamW32(list(m.parameters()), lr=LR, cpu_states=False)
     print("optimizer: OWN AdamW32 lr %g (no torch.optim)" % LR, flush=True)
     rng = np.random.default_rng(29)
