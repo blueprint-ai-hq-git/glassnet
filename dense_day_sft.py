@@ -30,7 +30,7 @@ LR = float(os.environ.get("SPEAK_LR", "1e-4"))
 MIX_P = [0.70, 0.15, 0.10, 0.05]          # chat, csqa, math(own synth), book
 TRACKS = ["chat", "csqa", "math", "book"]
 VAL_EVERY = 250
-CK_EVERY = 500
+CK_EVERY = 250
 CHUNK = CH
 
 
@@ -100,6 +100,22 @@ def run():
     print("optimizer: OWN AdamW32 lr %g (no torch.optim)" % LR, flush=True)
     rng = np.random.default_rng(29)
     t0, best_val, hist, tok_seen = time.time(), float("inf"), [], 0
+    # RESUME (nightly-shutdown law): pick up from latest.pt if it exists
+    START = 0
+    ckp = os.path.join(OUT_DIR, "latest.pt")
+    if os.path.exists(ckp):
+        ckr = torch.load(ckp, map_location="cpu", weights_only=False)
+        m.load_state_dict(ckr["state_dict"])
+        START = ckr["step"] + 1
+        best_val = ckr.get("best_val", best_val)
+        tok_seen = ckr.get("tok_seen", 0)
+        try:
+            opt.t = ckr.get("opt", {}).get("t", opt.t)
+        except AttributeError:
+            pass
+        del ckr
+        print("RESUMED from step %d | best_val %.4f (Adam moments restart fresh)"
+              % (START, best_val), flush=True)
 
     def val():
         tot = 0.0
@@ -124,28 +140,39 @@ def run():
     print("BASELINE held-out chat CE (before SFT): %.4f" % base_val, flush=True)
     hist.append((-1, base_val))
 
-    for step in range(STEPS):
+    for step in range(START, STEPS):
         track = TRACKS[int(rng.choice(len(TRACKS), p=MIX_P))]
         ids, flags = make_batch(track, sampler, tok, rng)
-        # chunk the example into 512-token windows, stream through the model
+        # chunk the example into <=512-token windows, batch them into ONE forward
+        # (batch=1 was latency-bound at ~3.6 s/step; the model was trained with
+        #  batches in the original 50M SFT, so B>1 is proven-safe)
         ntok = 0
         T = len(ids)
         s = 0
+        chunks = []
         while s < T - 1:
             e = min(s + CHUNK, T)
-            x = ids[s:e - 1]
-            y = ids[s + 1:e]
+            x, y = ids[s:e - 1], ids[s + 1:e]
             mm = flags[s + 1:e]
-            if len(x) < 2:
-                break
-            loss, k = sft_step(m, opt, (torch.tensor(x, device=DEV).unsqueeze(0),
-                                        torch.tensor(y, device=DEV),
-                                        torch.tensor(mm, device=DEV)), None)
-            ntok += int(k)
+            if len(x) >= 2:
+                chunks.append((x, y, mm))
+            s = e - 1
+        if chunks:
+            # VRAM law: 100M ctx at B=5,T=512 OOMed (4.7 GiB). Cap the packed
+            # batch at 2 chunks x 512 tokens (~2.4 GiB) - still ~2x throughput.
+            chunks = chunks[:2]
+            L = max(len(c[0]) for c in chunks)
+            X = np.zeros((len(chunks), L), dtype=np.int64)
+            Y = np.zeros((len(chunks), L), dtype=np.int64)
+            M = np.zeros((len(chunks), L), dtype=np.float32)
+            for i, (x, y, mm) in enumerate(chunks):
+                X[i, :len(x)], Y[i, :len(y)], M[i, :len(mm)] = x, y, mm
+            loss, k = sft_step(m, opt, (torch.tensor(X, device=DEV),
+                                        torch.tensor(Y, device=DEV),
+                                        torch.tensor(M, device=DEV)), None)
+            ntok = int(k)
             if not np.isfinite(loss):
                 opt.zero_grad(set_to_none=True)
-                break
-            s = e - 1
         tok_seen += ntok
         if step % 25 == 0:
             print("step %d | %s | ce %.4f | tok %.3fM | %.0fs"
@@ -164,7 +191,7 @@ def run():
                            os.path.join(OUT_DIR, "best.pt"))
         if (step + 1) % CK_EVERY == 0:
             torch.save({"state_dict": m.state_dict(), "opt": {"t": opt.t},
-                        "step": step, "best_val": best_val},
+                        "step": step, "best_val": best_val, "tok_seen": tok_seen},
                        os.path.join(OUT_DIR, "latest.pt"))
     torch.save({"state_dict": m.state_dict(), "step": STEPS, "best_val": best_val},
                os.path.join(OUT_DIR, "final.pt"))
