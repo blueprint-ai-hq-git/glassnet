@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""train_pool.py - PHASE: new-data SFT on the verified pool (10M NEW tokens).
+Same proven recipe as dense_day_sft (own AdamW32, packed batches <=2x512, held-out
+val + talk probes every 250, RESUME from latest.pt). Pool rows are license-tagged
+and mapped to tracks: chat (magpie/oasst), math (orca-math), book (openwebtext)."""
+import json
+import os
+import sys
+import time
+
+import numpy as np
+import torch
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bpe import BPETokenizer
+from glass_layer import DEV, RUNS
+from glassnet_ctx import GlassNetCtx
+from distill_b08_session_v2 import AdamW32
+from train_balanced import sft_step, CH
+from dense_day_sft import talk_probe
+
+POOL = "data/pool10M/pool.jsonl"
+SIZE = os.environ.get("POOL_SIZE", "100M")
+OUT_DIR = os.path.join(RUNS, "roll-POOL-%s" % SIZE)
+STEPS = int(os.environ.get("POOL_STEPS", "18000"))
+LR = float(os.environ.get("POOL_LR", "1e-4"))
+TRACK_OF = {"smol-magpie-ultra": "chat", "oasst2": "chat",
+            "orca-math": "math", "openwebtext": "book"}
+VAL_EVERY, CK_EVERY = 250, 250
+CHUNK = CH
+
+
+def load_pool():
+    rows = []
+    with open(POOL, encoding="utf-8") as f:
+        for line in f:
+            o = json.loads(line)
+            rows.append((TRACK_OF.get(o["src"], "book"), o["text"], o["ntok"]))
+    return rows
+
+
+def run():
+    os.makedirs(OUT_DIR, exist_ok=True)
+    tok = BPETokenizer.load("data/chat/tokenizer.json")
+    rows = load_pool()
+    by_track = {}
+    for tr, text, _ in rows:
+        by_track.setdefault(tr, []).append(text)
+    print("[pool-sft] rows per track: %s" % {k: len(v) for k, v in by_track.items()},
+          flush=True)
+    # held-out val: last 16 chat rows
+    val_chat = [tok.encode(t, add_bos=False) for t in by_track["chat"][-16:]]
+    tracks = [t for t in by_track if by_track[t]]
+
+    m = GlassNetCtx(5656, SIZE).to(DEV)
+    m.train()
+    src = os.path.join(RUNS, "roll-SPEAK-%s/final.pt" % SIZE)
+    if not os.path.exists(src):
+        src = os.path.join(RUNS, "roll-SPEAK-%s/best.pt" % SIZE)
+    ck = torch.load(src, map_location="cpu", weights_only=False)
+    m.load_state_dict(ck["state_dict"])
+    del ck
+    print("[pool-sft] loaded %s" % os.path.basename(src), flush=True)
+    opt = AdamW32(list(m.parameters()), lr=LR, cpu_states=False)
+    rng = np.random.default_rng(31)
+    t0, best_val, hist, tok_seen = time.time(), float("inf"), [], 0
+
+    START = 0
+    ckp = os.path.join(OUT_DIR, "latest.pt")
+    if os.path.exists(ckp):
+        ckr = torch.load(ckp, map_location="cpu", weights_only=False)
+        m.load_state_dict(ckr["state_dict"])
+        START, best_val = ckr["step"] + 1, ckr.get("best_val", best_val)
+        tok_seen = ckr.get("tok_seen", 0)
+        try:
+            opt.t = ckr.get("opt", {}).get("t", opt.t)
+        except AttributeError:
+            pass
+        del ckr
+        print("[pool-sft] RESUMED from step %d | best %.4f" % (START, best_val), flush=True)
+
+    def val():
+        tot = 0.0
+        m.eval()
+        with torch.no_grad():
+            for ids in val_chat:
+                if len(ids) < 3:
+                    continue
+                x = torch.tensor(ids[:-1], device=DEV).unsqueeze(0)
+                y = torch.tensor(ids[1:], device=DEV)
+                lg = m.forward_train(x)[0]
+                ls = torch.nn.functional.cross_entropy(
+                    lg[0].float(), y, reduction="mean")
+                tot += float(ls)
+        m.train()
+        return tot / max(1, len(val_chat))
+
+    if START == 0:
+        bv = val()
+        print("[pool-sft] BASELINE held-out chat CE: %.4f" % bv, flush=True)
+        hist.append((-1, bv))
+
+    for step in range(START, STEPS):
+        tr = tracks[int(rng.integers(0, len(tracks)))]
+        text = by_track[tr][int(rng.integers(0, len(by_track[tr])))]
+        ids = tok.encode(text, add_bos=False)
+        # assistant-turn masking: flag=1 for tokens AFTER an <assistant> marker
+        # (id 4) until the next <user> marker (id 3); math/book rows train fully
+        flags = np.zeros(len(ids), dtype=np.float32)
+        if tr == "chat":
+            on = False
+            for i, t in enumerate(ids):
+                if t == 4:
+                    on = True
+                elif t == 3:
+                    on = False
+                flags[i] = 1.0 if on else 0.0
+        chunks = []
+        T = len(ids)
+        s = 0
+        while s < T - 1:
+            e = min(s + CHUNK, T)
+            x, y = ids[s:e - 1], ids[s + 1:e]
+            mm = flags[s + 1:e]
+            if len(x) >= 2:
+                chunks.append((x, y, mm))
+            s = e - 1
+        if chunks:
+            chunks = chunks[:2]
+            L = max(len(c[0]) for c in chunks)
+            X = np.zeros((len(chunks), L), dtype=np.int64)
+            Y = np.zeros((len(chunks), L), dtype=np.int64)
+            M = np.zeros((len(chunks), L), dtype=np.float32)
+            for i, (x, y, mm) in enumerate(chunks):
+                X[i, :len(x)], Y[i, :len(y)], M[i, :len(mm)] = x, y, mm
+            loss, k = sft_step(m, opt, (torch.tensor(X, device=DEV),
+                                        torch.tensor(Y, device=DEV),
+                                        torch.tensor(M, device=DEV)), None)
+            tok_seen += int(k)
+            if not np.isfinite(loss):
+                opt.zero_grad(set_to_none=True)
+        if step % 25 == 0:
+            print("[pool-sft] step %d | %s | ce %.4f | tok %.3fM | %.0fs"
+                  % (step, tr, loss if np.isfinite(loss) else -1,
+                     tok_seen / 1e6, time.time() - t0), flush=True)
+        if (step + 1) % VAL_EVERY == 0:
+            v = val()
+            hist.append((step, v))
+            pr = talk_probe(m, tok)
+            print("[pool-sft] VAL step %d | chat CE %.4f | best %.4f" % (step, v, min(best_val, v)))
+            for o in pr:
+                print("   PROBE: %r" % o[:120], flush=True)
+            if v < best_val:
+                best_val = v
+                torch.save({"state_dict": m.state_dict(), "step": step, "best_val": best_val},
+                           os.path.join(OUT_DIR, "best.pt"))
+        if (step + 1) % CK_EVERY == 0:
+            torch.save({"state_dict": m.state_dict(), "opt": {"t": opt.t},
+                        "step": step, "best_val": best_val, "tok_seen": tok_seen},
+                       os.path.join(OUT_DIR, "latest.pt"))
+    torch.save({"state_dict": m.state_dict(), "step": STEPS, "best_val": best_val},
+               os.path.join(OUT_DIR, "final.pt"))
+    json.dump({"steps": STEPS, "lr": LR, "pool": "pool10M", "best_val": best_val, "hist": hist},
+              open(os.path.join(OUT_DIR, "pool_meta.json"), "w"), indent=1)
+    print("[pool-sft] DONE | best %.4f" % best_val)
+
+
+if __name__ == "__main__":
+    run()

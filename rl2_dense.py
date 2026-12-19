@@ -27,8 +27,10 @@ from math_gen import gen_mixed
 from distill_b08_session_v2 import AdamW32
 
 DATA = "data/gsm8k"
-STEPS = int(os.environ.get("RL2_STEPS", "800"))
-K = 4
+SRC = os.environ.get("RL2_SRC", os.path.join(RUNS, "roll-POOL-100M/final.pt"))
+OUT_DIR = os.environ.get("RL2_OUT", os.path.join(RUNS, "roll-RL2-100M"))
+STEPS = int(os.environ.get("RL2_STEPS", "10000"))
+K = int(os.environ.get("RL2_K", "4"))
 MAX_NEW = 96
 LR = float(os.environ.get("RL2_LR", "5e-5"))
 TEMP = 0.9
@@ -156,9 +158,18 @@ def main():
     synth = [{"q": e["q"], "gold": re.sub(r"[^0-9.\-]", "", e["a"].split("=")[-1] if "=" in e["a"] else e["a"])}
              for e in gen_mixed(64, seed=123)]
     synth = [r for r in synth if r["gold"]]
-    src = os.path.join(RUNS, "roll-SPEAK-50M/best.pt")
+    # orca-math (MIT) joins the RL pool: harder, diverse word problems
+    try:
+        om_path = os.path.join(DATA, "orca-math-10k.jsonl")
+        if os.path.exists(om_path):
+            om = [json.loads(l) for l in open(om_path, encoding="utf-8")]
+            train = train + om
+            print("[rl2] orca-math added: %d problems" % len(om), flush=True)
+    except Exception as e:
+        print("[rl2] orca-math load skipped: %s" % str(e)[:120], flush=True)
+    src = SRC
     ck = torch.load(src, map_location="cpu", weights_only=False)
-    m = GlassNetCtx(5656, "50M")
+    m = GlassNetCtx(5656, os.environ.get("RL2_SIZE", "100M"))
     m.load_state_dict(ck["state_dict"])
     m = m.to(DEV).train()
     del ck
@@ -170,7 +181,17 @@ def main():
     bt, bs = solve_rate(m, test, len(test)), solve_rate(m, synth, len(synth))
     print("[rl2] PRE: gsm8k-test %.3f | synth %.3f" % (bt, bs), flush=True)
     hist = []
-    for step in range(STEPS):
+    START = 0
+    ckp = os.path.join(OUT_DIR, "latest.pt")
+    if os.path.exists(ckp):
+        ckr = torch.load(ckp, map_location="cpu", weights_only=False)
+        m.load_state_dict(ckr["state_dict"])
+        START = ckr["step"] + 1
+        hist = ckr.get("hist", [])
+        del ckr
+        opt = AdamW32(list(m.parameters()), lr=LR, cpu_states=False)
+        print("[rl2] RESUMED from step %d" % START, flush=True)
+    for step in range(START, STEPS):
         r = train[int(rng.integers(0, len(train)))] if rng.random() < 0.5 else \
             synth[int(rng.integers(0, len(synth)))]
         prompt = tok.encode("<user> " + r["q"] + "<assistant>", add_bos=False)
