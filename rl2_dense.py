@@ -191,9 +191,15 @@ def main():
         del ckr
         opt = AdamW32(list(m.parameters()), lr=LR, cpu_states=False)
         print("[rl2] RESUMED from step %d" % START, flush=True)
+    queue = []          # no-repeat problem queue: every problem served before reuse
+    def next_problem():
+        nonlocal queue
+        if not queue:
+            idx = rng.permutation(len(train))
+            queue = list(idx)
+        return train[int(queue.pop())]
     for step in range(START, STEPS):
-        r = train[int(rng.integers(0, len(train)))] if rng.random() < 0.5 else \
-            synth[int(rng.integers(0, len(synth)))]
+        r = next_problem()
         prompt = tok.encode("<user> " + r["q"] + "<assistant>", add_bos=False)
         mr, rewards, gn = rl2_step(m, opt, prompt, r["q"], r["gold"], K)
         if step % 25 == 0:
