@@ -29,7 +29,7 @@ from distill_b08_session_v2 import AdamW32
 DATA = "data/gsm8k"
 SRC = os.environ.get("RL2_SRC", os.path.join(RUNS, "roll-POOL-100M/final.pt"))
 OUT_DIR = os.environ.get("RL2_OUT", os.path.join(RUNS, "roll-RL2-100M"))
-STEPS = int(os.environ.get("RL2_STEPS", "10000"))
+STEPS = int(os.environ.get("RL2_STEPS", "13000"))   # ~784 tok/step x 13k = ~10.2M RL tokens
 K = int(os.environ.get("RL2_K", "4"))
 MAX_NEW = 96
 LR = float(os.environ.get("RL2_LR", "5e-5"))
