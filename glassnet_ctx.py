@@ -144,7 +144,9 @@ class CtxBlock(nn.Module):
         acc = torch.zeros(B, N_HEADS, T, self.hd_g, device=h.device)
         probs_last = None
         last_c0 = 0
-        _fetch = bank_get if bank_get is not None else (lambda a, b: latbank[a:b])
+        _fetch = bank_get if bank_get is not None else (
+            (lambda a, b: latbank[:, a:b]) if (latbank is not None and latbank.dim() == 3)
+            else (lambda a, b: latbank[a:b]))
         for c0 in range(0, n_seen, chunk):
             c1 = min(c0 + chunk, n_seen)
             lat = _fetch(c0, c1)
@@ -155,8 +157,12 @@ class CtxBlock(nn.Module):
                 lat_f = lat_c.float()
                 kc, ks = cs(0, 0, LATENT, base, h.device, pos=torch.arange(c0, c1, device=h.device).float())
                 keys = _rope(lat_f, kc, ks)                                   # K rotated, V raw
-                k = keys.view(1, N_HEADS, c1 - c0, self.hd_g).expand(B, -1, -1, -1)
-                v = lat_f.view(1, N_HEADS, c1 - c0, self.hd_g).expand(B, -1, -1, -1)
+                if lat_f.dim() == 2:                                          # shared bank (classic)
+                    k = keys.view(1, N_HEADS, c1 - c0, self.hd_g).expand(B, -1, -1, -1)
+                    v = lat_f.view(1, N_HEADS, c1 - c0, self.hd_g).expand(B, -1, -1, -1)
+                else:                                                         # per-row bank (B,c,512)
+                    k = keys.view(B, c1 - c0, N_HEADS, self.hd_g).transpose(1, 2)
+                    v = lat_f.view(B, c1 - c0, N_HEADS, self.hd_g).transpose(1, 2)
                 sc = q_ @ k.transpose(-1, -2) / math.sqrt(self.hd_g)
                 sc = sc.masked_fill(kpos_t[None, None, None, :] > qpos[None, None, :, None], float("-inf"))
                 if ablate_slots is not None:                                  # lie detector: hide slots
@@ -261,13 +267,17 @@ class GlassNetCtx(nn.Module):
                 xrays[li] = xr
         lat = self.w_lat(self.w_lat_norm(h)).to(torch.float16)
         ckpt_global = T > 2048                     # recompute global blocks in backward: activations
-        for li, blk in enumerate(self.blocks):     # O(T*F) saved -> O(T*F/BLOCKS); enables 19,681-token chapters
+        # FIX 2026-12-20: lat[0] shared row 0's latent bank with EVERY batch row in the
+        # global layers (batch mixing bug: rows 1..B-1 attended row 0's memory).
+        # B>1 now passes the full per-row bank (B,T,512) - attention handles dim==3.
+        bank_in = lat[0] if lat.shape[0] == 1 else lat
+        for li, blk in enumerate(self.blocks):     # activations O(T*F) saved -> O(T*F/BLOCKS); enables 19,681-token chapters
             if not blk.local:
                 if ckpt_global:
                     h, xr = torch.utils.checkpoint.checkpoint(
-                        _ctx_blk_fwd, blk, h, lat[0], want_xray, use_reentrant=False)
+                        _ctx_blk_fwd, blk, h, bank_in, want_xray, use_reentrant=False)
                 else:
-                    h, xr = blk(h, 0, lat[0], want_xray=want_xray)
+                    h, xr = blk(h, 0, bank_in, want_xray=want_xray)
                 xrays[li] = xr
         hn, ni = self.final_norm(h, want_info=True)
         logits = self.head(hn)
