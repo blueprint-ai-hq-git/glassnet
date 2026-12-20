@@ -21,7 +21,7 @@ from dense_day_sft import talk_probe
 
 POOL = "data/pool10M/pool.jsonl"
 SIZE = os.environ.get("POOL_SIZE", "100M")
-OUT_DIR = os.path.join(RUNS, "roll-POOL-%s" % SIZE)
+OUT_DIR = os.environ.get("POOL_OUT", os.path.join(RUNS, "roll-POOL-%s" % SIZE))
 STEPS = int(os.environ.get("POOL_STEPS", "18000"))
 LR = float(os.environ.get("POOL_LR", "1e-4"))
 TRACK_OF = {"smol-magpie-ultra": "chat", "oasst2": "chat",
@@ -54,9 +54,9 @@ def run():
 
     m = GlassNetCtx(5656, SIZE).to(DEV)
     m.train()
-    src = os.path.join(RUNS, "roll-SPEAK-%s/final.pt" % SIZE)
+    src = os.environ.get("POOL_SRC", os.path.join(RUNS, "roll-SPEAK-%s/final.pt" % SIZE))
     if not os.path.exists(src):
-        src = os.path.join(RUNS, "roll-SPEAK-%s/best.pt" % SIZE)
+        src = os.environ.get("POOL_SRC", os.path.join(RUNS, "roll-SPEAK-%s/best.pt" % SIZE))
     ck = torch.load(src, map_location="cpu", weights_only=False)
     m.load_state_dict(ck["state_dict"])
     del ck

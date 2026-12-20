@@ -24,7 +24,7 @@ from train_balanced import encode_pair, batch_ex, sft_step, CH
 TOKF = "data/chat/tokenizer.json"
 SIZE = os.environ.get("SPEAK_SIZE", "50M")
 BASE_CK = os.path.join(RUNS, "GLASSNET-CTX-%s.pt" % SIZE)
-OUT_DIR = os.path.join(RUNS, "roll-SPEAK-%s" % SIZE)
+OUT_DIR = os.environ.get("SPEAK_OUT", os.path.join(RUNS, "roll-SPEAK-%s" % SIZE))
 STEPS = int(os.environ.get("SPEAK_STEPS", "12000"))
 LR = float(os.environ.get("SPEAK_LR", "1e-4"))
 MIX_P = [0.70, 0.15, 0.10, 0.05]          # chat, csqa, math(own synth), book
