@@ -104,10 +104,12 @@ def run():
         tr = tracks[int(rng.integers(0, len(tracks)))]
         text = by_track[tr][int(rng.integers(0, len(by_track[tr])))]
         ids = tok.encode(text, add_bos=False)
-        # assistant-turn masking: flag=1 for tokens AFTER an <assistant> marker
-        # (id 4) until the next <user> marker (id 3); math/book rows train fully
-        flags = np.zeros(len(ids), dtype=np.float32)
+        # loss mask: chat rows = assistant turns only (flag 1 after <assistant> id 4,
+        # back to 0 at <user> id 3); math/book rows train on EVERY token (mask=1).
+        # BUG 2026-12-20: default zeros made every math/book step a zero-loss no-op
+        # (301/348 printed ce 0.0000, val flat 5.28) - caught by watching the log.
         if tr == "chat":
+            flags = np.zeros(len(ids), dtype=np.float32)
             on = False
             for i, t in enumerate(ids):
                 if t == 4:
@@ -115,6 +117,8 @@ def run():
                 elif t == 3:
                     on = False
                 flags[i] = 1.0 if on else 0.0
+        else:
+            flags = np.ones(len(ids), dtype=np.float32)
         chunks = []
         T = len(ids)
         s = 0

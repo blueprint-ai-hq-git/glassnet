@@ -86,8 +86,12 @@ def run():
     for o in ds:
         if o.get("lang") != "en" or o.get("deleted"):
             continue
-        q = (o.get("labels") or {}).get("quality") or {}
-        if o.get("role") == "assistant" and q.get("value", 0) < 0.3:
+        qd = o.get("labels") or {}
+        qv = (qd.get("quality") or {}).get("value")
+        # BUG 2026-12-20: streamed oasst2 rows often have labels=None -> qv None was
+        # treated as 0 < 0.3 -> EVERY assistant message skipped -> 3,316 prompt-only
+        # rows (62.6% of chat rows, zero training signal). Only filter when a score exists.
+        if o.get("role") == "assistant" and qv is not None and qv < 0.3:
             continue
         parent[o["message_id"]] = o
         conv.setdefault(o.get("message_tree_id"), []).append(o)
@@ -110,6 +114,8 @@ def run():
             chain.append(cur)
         text = "\n".join(("<user> " if m["role"] == "prompter" else "<assistant> ")
                          + m["text"] for m in chain)
+        if not any(m["role"] == "assistant" for m in chain):
+            continue                       # never emit a prompt-only row (no signal)
         emit("oasst2", "Apache-2.0", text)
         if total_tok > 0.55 * TARGET_TOKENS:
             break
