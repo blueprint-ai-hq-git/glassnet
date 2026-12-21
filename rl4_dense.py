@@ -172,6 +172,7 @@ def rep_fraction(gen):
 
 def score_batch(gens, ends, q, gold):
     rewards = []
+    parts = []
     for gen, ended in zip(gens, ends):
         text = tok.decode(gen)
         ln = last_num(text)
@@ -181,17 +182,18 @@ def score_batch(gens, ends, q, gold):
         if q.lower()[:20] in text.lower()[:120]:
             r_rep = max(0.0, r_rep - 0.3)
         r_fmt = 1.0 if (ended or len(gen) >= MAX_NEW - 1) else 0.5
+        parts.append((r_math, r_rep, r_fmt))
         rewards.append(0.7 * r_math + 0.2 * r_rep + 0.1 * r_fmt
                        + float(np.random.uniform(-0.02, 0.02)))
-    return rewards
+    return rewards, parts
 
 
 def rl_step(m, opt, prompt_ids, q, gold):
     gens, ends = sample_rows(m, prompt_ids, K, MAX_NEW, TEMP)
-    rewards = score_batch(gens, ends, q, gold)
+    rewards, parts = score_batch(gens, ends, q, gold)
     adv = [r - (sum(rewards) / len(rewards)) for r in rewards]
     if max(abs(a) for a in adv) < 1e-6:
-        return float(np.mean(rewards)), rewards, 0.0
+        return float(np.mean(rewards)), rewards, 0.0, parts
     P = len(prompt_ids)
     seqs = [prompt_ids + g for g in gens]
     T = max(len(s) for s in seqs)
@@ -214,9 +216,9 @@ def rl_step(m, opt, prompt_ids, q, gold):
     gn = torch.nn.utils.clip_grad_norm_(m.parameters(), 1.0)
     if not torch.isfinite(torch.tensor(float(gn))):
         opt.zero_grad(set_to_none=True)
-        return float(np.mean(rewards)), rewards, 0.0
+        return float(np.mean(rewards)), rewards, 0.0, parts
     opt.step()
-    return float(np.mean(rewards)), rewards, float(gn)
+    return float(np.mean(rewards)), rewards, float(gn), parts
 
 
 def solve_rate(m, pool, n):
@@ -307,11 +309,14 @@ def main():
         prompt = tok.encode("<user> " + r["q"] + "<assistant>", add_bos=False)
         if not prompt:
             continue
-        mr, rewards, gn = rl_step(m, opt, prompt, r["q"], r["gold"])
+        mr, rewards, gn, parts = rl_step(m, opt, prompt, r["q"], r["gold"])
         if step % 25 == 0:
-            print("step %d | mean_r %.3f | %s | gn %.1f | %.0fs"
-                  % (step, mr, ["%.2f" % x for x in rewards], gn, time.time() - t0),
-                  flush=True)
+            bm = float(np.mean([p[0] for p in parts]))
+            br = float(np.mean([p[1] for p in parts]))
+            bf = float(np.mean([p[2] for p in parts]))
+            print("step %d | mean_r %.3f | %s | gn %.1f | math %.2f rep %.2f fmt %.2f | %.0fs"
+                  % (step, mr, ["%.2f" % x for x in rewards], gn, bm, br, bf,
+                     time.time() - t0), flush=True)
         if (step + 1) % CK_EVERY == 0:
             torch.save({"state_dict": m.state_dict(), "step": step, "hist": hist},
                        os.path.join(OUT_DIR, "latest.pt"))
