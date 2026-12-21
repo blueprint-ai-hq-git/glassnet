@@ -164,10 +164,21 @@ def num_close(a, b):
 
 
 def rep_fraction(gen):
-    if len(gen) < 16:
+    """Short-loop detector: largest fraction of the last <=24 tokens that repeats
+    with period 1..16 (>=0.75 counts as a loop). Catches 'veted Cerder, including its'
+    style short loops that the old period-8 check missed."""
+    if len(gen) < 12:
         return 0.0
-    tail = gen[-16:]
-    return sum(1 for i in range(8, 16) if tail[i] == tail[i - 8]) / 8.0
+    tail = gen[-24:]
+    L = len(tail)
+    best = 0.0
+    for p in range(1, 17):
+        if L < p + 4:
+            break
+        same = sum(1 for i in range(p, L) if tail[i] == tail[i - p]) / (L - p)
+        if same > best:
+            best = same
+    return best if best >= 0.75 else 0.0
 
 
 def score_batch(gens, ends, q, gold):
@@ -176,15 +187,26 @@ def score_batch(gens, ends, q, gold):
     for gen, ended in zip(gens, ends):
         text = tok.decode(gen)
         ln = last_num(text)
-        r_math = 1.0 if (ln is not None and ln == gold) else (
-            0.4 if (ln is not None and num_close(ln, gold)) else 0.0)
+        nums_in = re.findall(r"-?\d+(?:\.\d+)?", text)
+        # BUG 2026-12-21: r_math was 1.0/0.4/0.0 only; with a 100M model that rarely
+        # lands close, math stayed 0.00 every step -> the ONLY reward differences were
+        # the U(-0.02,0.02) noise -> RL optimised noise and degraded into loops.
+        # Now: graded signal (exact 1.0 / close 0.5 / answer-shaped number 0.15) and
+        # NO noise term. Zero-variance groups give zero advantage -> skipped.
+        if ln is not None and ln == gold:
+            r_math = 1.0
+        elif ln is not None and num_close(ln, gold):
+            r_math = 0.5
+        elif nums_in:
+            r_math = 0.15
+        else:
+            r_math = 0.0
         r_rep = max(0.0, 1.0 - rep_fraction(gen))
         if q.lower()[:20] in text.lower()[:120]:
             r_rep = max(0.0, r_rep - 0.3)
         r_fmt = 1.0 if (ended or len(gen) >= MAX_NEW - 1) else 0.5
         parts.append((r_math, r_rep, r_fmt))
-        rewards.append(0.7 * r_math + 0.2 * r_rep + 0.1 * r_fmt
-                       + float(np.random.uniform(-0.02, 0.02)))
+        rewards.append(0.7 * r_math + 0.2 * r_rep + 0.1 * r_fmt)
     return rewards, parts
 
 
@@ -263,6 +285,12 @@ def main():
     om_path = os.path.join(DATA, "orca-math-10k.jsonl")
     if os.path.exists(om_path):
         train += [json.loads(l) for l in open(om_path, encoding="utf-8")]
+    if os.environ.get("RL4_SYNTH", "1") == "1":
+        # curriculum: our own generator's fresh problems (add/sub/mul/cmp/multi) mixed in
+        syn = [{"q": e["q"], "gold": str(e["ans"])} for e in gen_mixed(600, seed=4321)]
+        train = train + syn
+        print("[rl4] synth curriculum added: +%d problems (total %d)"
+              % (len(syn), len(train)), flush=True)
     test = [{"q": r["question"], "gold": gold_num(r["answer"])}
             for r in pq.read_table(os.path.join(DATA, "test-00000-of-00001.parquet")).to_pylist()]
     test = [r for r in test if r["gold"]][:EVAL_N]
