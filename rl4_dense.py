@@ -188,23 +188,20 @@ def score_batch(gens, ends, q, gold):
         text = tok.decode(gen)
         ln = last_num(text)
         nums_in = re.findall(r"-?\d+(?:\.\d+)?", text)
-        # BUG 2026-12-21: r_math was 1.0/0.4/0.0 only; with a 100M model that rarely
-        # lands close, math stayed 0.00 every step -> the ONLY reward differences were
-        # the U(-0.02,0.02) noise -> RL optimised noise and degraded into loops.
-        # Now: graded signal (exact 1.0 / close 0.5 / answer-shaped number 0.15) and
-        # NO noise term. Zero-variance groups give zero advantage -> skipped.
+        # FIX 2026-12-22: the 0.15 "any number" bonus got GAMED -> digit-soup loops.
+        # Reward now: math 1.0 exact / 0.5 close; rep = 1 - short-loop fraction;
+        # fmt = 1.0 ONLY if the model stopped by itself with <eos> (base data now
+        # teaches <eos> after every answer). Zero-variance groups give zero advantage.
         if ln is not None and ln == gold:
             r_math = 1.0
         elif ln is not None and num_close(ln, gold):
             r_math = 0.5
-        elif nums_in:
-            r_math = 0.15
         else:
             r_math = 0.0
         r_rep = max(0.0, 1.0 - rep_fraction(gen))
         if q.lower()[:20] in text.lower()[:120]:
             r_rep = max(0.0, r_rep - 0.3)
-        r_fmt = 1.0 if (ended or len(gen) >= MAX_NEW - 1) else 0.5
+        r_fmt = 1.0 if ended else 0.0
         parts.append((r_math, r_rep, r_fmt))
         rewards.append(0.7 * r_math + 0.2 * r_rep + 0.1 * r_fmt)
     return rewards, parts
@@ -288,9 +285,20 @@ def main():
     if os.environ.get("RL4_SYNTH", "1") == "1":
         # curriculum: our own generator's fresh problems (add/sub/mul/cmp/multi) mixed in
         syn = [{"q": e["q"], "gold": str(e["ans"])} for e in gen_mixed(600, seed=4321)]
-        train = train + syn
-        print("[rl4] synth curriculum added: +%d problems (total %d)"
-              % (len(syn), len(train)), flush=True)
+        # EASY tier (2026-12-22): 2-digit add/sub so the 100M model can actually land
+        # exact answers now and then -> real advantage (GSM8K alone is unreachable).
+        erng = np.random.default_rng(909)
+        easy = []
+        for _ in range(800):
+            a_, b_ = int(erng.integers(10, 100)), int(erng.integers(10, 100))
+            if erng.random() < 0.5:
+                qq, aa = "%d + %d" % (a_, b_), a_ + b_
+            else:
+                qq, aa = "%d - %d" % (a_ + b_, b_), a_
+            easy.append({"q": qq, "gold": str(aa)})
+        train = train + syn + easy
+        print("[rl4] synth curriculum: +%d gen_mixed +%d easy (total %d)"
+              % (len(syn), len(easy), len(train)), flush=True)
     test = [{"q": r["question"], "gold": gold_num(r["answer"])}
             for r in pq.read_table(os.path.join(DATA, "test-00000-of-00001.parquet")).to_pylist()]
     test = [r for r in test if r["gold"]][:EVAL_N]

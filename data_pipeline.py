@@ -71,8 +71,12 @@ def run():
     n0 = counts.get("smol-magpie-ultra", 0)
     for o in ds:
         msgs = o.get("messages") or []
-        text = "\n".join(("<user> " if m["role"] != "assistant" else "<assistant> ")
-                         + m["content"] for m in msgs)
+        # FIX 2026-12-22: <eos> after EVERY assistant turn. Without it the model
+        # never learns to stop (0/13,596 pool rows had id 2) and multi-turn rows
+        # teach "answer -> next question" (topic drift).
+        text = "\n".join(
+            ("<assistant> " + m["content"] + "<eos>") if m["role"] == "assistant"
+            else "<user> " + m["content"] for m in msgs)
         if emit("smol-magpie-ultra", "Apache-2.0", text) and \
                 total_tok > 0.35 * TARGET_TOKENS:
             break
@@ -112,8 +116,9 @@ def run():
                 break
             cur = max(kids, key=lambda m: ((m.get("labels") or {}).get("quality") or {}).get("value", 0))
             chain.append(cur)
-        text = "\n".join(("<user> " if m["role"] == "prompter" else "<assistant> ")
-                         + m["text"] for m in chain)
+        text = "\n".join(
+            ("<assistant> " + m["text"] + "<eos>") if m["role"] == "assistant"
+            else "<user> " + m["text"] for m in chain)
         if not any(m["role"] == "assistant" for m in chain):
             continue                       # never emit a prompt-only row (no signal)
         emit("oasst2", "Apache-2.0", text)
@@ -124,7 +129,7 @@ def run():
     # 3) openwebtext subset (CC0 packaging) - language breadth
     ds = load_dataset("Skylion007/openwebtext", split="train", streaming=True)
     for o in ds:
-        emit("openwebtext", "CC0-1.0(packaging)", o["text"])
+        emit("openwebtext", "CC0-1.0(packaging)", o["text"] + "<eos>")
         if total_tok > 0.85 * TARGET_TOKENS:
             break
     print("[pool] openwebtext done: %s rows | total %d tok" % (counts, total_tok), flush=True)
@@ -134,7 +139,7 @@ def run():
     ds = load_dataset("microsoft/orca-math-word-problems-200k", split="train",
                       streaming=True)
     for o in ds:
-        emit("orca-math", "MIT", "<user> " + o["question"] + "<assistant> " + o["answer"])
+        emit("orca-math", "MIT", "<user> " + o["question"] + "<assistant> " + o["answer"] + "<eos>")
         if counts.get("orca-math", 0) - n0 > 30000 or total_tok > TARGET_TOKENS:
             break
     W.close()

@@ -116,7 +116,11 @@ def run():
                     on = True
                 elif t == 3:
                     on = False
+                # EOS is a TARGET (mask=1) so the model learns to STOP after an
+                # answer, then we go dark until the next <assistant>.
                 flags[i] = 1.0 if on else 0.0
+                if t == 2:
+                    on = False
         else:
             flags = np.ones(len(ids), dtype=np.float32)
         chunks = []
@@ -130,7 +134,12 @@ def run():
                 chunks.append((x, y, mm))
             s = e - 1
         if chunks:
-            chunks = chunks[:2]
+            # FIX 2026-12-22: was chunks[:2] = only the FIRST 1023 tokens of every row
+            # (rows run to 2000 tok -> tails never trained). Random window now covers
+            # the whole row over steps.
+            if len(chunks) > 2:
+                k0 = int(rng.integers(0, len(chunks) - 1))
+                chunks = chunks[k0:k0 + 2]
             L = max(len(c[0]) for c in chunks)
             X = np.zeros((len(chunks), L), dtype=np.int64)
             Y = np.zeros((len(chunks), L), dtype=np.int64)

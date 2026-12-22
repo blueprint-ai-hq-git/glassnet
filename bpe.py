@@ -96,7 +96,10 @@ class BPETokenizer:
 
     def encode(self, text, add_bos=True):
         ids = [self.stoi["<bos>"]] if add_bos else []
-        pat = "(" + "|".join(re.escape(s) for s in self.specials[3:]) + ")"
+        # FIX 2026-12-22: <eos> was NOT in the split pattern (specials[3:] skipped it),
+        # so text containing '<eos>' tokenised into chars and the model could never
+        # learn token id 2 (stop). Include eos..system (specials[2:]).
+        pat = "(" + "|".join(re.escape(s) for s in self.specials[2:]) + ")"
         for part in re.split(pat, text):
             if part in self.specials:
                 ids.append(self.stoi[part])
