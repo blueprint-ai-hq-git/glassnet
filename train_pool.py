@@ -123,6 +123,12 @@ def run():
                     on = False
         else:
             flags = np.ones(len(ids), dtype=np.float32)
+        # 2026-12-22 EOS push: weight the <eos> TARGETS so the stop signal is not ~1%
+        # of the loss. POOL_EOS_W=4 multiplies the loss weight on every id==2 target.
+        _eosw = float(os.environ.get("POOL_EOS_W", "1.0"))
+        if _eosw != 1.0:
+            _ids = np.asarray(ids)
+            flags = flags * np.where(_ids == 2, _eosw, 1.0).astype(np.float32)
         chunks = []
         T = len(ids)
         s = 0
