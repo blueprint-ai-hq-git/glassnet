@@ -19,7 +19,10 @@ from distill_b08_session_v2 import AdamW32
 from train_balanced import sft_step, CH
 from dense_day_sft import talk_probe
 
-POOL = "data/pool10M/pool.jsonl"
+POOL = os.environ.get("POOL_PATH", "data/pool10M/pool.jsonl")
+# 2026-12-23: keep the held-out val IDENTICAL when training on a different pool, otherwise
+# the CE numbers are not comparable across pools. POOL_VAL_FROM points at the val source.
+POOL_VAL_FROM = os.environ.get("POOL_VAL_FROM", "")
 SIZE = os.environ.get("POOL_SIZE", "100M")
 OUT_DIR = os.environ.get("POOL_OUT", os.path.join(RUNS, "roll-POOL-%s" % SIZE))
 STEPS = int(os.environ.get("POOL_STEPS", "18000"))
@@ -48,8 +51,11 @@ def run():
         by_track.setdefault(tr, []).append(text)
     print("[pool-sft] rows per track: %s" % {k: len(v) for k, v in by_track.items()},
           flush=True)
-    # held-out val: last 16 chat rows
-    val_chat = [tok.encode(t, add_bos=False) for t in by_track["chat"][-16:]]
+    # held-out val: last 16 chat rows (from POOL_VAL_FROM when set, so CE stays comparable)
+    vpool = POOL_VAL_FROM or POOL
+    vchat = [json.loads(l)["text"] for l in open(vpool, encoding="utf-8")
+             if TRACK_OF.get(json.loads(l)["src"]) == "chat"]
+    val_chat = [tok.encode(t, add_bos=False) for t in vchat[-16:]]
     tracks = [t for t in by_track if by_track[t]]
 
     m = GlassNetCtx(5656, SIZE).to(DEV)
