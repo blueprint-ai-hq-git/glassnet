@@ -15,13 +15,15 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bpe import BPETokenizer
 
-OUT = "data/pool10M"
+OUT = os.environ.get("POOL_DIR", "data/pool10M")
 os.makedirs(OUT, exist_ok=True)
 TARGET_TOKENS = int(os.environ.get("POOL_TOKENS", "10000000"))
+SLACK = max(1.0, TARGET_TOKENS / 1e7)          # 1.0 for the 10M pool, 20.0 for 200M
 
 tok = BPETokenizer.load("data/chat/tokenizer.json")
 W = open(os.path.join(OUT, "pool.jsonl"), "w", encoding="utf-8")
 counts = {}
+kind_tok = {"generalize": 0, "memorize": 0}
 total_tok = 0
 
 
@@ -41,8 +43,13 @@ def emit(src, lic, text):
     n = len(tok.encode(text, add_bos=False))
     if n < 20:
         return False
-    W.write(json.dumps({"src": src, "lic": lic, "text": text, "ntok": n}) + "\n")
+    # SORTING (2026-12-23): memorize = canonical-answer rows (math with one exact
+    # answer), generalize = prose / dialogue / instructions. MoE experts are meant to
+    # be separated by this; the 10M pool gets the same tag so runs stay comparable.
+    kind = "memorize" if src in ("orca-math", "gsm8k") else "generalize"
+    W.write(json.dumps({"src": src, "lic": lic, "text": text, "ntok": n, "kind": kind}) + "\n")
     counts[src] = counts.get(src, 0) + 1
+    kind_tok[kind] = kind_tok.get(kind, 0) + n
     total_tok += n
     return True
 
@@ -80,7 +87,7 @@ def run():
         if emit("smol-magpie-ultra", "Apache-2.0", text) and \
                 total_tok > 0.35 * TARGET_TOKENS:
             break
-        if counts.get("smol-magpie-ultra", 0) - n0 > 60000:
+        if counts.get("smol-magpie-ultra", 0) - n0 > 60000 * SLACK:
             break
     print("[pool] magpie done: %s rows | total %d tok" % (counts, total_tok), flush=True)
 
@@ -99,7 +106,7 @@ def run():
             continue
         parent[o["message_id"]] = o
         conv.setdefault(o.get("message_tree_id"), []).append(o)
-        if len(conv) > 40000:
+        if len(conv) > 40000 * SLACK:
             break
     for tid, msgs in conv.items():
         by_parent = {}
@@ -126,24 +133,26 @@ def run():
             break
     print("[pool] oasst2 done: %s rows | total %d tok" % (counts, total_tok), flush=True)
 
-    # 3) openwebtext subset (CC0 packaging) - language breadth
-    ds = load_dataset("Skylion007/openwebtext", split="train", streaming=True)
-    for o in ds:
-        emit("openwebtext", "CC0-1.0(packaging)", o["text"] + "<eos>")
-        if total_tok > 0.85 * TARGET_TOKENS:
-            break
-    print("[pool] openwebtext done: %s rows | total %d tok" % (counts, total_tok), flush=True)
-
-    # 4) orca-math (MIT) - math word problems for SFT math + RL fuel
+    # 3) orca-math (MIT) - math word problems [kind=memorize] - before the filler so
+    #    the math share is guaranteed; 4) openwebtext fills the rest to TARGET.
     n0 = counts.get("orca-math", 0)
     ds = load_dataset("microsoft/orca-math-word-problems-200k", split="train",
                       streaming=True)
     for o in ds:
         emit("orca-math", "MIT", "<user> " + o["question"] + "<assistant> " + o["answer"] + "<eos>")
-        if counts.get("orca-math", 0) - n0 > 30000 or total_tok > TARGET_TOKENS:
+        if counts.get("orca-math", 0) - n0 > 30000 * SLACK or total_tok > TARGET_TOKENS:
             break
+    print("[pool] orca-math done: %s rows | total %d tok" % (counts, total_tok), flush=True)
+
+    # 4) openwebtext subset (CC0 packaging) - language breadth [kind=generalize]
+    ds = load_dataset("Skylion007/openwebtext", split="train", streaming=True)
+    for o in ds:
+        emit("openwebtext", "CC0-1.0(packaging)", o["text"] + "<eos>")
+        if total_tok > TARGET_TOKENS:
+            break
+    print("[pool] openwebtext done: %s rows | total %d tok" % (counts, total_tok), flush=True)
     W.close()
-    meta = {"counts": counts, "total_tokens": total_tok,
+    meta = {"counts": counts, "total_tokens": total_tok, "kind_tokens": kind_tok,
             "sources": {
                 "smol-magpie-ultra": "Apache-2.0 (HF HuggingFaceTB/smoltalk, verified 2026-12-19)",
                 "oasst2": "Apache-2.0 (HF OpenAssistant/oasst2, verified 2026-12-19)",
