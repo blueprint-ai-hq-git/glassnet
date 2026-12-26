@@ -158,8 +158,15 @@ class CtxBlock(nn.Module):
                 kc, ks = cs(0, 0, LATENT, base, h.device, pos=torch.arange(c0, c1, device=h.device).float())
                 keys = _rope(lat_f, kc, ks)                                   # K rotated, V raw
                 if lat_f.dim() == 2:                                          # shared bank (classic)
-                    k = keys.view(1, N_HEADS, c1 - c0, self.hd_g).expand(B, -1, -1, -1)
-                    v = lat_f.view(1, N_HEADS, c1 - c0, self.hd_g).expand(B, -1, -1, -1)
+                    # BUG 2026-12-26: was keys.view(1, N_HEADS, c1 - c0, hd) - that reshapes the
+                    # (c, 512) bank token-major into a head-major view, SCRAMBLING tokens across
+                    # heads (only token 0 right). forward_train(B=1) takes this branch (lat[0]),
+                    # forward_train(B=2) and BatchCached/the generator take the per-row branch
+                    # below, so every single-chunk (<~513-token) training row was trained on a
+                    # different global attention than the one eval_speech.py generates with:
+                    # logits differed by up to 13.28 (cos 0.61) on the same 7 tokens.
+                    k = keys.view(1, c1 - c0, N_HEADS, self.hd_g).transpose(1, 2).expand(B, -1, -1, -1)
+                    v = lat_f.view(1, c1 - c0, N_HEADS, self.hd_g).transpose(1, 2).expand(B, -1, -1, -1)
                 else:                                                         # per-row bank (B,c,512)
                     k = keys.view(B, c1 - c0, N_HEADS, self.hd_g).transpose(1, 2)
                     v = lat_f.view(B, c1 - c0, N_HEADS, self.hd_g).transpose(1, 2)

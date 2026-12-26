@@ -283,7 +283,16 @@ Expected visits per short row = (12000/3) * 0.9 / 1555 = 2.3 (16x v1).
 Run -> lens/runs/roll-SHORTBASE-SHORTP-100M, log lens/runs/shortbase_shortp_sft.log,
 gate lens/runs/shortbase_shortp_gate.txt; then eval_short_train.py on best.pt.
 
-### Result (pending)
+### Result (2026-12-26 16:40, `lens/runs/shortbase_shortp_gate.txt` + `shortbase_shortp_selfcheck.txt`)
+
+    VERDICT best.pt (step 249): stop_by_eos 1/5 | loops 4/5 | distinct_first_tokens 4/5
+    held-out chat CE best 2.3090 @ step 249, end 2.4212 (baseline 2.2775)  -> GATE FAIL
+    self-check on 30 own short training rows: stop 6/30, exact 0/30, loops 13/30, mean_len 55.6
+    final.pt (step 11999): eval_speech stop 1/5 loops 2/5; self-check stop 12/30 exact 0/30
+    chat training CE during the run fell to 0.0003-0.01, and teacher-forced on 30 own rows
+    final.pt was 99.09% token-accurate with EOS predicted 30/30 - yet greedy generation through
+    rl4_dense.sample_rows got the same rows wrong (0/30). That contradiction is what exposed the
+    2-D latent-bank bug in the next section.
 
 ## How large is the stop signal the trainer actually sees? (2026-12-26 14:20, measured)
 
@@ -323,3 +332,57 @@ POOL_SHORT_P=0.9, POOL_SEED=1, but POOL_EOS_W=20 -> measured 5.203% eos mass).
 Same pre-registered gate: stop_by_eos >= 4/5 AND loops <= 1/5 AND held-out chat CE <= 2.3775.
 Run -> lens/runs/roll-SHORTBASE-SHORTP-EOSW20-100M, log lens/runs/shortbase_shortp_eosw20_sft.log.
 Launch ONLY if roll-SHORTBASE-SHORTP-100M fails its gate; if v4 passes, v5 is moot.
+
+
+## ROOT CAUSE FOUND (2026-12-26 16:50): the trainer and the generator ran DIFFERENT global attention
+
+While checking why the SHORTP arm (below) fitted its short rows to train CE 0.0003 but generated
+something else, the training forward and the cached generator were compared on the SAME 7 tokens
+("<user> hi\n<assistant> " with the checkpoint roll-SHORTBASE-SHORTP-100M/final.pt):
+
+    forward_train(x)  vs  rl4_dense.BatchCached.prefill(ids)   max|logit diff| 13.28, cos 0.61
+
+Cause, `glassnet_ctx.py:160` (CtxBlock.attention, shared-bank branch `lat_f.dim() == 2`):
+
+    k = keys.view(1, N_HEADS, c1 - c0, self.hd_g)     # WRONG: head-major over a token-major (c,512) bank
+    v = lat_f.view(1, N_HEADS, c1 - c0, self.hd_g)
+
+That reshape scrambles tokens across heads (only position 0 survives; 1/7 of head-0 entries equal to
+the per-token layout on a c=7 test). The per-row branch used by BatchCached/eval_speech.py and by
+`forward_train` when B>=2 is `keys.view(B, c, N_HEADS, hd).transpose(1,2)`, which matches the query
+layout `q.view(B, T, N_HEADS, hd).transpose(1,2)`.
+
+Who took which branch, `train_pool.py:165-181`: a row <= 512 tokens is ONE chunk -> B=1 -> lat[0]
+is 2-D -> the buggy branch; a row >= 513 tokens is split and `chunks[k0:k0+2]` -> B=2 -> the correct
+branch. Measured (ctx_2d_bank_fix_check.py, lens/runs/ctx_2d_bank_fix_check.txt):
+
+    all pool10M rows        8,215 / 13,546 = 60.6% are <=512 tokens -> trained on the BUGGY branch
+    chat-track rows         1,956 /  5,524 = 35.4% are <=512 tokens -> BUGGY branch
+    every short-direct row (~50 tok) -> 100% BUGGY branch
+    held-out chat CE of roll-CLEAN-CHAT-100M/best.pt on the FIXED path: 3.2653 (was "2.2775")
+
+So the "baseline 2.2775" and every val CE in the ladder were measured on the trainer's path, while
+eval_speech.py generated on the other path. Every short-direct row in v1..v4 was trained with a
+global attention that does not exist at eval time - which is why they never learned to stop there.
+
+FIX (same file, shared-bank branch now matches the per-row branch):
+
+    k = keys.view(1, c1 - c0, N_HEADS, self.hd_g).transpose(1, 2).expand(B, -1, -1, -1)
+    v = lat_f.view(1, c1 - c0, N_HEADS, self.hd_g).transpose(1, 2).expand(B, -1, -1, -1)
+
+VERIFIED after the fix: forward_train(B=1) vs BatchCached prefill max|diff| 0.0 (was 13.28);
+forward_train B=1 vs B=2 (duplicated row) max|diff| 1.4e-5.
+
+## Base-pool fix v5: re-run the v1 recipe on the fixed path (2026-12-26 16:5x)
+
+Same recipe as v1 (pool10M_shortbase, 3000 steps, lr 1e-5, POOL_EOS_W=1, POOL_SHORT_P=0, POOL_SEED=1,
+from roll-CLEAN-CHAT-100M/best.pt); the ONLY change is the fixed 2-D bank branch in glassnet_ctx.py.
+The val CE bar is restated for the fixed path: base fixed-path held-out chat CE 3.2653.
+
+PRE-REGISTERED GATE (written before the run, 16:55 IST):
+  pass iff stop_by_eos >= 4/5 AND loops <= 1/5 AND held-out chat CE (fixed path) <= 3.3653 (3.2653 + 0.10).
+Arm (`shortbase_fix_chain.sh`) -> lens/runs/roll-SHORTBASE-FIX-100M,
+log lens/runs/shortbase_fix_sft.log, gate lens/runs/shortbase_fix_gate.txt,
+self-check lens/runs/shortbase_fix_selfcheck.txt.
+
+### Result (pending)

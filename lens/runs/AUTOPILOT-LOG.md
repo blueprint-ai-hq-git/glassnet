@@ -17199,3 +17199,25 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - Next wake: run the verdict tool on SHORTP's two files; if FAIL, launch the prepared v5 chain
   (shortbase_shortp_eosw20_chain.sh, POOL_SHORT_P 0.9, POOL_EOS_W=20 = 5.203% eos mass).
 - STATUS.md/README.md unchanged (no new public number). Local commit only; sync run.
+
+## 2026-12-26 16:40-16:58 - SHORTP arm FAIL -> ROOT CAUSE: trainer and generator used different global attention (2-D bank reshape bug)
+- roll-SHORTBASE-SHORTP-100M DONE: gate lens/runs/shortbase_shortp_gate.txt = stop 1/5 | loops 4/5 |
+  CE best 2.3090 @ step 249 (end 2.4212). self-check shortbase_shortp_selfcheck.txt 6/30 stop, 0/30 exact.
+  final.pt: stop 1/5 loops 2/5, self-check 12/30 stop 0/30 exact; chat train CE 0.0003; teacher-forced on
+  30 own rows 99.09% token acc + EOS 30/30, yet greedy generation wrong -> contradiction investigated.
+- ROOT CAUSE (glassnet_ctx.py CtxBlock.attention, shared-bank branch lat_f.dim()==2, line ~160):
+  k = keys.view(1, N_HEADS, c, hd) scrambled the (c,512) token-major bank across heads. Used by
+  forward_train when B==1, i.e. every <=512-token row (60.6% of pool10M rows, 35.4% of chat rows,
+  100% of short-direct rows); B>=2 rows and BatchCached/eval_speech.py use the correct per-row branch.
+  Measured forward_train vs BatchCached prefill on same 7 tokens: max|logit diff| 13.28, cos 0.61.
+  Base CLEAN-CHAT-100M held-out chat CE on the FIXED path = 3.2653 (old trainer path printed 2.2775)
+  -> lens/runs/ctx_2d_bank_fix_check.txt (script ctx_2d_bank_fix_check.py).
+- FIX: shared-bank branch now keys.view(1,c,N_HEADS,hd).transpose(1,2).expand(B,...). VERIFIED:
+  forward_train(B=1) vs BatchCached prefill max|diff| 0.0; B=1 vs B=2 dup row 1.4e-5.
+- Pre-registered v5 gate (SHORT-STOP-LADDER.md): stop>=4/5 AND loops<=1/5 AND fixed-path held-out chat
+  CE <= 3.3653. Wrote shortbase_fix_chain.sh (roll-SHORTBASE-FIX-100M) and started it at 16:53 (pid
+  2775288) - then saw delta's own arm shortbase_shortp_eosw20_sft.log already running since 16:43
+  (pid 2722855, old-code path) and GPU at 4.77 GB for two trainers -> killed MY job 3 s later to keep
+  VRAM under the 5 GB rule; delta's arm continues alone (2.7 GB). Fixed-path arm to be relaunched when
+  the GPU is free (next wake). Told delta on the bus.
+- STATUS.md/README.md unchanged. Local commit only (no push, owner rule); sync run.
