@@ -17247,3 +17247,52 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   "need <=3.3653 ok"; v1 shortbase_gate -> stop 0/5 MISS, CE 2.2587 ok, FAIL rc=1. Old verdicts reproduce.
   v5 command: python3 lens/scripts/short_ladder_gate.py lens/runs/shortbase_fix_gate.txt lens/runs/shortbase_fix_sft.log 3.3653
 - Local commit only (no push, owner rule); sync run.
+
+## 2026-12-26 17:38 - nothing to launch, predecessor arm healthy, v5 still queued (driver holding)
+- Verified: trainer pid 2722855 (shortbase_shortp_eosw20_chain.sh, v4+ arm) at step 4025/12000, 2855s in,
+  log lens/runs/shortbase_shortp_eosw20_sft.log mtime 17:31:05. VAL step 3999 chat CE 2.3968, best 2.3440
+  set at VAL step 249 (line 15) and unbeaten since; best.pt 401,458,733 B 16:46:40 matches that step,
+  latest.pt 17:30:48 (401,459,485 B). No game process; GPU 2397 MiB used.
+- Driver pid 3031 (glassnet_driver.sh, alive 10h07m) is in its live_workers wait branch (live=1), QUEUE-MACHINE.txt
+  line 22 = lens/scripts/run_shortbase_fix.sh|shortbasefix|lens/runs/SHORTBASE-FIX-DONE, marker absent.
+  It will launch the v5 fixed-path arm when the trainer exits; no action needed. Gate bar fix from 17:17
+  still in place (short_ladder_gate.py optional 3rd arg ce_bar).
+- Mail: 42 unread, all Google/YouTube/Google Play notices, nothing from a real person. No commit (no public doc changed).
+
+
+## 2026-12-26 17:48 - game running, no heavy work; queue head runs as soon as this trainer exits
+- Roblox/sober IS running (game Main pid 3010422 ~136% CPU, 6 min old), so no launch and no heavy CPU/GPU work this wake.
+- Running trainer: train_pool.py pid 2722855 (GPU 2088 MiB) = the SHORTP-EOSW20 arm, log lens/runs/shortbase_shortp_eosw20_sft.log, 12,000 steps, at step 4975 / 3802 s at 17:46.
+- Numbers from that log: BASELINE held-out chat CE 2.2775; best VAL 2.3440 at step 249; latest VAL step 4749 = 2.4008. So still above baseline, ~7,000 steps to go (bar <= 2.3775, stop_by_eos >= 4/5, loops <= 1/5).
+- Driver still waiting (live_workers live=1) on that trainer; when it exits the queue head run_shortbase_fix.sh (v5, fixed-path bar CE <= 3.3653) launches by itself. No action taken, nothing broken.
+
+## 2026-12-26 18:01 - game is gone, trainer healthy at step 5625; all checks clean, nothing to launch
+- Game check: the 17:48 Roblox game process (Main pid 3010422) is GONE; only two idle `bwrap --args 76 -- sober --`
+  wrappers (pids 3009968/3009980, 0.0% CPU, 20 min old) remain, so no game is running. No heavy launch made anyway.
+- Trainer: train_pool.py pid 2722855 alive 01:19:13, GPU 2873 MiB / 41%, log lens/runs/shortbase_shortp_eosw20_sft.log
+  at step 5625 (4733 s), VAL step 5499 chat CE 2.3977, best 2.3440 unchanged (bar 2.3775). ~6,400 steps left.
+- Fixed-path code on disk verified in glassnet_ctx.py:168-169 (`view(1, c1-c0, N_HEADS, hd).transpose(1,2).expand(B,...)`);
+  lens/scripts/live_workers.py returns 1 (it sees the trainer), so driver pid 3031 holds instead of stacking a
+  second job. Queue head still lens/scripts/run_shortbase_fix.sh (marker SHORTBASE-FIX-DONE absent); it fires on exit.
+- Stale 16:54 artifacts from the arm I killed (307-B shortbase_fix_sft.log, gate/selfcheck tracebacks, empty
+  roll-SHORTBASE-FIX-100M) left as-is; the queued run overwrites them. No public doc changed, no mail from a person.
+
+## 2026-12-26 18:39 - v5 fix chain now self-verdicts with the fixed-path bar; delta's EOSW20 at step 8000/12000
+- No game (pgrep sober/RobloxPlayer/cs2 empty), driver pid 3031 alive and holding on live_workers=1 (delta's trainer).
+- Running: train_pool.py pid 2722855 (shortbase_shortp_eosw20_chain.sh), log lens/runs/shortbase_shortp_eosw20_sft.log
+  line 449: VAL step 7999 chat CE 2.4243, best 2.3440; 12,000 steps, 32 VAL blocks done.
+- Fix: added short_ladder_gate.py call (bar 3.3653) to shortbase_fix_chain.sh before tail lines, writing
+  lens/runs/shortbase_fix_verdict.txt, so the queued v5 arm prints its own PASS/FAIL; bash -n OK. Gate script sanity-run on
+  v4 files: FAIL stop 1/5, loops 4/5, CE 2.3090 ok (rc=1).
+- Queue head unchanged: lens/scripts/run_shortbase_fix.sh (marker SHORTBASE-FIX-DONE absent) fires when EOSW20 exits.
+- Mail: unread listing still Google/YouTube/Play automated only. No public doc changed, no commit.
+
+## 2026-12-26 18:50 - trainer healthy at step 8675/12000, v5 queued behind it, local commit of pending script/log edits
+- Game check: none of sober/RobloxPlayer/cs2 running (pgrep empty). No launch made; trainer already active.
+- Running: train_pool.py pid 2722855 (elapsed 2h03m, GPU 2088 MiB) = delta's shortbase_shortp_eosw20 arm, log
+  lens/runs/shortbase_shortp_eosw20_sft.log line 489 tail: step 8675, 7343s; best VAL chat CE 2.3440 (vs 2.2775 baseline);
+  latest.pt 401,459,485 B 18:43 (inside 2h checkpoint rule). ~3300 steps left (~30 min).
+- Queue: driver pid 3031 alive (11h22m), live_workers.py reports 1, holds; head lens/scripts/run_shortbase_fix.sh
+  (marker SHORTBASE-FIX-DONE absent) fires on trainer exit. roll-SHORTBASE-FIX-100M empty as expected (previous arm killed).
+- Committed locally (no push, owner rule): shortbase_fix_chain.sh gate-verdict line (from 18:39) + this log; sync run.
+- Mail: 42 unread, Google/YouTube/Play automated only. No public doc changed.

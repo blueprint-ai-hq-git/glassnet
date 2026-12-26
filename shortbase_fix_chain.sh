@@ -24,5 +24,7 @@ nice -n 19 ionice -c 3 $PY -u eval_speech.py lens/runs/roll-SHORTBASE-FIX-100M/b
 echo "shortbase fix gate rc=$?"
 nice -n 19 ionice -c 3 $PY -u eval_short_train.py lens/runs/roll-SHORTBASE-FIX-100M/best.pt 30 > lens/runs/shortbase_fix_selfcheck.txt 2>&1
 echo "shortbase fix selfcheck rc=$?"
+nice -n 19 ionice -c 3 $PY -u lens/scripts/short_ladder_gate.py lens/runs/shortbase_fix_gate.txt lens/runs/shortbase_fix_sft.log 3.3653 > lens/runs/shortbase_fix_verdict.txt 2>&1 || true
+cat lens/runs/shortbase_fix_verdict.txt
 tail -1 lens/runs/shortbase_fix_gate.txt
 tail -1 lens/runs/shortbase_fix_selfcheck.txt
