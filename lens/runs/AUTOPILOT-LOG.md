@@ -17343,3 +17343,23 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   48 blocks (lens/runs/shortbase_shortp_eosw20_gate.txt, shortbase_shortp_eosw20_selfcheck.txt, shortbase_shortp_eosw20_sft.log DONE).
   Source files: lens/runs/shortbase_shortp_eosw20_gate.txt, lens/runs/shortbase_shortp_eosw20_selfcheck.txt.
 - Mail: 42 unread, automated Google/YouTube/Play only. No public page changed (STATUS/README unchanged); local commit only, no push.
+
+## 2026-12-26 20:17 wake
+- No game running (pgrep sober/RobloxPlayer/cs2 empty). GPU 71%, 2632 MiB.
+- train_pool.py pid 3615293 under run_shortbase_fix.sh alive: step 1950 | book ce 3.2170 | tok 0.943M | 2414s (lens/runs/shortbase_fix_sft.log).
+- VAL best improved: 3.2184 -> 3.1889 at step 1749 (line 99), 7 VAL blocks so far; pre-registered CE bar 3.3653 already passed.
+- best.pt 401,458,733 B 20:13 in lens/runs/roll-SHORTBASE-FIX-100M. ~2000 steps left.
+- Mail: 42 unread, automated only. No public doc change, no commit. Nothing launched.
+
+## 2026-12-26 20:32 wake (light verification while shortbase_fix trains)
+- No game running (pgrep -x sober/RobloxPlayer/cs2 empty). GPU busy with train_pool.py pid 3615293, 54 min elapsed.
+- Live: step 2900 | math ce 1.4816 | tok 1.392M | 3258s (lens/runs/shortbase_fix_sft.log, 11 VAL blocks).
+- VAL best improved 3.1889 -> 3.1849 at step 2749 (line 155 of lens/runs/shortbase_fix_sft.log); pre-registered bar 3.3653 passed.
+- Dry-ran lens/scripts/short_ladder_gate.py against the live log with a scratch gate file containing stop_by_eos 5/5 and loops 0/5: parsed best chat CE 3.1849 and printed GATE PASS (rc=0) - confirms the post-train handoff in shortbase_fix_chain.sh will parse the log.
+- Mail: 42 unread, automated only. No public doc change, nothing launched.
+
+## 2026-12-26 20:47 - v5 fixed-path arm finished GATE PASS (stop 5/5, loops 0/5, CE 3.1849); recorded in docs + STATUS
+- Game check: no sober/RobloxPlayer/cs2 procs; GPU 0%, 220 MiB, no trainer running. Queue empty (lens/runs/SHORTBASE-FIX-DONE present 20:33); driver pid 3031 alive and idle.
+- Verified results: lens/runs/shortbase_fix_verdict.txt = GATE PASS stop_by_eos 5/5 (>=4), loops 0/5 (<=1), best chat CE 3.1849 (<=3.3653); lens/runs/shortbase_fix_gate.txt distinct_first_tokens 4/5; lens/runs/shortbase_fix_selfcheck.txt n=30 stop 27/30, exact_answer_match 0/30, loops 2/30, mean_len 13.3; lens/runs/shortbase_fix_sft.log DONE best 3.1849 (12 VAL blocks, best step 2749); lens/runs/roll-SHORTBASE-FIX-100M/best.pt 401,458,733 B.
+- Recorded in docs/history/SHORT-STOP-LADDER.md (replaced "Result (pending)") and appended to STATUS.md, with the honest limit stated: exact 0/30, probe answers wrong ("What is 2 + 2?" -> "It is 24."). README unchanged. Local commit only, no push (standing rule).
+- Mail: 42 unread, automated only.

@@ -11522,3 +11522,12 @@ bank is the only route and **83.20% against 19.82%** is a difference in storage.
 replaced, not reinterpreted.
 
 Detail: `docs/history/AGEKEY-LEAKCHECK.md`.
+
+## The model learned to stop only on the attention path the generator actually uses - previous short-SFT wins were on a broken path
+
+The chat model's short-SFT ladder had five failed arms (v1-v4 + EOS weight 20x) that fitted train rows but never stopped on the 5-probe gate. Root cause found 2026-12-26: `glassnet_ctx.py` had two global-attention branches that disagreed - the trainer took the buggy head-major reshape on rows <= 512 tokens (60.6% of the pool, 100% of short rows) while `eval_speech.py` generated with the per-token layout, max|logit diff| 13.28 on the same 7 tokens. Fixed, then re-ran the v1 recipe on the fixed path.
+
+**v5 gate: PASS** (pre-registered: stop >= 4/5, loops <= 1/5, held-out chat CE <= 3.3653, fixed-path base 3.2653):
+**stop_by_eos 5/5, loops 0/5, distinct_first_tokens 4/5; best held-out chat CE 3.1849 at step 2749** over 12 validation blocks (`lens/runs/shortbase_fix_verdict.txt`, `lens/runs/shortbase_fix_gate.txt`, `lens/runs/shortbase_fix_sft.log`). On the 30-row self-check it stops 27/30 with 2/30 loops and mean length 13.3 (old-path EOSW20: stop 18/30, loops 10/30, mean len 36.4).
+
+What it does not show: exact answer match is **0/30** and the probe replies are wrong in content ("What is 2 + 2?" -> "It is 24."). The gate certifies stopping and CE only; answer quality on the fixed path is the open question. Details: `docs/history/SHORT-STOP-LADDER.md`.

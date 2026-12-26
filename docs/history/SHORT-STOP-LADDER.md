@@ -401,4 +401,26 @@ Arm (`shortbase_fix_chain.sh`) -> lens/runs/roll-SHORTBASE-FIX-100M,
 log lens/runs/shortbase_fix_sft.log, gate lens/runs/shortbase_fix_gate.txt,
 self-check lens/runs/shortbase_fix_selfcheck.txt.
 
-### Result (pending)
+### Result of v5 (2026-12-26 20:33, `lens/runs/shortbase_fix_verdict.txt`, `shortbase_fix_gate.txt`, `shortbase_fix_selfcheck.txt`, `shortbase_fix_sft.log`)
+
+Trained 19:36-20:33 on the FIXED 2-D global-attention path (the only change from v1).
+Trainer log `shortbase_fix_sft.log`: `DONE | best 3.1849`; best VAL checkpoint step 2749
+(chat CE 3.1849; last VAL step 2999 3.1899; 12 VAL blocks, 3000 steps).
+
+    gate VERDICT:      stop_by_eos 5/5 | loops 0/5 | distinct_first_tokens 4/5
+    pre-registered:    GATE PASS - stop 5/5 (>=4), loops 0/5 (<=1), best chat CE 3.1849 (<=3.3653)
+    selfcheck (n=30):  stop_by_eos 27/30 | exact_answer_match 0/30 | loops 2/30 | mean_len 13.3
+    checkpoint:        lens/runs/roll-SHORTBASE-FIX-100M/best.pt (401,458,733 B, step 2749)
+
+So on the path the generator actually runs, the v1 recipe teaches the model to stop (5/5 probes,
+previously 1/5 on v1 and 3/5 for the old-path EOSW20 arm) and clears the restated CE bar by 0.18
+(3.1849 vs 3.3653, fixed-path base 3.2653).
+
+WHAT THIS DOES NOT SHOW: the answers are mostly not correct. Exact match on the 30 short train rows
+is 0/30, and the probe replies pass the stop gate but get the content wrong - "What is 2 + 2?" ->
+"It is 24.", "Tell me about dogs" -> "Seung's name is GlassNet.", "hi, how are you today?" ->
+"I'm a small language model called GlassNet." The gate was about EOS and held-out CE, and those are
+the only things it certifies. The next open question is answer quality on the fixed path: this
+checkpoint's train CE and the selfcheck exact rate (0/30) say the short-base rows were learned as
+"stop after a short plausible clause", not as answers. Source: `lens/runs/shortbase_fix_gate.txt`,
+`lens/runs/shortbase_fix_verdict.txt`, `lens/runs/shortbase_fix_selfcheck.txt`.
