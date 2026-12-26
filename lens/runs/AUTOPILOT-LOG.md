@@ -17296,3 +17296,27 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   (marker SHORTBASE-FIX-DONE absent) fires on trainer exit. roll-SHORTBASE-FIX-100M empty as expected (previous arm killed).
 - Committed locally (no push, owner rule): shortbase_fix_chain.sh gate-verdict line (from 18:39) + this log; sync run.
 - Mail: 42 unread, Google/YouTube/Play automated only. No public doc changed.
+
+## 2026-12-26 19:02 - trainer healthy at step 9875/12000; v5 entry and driver verified, nothing broken
+- Game check: none of sober/RobloxPlayer/cs2 running (only this wake's own hermes process matched the pgrep text).
+- Running: train_pool.py pid 2722855 under shortbase_shortp_eosw20_chain.sh (pid 2722853, elapsed 2h19m); log
+  lens/runs/shortbase_shortp_eosw20_sft.log tail: step 9875, 8326s, ~2100 steps left (~30 min). GPU 28%, 2389 MiB.
+- Driver pid 3031 alive (11h39m); live_workers.py reports 1 so it holds. Queue head lens/scripts/run_shortbase_fix.sh
+  (marker SHORTBASE-FIX-DONE absent, out lens/runs/shortbase_fix_sft.log, gate verdict lens/runs/shortbase_fix_verdict.txt,
+  bar 3.3653) will fire when EOSW20 exits. Checked its inputs exist: roll-CLEAN-CHAT-100M/best.pt (401,454,245 B 23 Dec)
+  and data/pool10M_shortbase/pool.jsonl (36,930,734 B). roll-SHORTBASE-FIX-100M still empty.
+- Mail: 42 unread, Google/YouTube/Play automated only. No public doc changed, no commit.
+
+## 2026-12-26 19:19 - all healthy; EOSW20 arm at step 11050/12000 (best VAL CE 2.3440), driver holding correctly, next arm ready
+- Game check: no sober/RobloxPlayer/cs2 process (only this wake's own hermes process in ps).
+- Running: train_pool.py pid 2722855 under shortbase_shortp_eosw20_chain.sh (started 16:42), log
+  lens/runs/shortbase_shortp_eosw20_sft.log tail step 11050 (9278s, tok 4.052M); 44/48 VAL blocks,
+  VAL step 10999 chat CE 2.4352, best 2.3440 (bar 2.3775); latest.pt 401,459,485 B 19:17 (checkpoint fresh),
+  best.pt 401,458,733 B 16:46. ~950 steps / ~20 min left.
+- Driver pid 3031 (11h55m) alive, child `sleep 20` -> running the live_workers.py guard and HOLDING while
+  live=1 (not the stale 300s heartbeat; QUEUE-STATUS.txt/DRIVER.log just aren't rewritten in the hold branch).
+  Queue head stays lens/scripts/run_shortbase_fix.sh (marker SHORTBASE-FIX-DONE absent) and will fire on exit.
+- Verified ready: bash -n OK on shortbase_fix_chain.sh, run_shortbase_fix.sh, shortbase_shortp_eosw20_chain.sh;
+  inputs exist roll-CLEAN-CHAT-100M/best.pt (401,454,245 B), pool10M_shortbase/pool.jsonl (36,930,734 B),
+  pool10M/pool.jsonl (36,641,681 B); short_ladder_gate.py present; roll-SHORTBASE-FIX-100M empty (overwritten on run).
+- Mail: 42 unread, Google/YouTube/Play automated only. No public doc changed, no commit.
