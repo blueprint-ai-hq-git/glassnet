@@ -25,7 +25,11 @@ Built from scratch in NumPy - own tensors, own backward pass, own optimiser, own
 
 ---
 
-## Latest measured results (2026-12-11)
+## Latest measured results (2026-12-26)
+
+- **The chat model stops by itself now - and the earlier "wins" were on a broken path.** The short-answer SFT ladder failed five arms (v1-v4 + eos weight 20x). Root cause: `glassnet_ctx.py` reshaped the shared 2-D latent bank head-major in the branch used by every row <= 512 tokens, so the trainer and the sampler ran different attention (logits on the same 7 tokens differed by **13.28**). With the path fixed, **v5 gate PASS** on the pre-registered bar: **stop_by_eos 5/5, loops 0/5, held-out chat CE 3.1849 at step 2749** against a fixed-path baseline of 3.2653. What it does **not** show: exact answer match is **0/30** and the replies are often wrong in content ("What is 2 + 2?" -> "It is 24."). The gate certifies stopping, not answers.
+- **16-question greedy probe of the best chat checkpoint** (`roll-SHORTBASE-FIX-100M/best.pt`): **stop_by_eos 14/16, loops 0/16**, against **0/16 stop, 7/16 loops** for the previous base (`roll-CLEAN-CHAT-100M/best.pt`). Answers are short and end by themselves: "What is your name?" -> "I'm a small language model called GlassNet." (11 tokens), "What is 2 + 2?" -> "It is 24." (4 tokens). Maths and facts are mostly wrong at this size - measured, not hidden.
+- **Weights held out of the public repo** - the model files (~400 MB each) stay local; this repo carries code, recipes and gate numbers only.
 
 - **Video on real footage** - trained on 240 CC BY 4.0 clips, benchmarked across domains: **76.15% balanced** on unseen clips of its own domain against 50% chance (seed 0; ten seeds give 75.11 ± 2.32, and 6.3 of 8 names hold under the conditional audit - `docs/history/VIDEO-NAMES-TEN-SEEDS.md`), but **50.00%** on a second dataset and **51.93%** on the owner's own videos. It is a within-domain specialist, not a general video model. `docs/history/REAL-VIDEO-BENCHMARK.md`
 - **Is it "just a book of answers"?** - probe on local models with questions generated at run time, so a lookup table must fail: the 4B model solved **3 of 10 never-seen arithmetic expressions** (so "pure book" is false), while the 2B model scored **0 of 10** and fabricated a prime minister for a country that does not exist **3 times out of 3**. `docs/history/BOOK-PROBE.md`
