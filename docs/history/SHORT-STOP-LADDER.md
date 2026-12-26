@@ -188,3 +188,29 @@ Side observations: loops 1/5 -> 0/5 at no CE cost, and train_pool.py wrote pool_
 lens/runs/roll-SHORTBASE-100M/pool_meta.json was corrected and annotated).
 Next lever: the short-direct share of the chat track (22% -> ~50%) or EOS weight on the short rows, with the
 same pre-registered readings. Arm: `shortbase_chain.sh`, 3000 steps, lr 1e-5, EOSW=1, POOL_SEED=1.
+
+
+## Base-pool fix v2: short-direct share of the chat track 22% -> 48.8% (2026-12-26 13:2x)
+
+Tool: `build_shortbase2_pool.py` -> `data/pool10M_shortbase2/pool.jsonl`
+(build log `lens/runs/shortbase2_pool_build.txt`, meta `data/pool10M_shortbase2/meta.json`).
+Same class generators as v1 (`build_shortbase_pool.py`), each called several times with the same rng
+(CALLS greeting 8 / name 8 / tell 8 / arith 4 / capital 6 / fact 6) so fresh question-answer combos appear.
+
+    base rows 13,546 (10,000,129 tok)  copied BYTE-FOR-BYTE
+    new rows   5,266 (92,401 tok)      src "short-direct", 31.16% of assistant rows,
+                                       48.80% of the chat track (chat base 5,524 rows + 5,266)
+    new answer tokens: median 4, p90 16, max 23 (cap 24); every answer ends <eos>
+    gate_probes_present []  (6 prefix collisions dropped)
+
+Arm (`shortbase2_chain.sh`): continue from roll-CLEAN-CHAT-100M/best.pt, 3000 steps, lr 1e-5,
+POOL_EOS_W=1 (pool carries the stop signal, no extra weight), POOL_SEED=1,
+POOL_VAL_FROM=data/pool10M/pool.jsonl (held-out val IDENTICAL to base and v1 runs).
+
+PRE-REGISTERED GATE (written before the run, 13:25 IST): identical readings to v1 -
+  pass iff stop_by_eos >= 4/5 AND loops <= 1/5 on eval_speech.py's 5 probes
+  AND held-out chat CE <= 2.3775 (base 2.2775 + 0.10). Otherwise FAIL.
+Run -> lens/runs/roll-SHORTBASE2-100M, log lens/runs/shortbase2_sft.log,
+gate lens/runs/shortbase2_gate.txt.
+
+### Result (pending)
