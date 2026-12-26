@@ -171,3 +171,20 @@ PRE-REGISTERED GATE (written before the run, 12:19 IST):
   AND held-out chat CE <= 2.3775 (base 2.2775 + 0.10). Otherwise FAIL.
 Run started 2026-12-26 12:19 IST -> lens/runs/roll-SHORTBASE-100M,
 log lens/runs/shortbase_sft.log, gate lens/runs/shortbase_gate.txt.
+
+
+### Result (2026-12-26 12:55, `lens/runs/shortbase_gate.txt`)
+
+    VERDICT: stop_by_eos 1/5 | loops 0/5 | distinct_first_tokens 3/5
+    held-out chat CE best 2.2587 @ step 1749 (baseline 2.2775 -> -0.0188)
+
+GATE: **FAIL** - stop_by_eos 1/5 against the pre-registered >= 4/5 (loops passed at 0/5, CE passed).
+Only "What is 2 + 2?" stopped (10 tokens, "The number of ways to choose 2 is 2?"). The other four probes
+are still 64-token rambles; the greeting/name/capital/tell_about classes did not pick up the short rows.
+fuel: 1,555 short rows = 11.79% of assistant rows = 1,555/7,079 = 22.0% of the chat track in train_pool.py.
+So a fifth of the chat samples being short did not move four of five classes over 3,000 steps at lr 1e-5.
+Side observations: loops 1/5 -> 0/5 at no CE cost, and train_pool.py wrote pool_meta.json with a hardcoded
+"pool": "pool10M" even though POOL_PATH was the shortbase pool (fixed to write POOL; the label in
+lens/runs/roll-SHORTBASE-100M/pool_meta.json was corrected and annotated).
+Next lever: the short-direct share of the chat track (22% -> ~50%) or EOS weight on the short rows, with the
+same pre-registered readings. Arm: `shortbase_chain.sh`, 3000 steps, lr 1e-5, EOSW=1, POOL_SEED=1.

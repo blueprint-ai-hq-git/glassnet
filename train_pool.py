@@ -212,7 +212,7 @@ def run():
                   os.path.join(OUT_DIR, "latest.pt"))
     _save({"state_dict": m.state_dict(), "step": STEPS, "best_val": best_val},
           os.path.join(OUT_DIR, "final.pt"))
-    json.dump({"steps": STEPS, "lr": LR, "pool": "pool10M", "best_val": best_val, "hist": hist},
+    json.dump({"steps": STEPS, "lr": LR, "pool": POOL, "best_val": best_val, "hist": hist},
               open(os.path.join(OUT_DIR, "pool_meta.json"), "w"), indent=1)
     print("[pool-sft] DONE | best %.4f" % best_val)
 
