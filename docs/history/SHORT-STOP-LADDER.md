@@ -97,3 +97,21 @@ Sources: lens/runs/short_conv_seed31_gate.txt, _seed32_gate.txt, _seed33r_gate.t
 
 VERDICT: FAIL (0 of 3 seeds reach stop >= 4/5 and loops <= 1/5; the CAP24 3/5-stop result was a single draw).
 Seed spread in best CE: 3.1498-3.2073 (mean 3.1770).
+
+## Root-cause check on the base model (2026-12-26 11:49)
+
+The 3-seed FAIL above is not a property of the stop-ladder recipe only - the BASE model it
+was fine-tuned from never stops either. Same 5 probes, same eval_speech.py, greedy:
+
+    /home/yahya/hermes-env/bin/python eval_speech.py lens/runs/roll-CLEAN-CHAT-100M/best.pt
+    -> lens/runs/eval_speech_CHAT100M_base_1126.txt
+    VERDICT: stop_by_eos 0/5 | loops 1/5 | distinct_first_tokens 4/5
+
+Every answer is a long templated sentence cut at 64 tokens ("I can help you with your
+question: 1. **Choose a lot of time...", "Sure, here's a lot of dogs that are both dogs and
+dogs..."). The base checkpoint reports best_val 2.2775 on pool10M (pool_meta.json) and no
+short direct answers. So stop_by_eos and looping are symptoms of what the base SFT pool
+teaches (long, templated text), not a knob the 750-step short-conv arm can supply: the
+CAP24/31-33 arms did move it (0/5 -> 1-2/5 stops, 1/5 -> 1-3/5 loops) but nowhere near 4/5.
+Next lever: the base pool itself needs short direct answers for these question classes
+(written fresh, not the 5 gate probes), before the stop ladder gets any further runs.
