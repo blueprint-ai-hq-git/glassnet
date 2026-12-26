@@ -80,3 +80,18 @@ is that question).
     bash short_conv_cap24_chain.sh     # the best arm: 750 steps, lr 5e-6, EOSW=4, cap24 pool
     /home/yahya/hermes-env/bin/python eval_speech.py lens/runs/roll-CLEAN-SHORTCONV-CAP24-100M/best.pt
     /home/yahya/hermes-env/bin/python eval_pool_stop.py lens/runs/roll-CLEAN-SHORTCONV-CAP24-100M/best.pt
+
+## 3-seed check of the best recipe (2026-12-26)
+
+Pre-registered: recipe counts as robust only if >= 2 of 3 seeds (POOL_SEED 31/32/33, same pool,
+750 steps, lr 5e-6, EOSW=4) reach stop_by_eos >= 4/5 and loops <= 1/5 with held-out CE < 3.7275.
+Sources: lens/runs/short_conv_seed31_gate.txt, _seed32_gate.txt, _seed33_sft.log.
+
+| seed | CE @749 | stop_by_eos | loops | note |
+|------|---------|-------------|-------|------|
+| 31   | 3.1740  | 1/5         | 3/5   | identical to CAP24C - deterministic stream confirmed |
+| 32   | 3.1498  | 2/5         | 2/5   | |
+| 33   | -       | -           | -     | crashed saving best.pt at step 249: HARD DISK 4 was 100% full; best.pt truncated |
+
+VERDICT: FAIL (0 of 2 measured seeds qualify; the stop behaviour is not reproduced by seeding).
+Seed 33 is unmeasured, not a pass.

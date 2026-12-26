@@ -46,6 +46,23 @@ def load_pool():
     return rows
 
 
+def _save(obj, path):
+    """Atomic save: write a .tmp then rename, so a short write (disk full) never
+    truncates an existing good checkpoint. 2026-12-26: seed 33 died on a non-atomic
+    torch.save(direct to best.pt) with HARD DISK 4 at 0 free; the 207,845,376-byte
+    best.pt left behind is a truncated zip that eval_speech cannot load."""
+    tmp = path + ".tmp"
+    try:
+        torch.save(obj, tmp)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def run():
     os.makedirs(OUT_DIR, exist_ok=True)
     tok = BPETokenizer.load("data/chat/tokenizer.json")
@@ -185,14 +202,14 @@ def run():
                 print("   PROBE: %r" % o[:120], flush=True)
             if v < best_val:
                 best_val = v
-                torch.save({"state_dict": m.state_dict(), "step": step, "best_val": best_val},
-                           os.path.join(OUT_DIR, "best.pt"))
+                _save({"state_dict": m.state_dict(), "step": step, "best_val": best_val},
+                      os.path.join(OUT_DIR, "best.pt"))
         if (step + 1) % CK_EVERY == 0:
-            torch.save({"state_dict": m.state_dict(), "opt": {"t": opt.t},
-                        "step": step, "best_val": best_val, "tok_seen": tok_seen},
-                       os.path.join(OUT_DIR, "latest.pt"))
-    torch.save({"state_dict": m.state_dict(), "step": STEPS, "best_val": best_val},
-               os.path.join(OUT_DIR, "final.pt"))
+            _save({"state_dict": m.state_dict(), "opt": {"t": opt.t},
+                   "step": step, "best_val": best_val, "tok_seen": tok_seen},
+                  os.path.join(OUT_DIR, "latest.pt"))
+    _save({"state_dict": m.state_dict(), "step": STEPS, "best_val": best_val},
+          os.path.join(OUT_DIR, "final.pt"))
     json.dump({"steps": STEPS, "lr": LR, "pool": "pool10M", "best_val": best_val, "hist": hist},
               open(os.path.join(OUT_DIR, "pool_meta.json"), "w"), indent=1)
     print("[pool-sft] DONE | best %.4f" % best_val)
