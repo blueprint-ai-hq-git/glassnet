@@ -213,4 +213,33 @@ PRE-REGISTERED GATE (written before the run, 13:25 IST): identical readings to v
 Run -> lens/runs/roll-SHORTBASE2-100M, log lens/runs/shortbase2_sft.log,
 gate lens/runs/shortbase2_gate.txt.
 
+### Result (2026-12-26 13:51, `lens/runs/shortbase2_gate.txt`)
+
+    VERDICT: stop_by_eos 0/5 | loops 1/5 | distinct_first_tokens 4/5
+    held-out chat CE best 2.2839 @ step 249 (baseline 2.2775, so +0.0064; end-of-run val 2.3047)
+
+GATE: **FAIL** - stop_by_eos 0/5 against the pre-registered >= 4/5 (loops also missed at 1/5,
+and stop went the wrong way: v1 at 22% share was 1/5 and this at 48.8% is 0/5).
+The best checkpoint is step 249 of 3000: the val CE was at its best early and degraded afterwards,
+so the model did not absorb the dense short rows as a stopping rule; later probes collapse into
+repeats ("a massive white massive, and a massive white massive" loop_fraction 1.00 on the name probe,
+"Francement of Francement of France" on the capital probe).
+Reading: raising the short-answer share of the chat track to ~49% makes stopping WORSE, not better.
+Next lever: EOS weight on the short-row pool that had the better CE (v1, 22% share, CE 2.2587, stop 1/5).
+
+## Base-pool fix v3: EOS loss weight 4 on the v1 short-row pool (2026-12-26 13:5x)
+
+Why: v2 showed the lever is not the number of short rows. The remaining untried lever on the base-pool
+fix is the EOS loss weight (`POOL_EOS_W`, train_pool.py weights every id==2 target by it; default 1.0),
+which was only ever tried on the old short-conv pool (there 2/5 -> 3/5 at EOSW=4, lr 5e-6 750 steps).
+Here it goes on the v1 pool (`data/pool10M_shortbase/pool.jsonl`, 1,555 short rows = 22.0% of the chat
+track, held-out CE 2.2587 at EOSW=1) so only the stop-signal weight changes.
+
+PRE-REGISTERED GATE (written before the run, 13:53 IST): same readings as v1/v2 -
+  pass iff stop_by_eos >= 4/5 AND loops <= 1/5 AND held-out chat CE <= 2.3775.
+Arm (`shortbase_eosw4_chain.sh`): from roll-CLEAN-CHAT-100M/best.pt, 3000 steps, lr 1e-5,
+POOL_EOS_W=4.0, POOL_SEED=1, POOL_VAL_FROM=data/pool10M/pool.jsonl.
+Run -> lens/runs/roll-SHORTBASE-EOSW4-100M, log lens/runs/shortbase_eosw4_sft.log,
+gate lens/runs/shortbase_eosw4_gate.txt.
+
 ### Result (pending)
