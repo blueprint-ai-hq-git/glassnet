@@ -32,7 +32,9 @@ TRACK_OF = {"smol-magpie-ultra": "chat", "oasst2": "chat",
             # short-answer chat pool (2026-12-26): all of these are chat rows
             "facts": "chat", "smalltalk": "chat", "csqa": "chat",
             "gsm8k-short": "chat", "synth-math": "chat",
-            "hh-rlhf": "chat"}
+            "hh-rlhf": "chat",
+            # base pool augmented with fresh short direct answers (build_shortbase_pool.py, 2026-12-26)
+            "short-direct": "chat"}
 VAL_EVERY, CK_EVERY = 250, 250
 CHUNK = CH
 

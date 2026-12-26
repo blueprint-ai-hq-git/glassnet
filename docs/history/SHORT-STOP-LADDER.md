@@ -146,3 +146,28 @@ short and terminated. On the four probe classes other than arithmetic it has at 
 answers total, so "the base never stops" (previous section, stop_by_eos 0/5) is a data property.
 Next lever confirmed: fresh short direct-answer rows for these question classes added to the pool,
 not another short-conv arm on the unchanged base.
+
+
+## Base-pool fix: base pool + fresh short direct-answer rows (2026-12-26 12:19)
+
+Tool: `build_shortbase_pool.py` -> `data/pool10M_shortbase/pool.jsonl`
+(build log `lens/runs/shortbase_pool_build.txt`, meta `data/pool10M_shortbase/meta.json`).
+
+    base rows 13,546 (10,000,129 tok)  copied BYTE-FOR-BYTE (checked identical)
+    new rows   1,555 (27,316 tok)      src "short-direct", 11.79% of assistant rows
+    new answer tokens: median 4, p90 16, max 23 (cap 24); every answer ends <eos>
+    classes: greeting 319, arith 572, tell_about 312, capital 126, fact 125, name 101
+    none of the 5 eval_speech gate probes verbatim (1 prefix collision
+    "Tell me about dogs and cats." dropped; gate_probes_present [])
+
+Arm (`shortbase_chain.sh`): continue from roll-CLEAN-CHAT-100M/best.pt (log reproduces the
+baseline held-out chat CE 2.2775), 3000 steps, lr 1e-5, POOL_EOS_W=1 (no extra EOS weight -
+the pool itself now carries the short+<eos> answers), POOL_SEED=1,
+POOL_VAL_FROM=data/pool10M/pool.jsonl so the held-out val is IDENTICAL to the base run.
+train_pool.py TRACK_OF gained "short-direct": "chat".
+
+PRE-REGISTERED GATE (written before the run, 12:19 IST):
+  pass iff stop_by_eos >= 4/5 AND loops <= 1/5 on eval_speech.py's 5 probes
+  AND held-out chat CE <= 2.3775 (base 2.2775 + 0.10). Otherwise FAIL.
+Run started 2026-12-26 12:19 IST -> lens/runs/roll-SHORTBASE-100M,
+log lens/runs/shortbase_sft.log, gate lens/runs/shortbase_gate.txt.
