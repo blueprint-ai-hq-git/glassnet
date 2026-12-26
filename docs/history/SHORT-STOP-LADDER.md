@@ -242,8 +242,48 @@ POOL_EOS_W=4.0, POOL_SEED=1, POOL_VAL_FROM=data/pool10M/pool.jsonl.
 Run -> lens/runs/roll-SHORTBASE-EOSW4-100M, log lens/runs/shortbase_eosw4_sft.log,
 gate lens/runs/shortbase_eosw4_gate.txt.
 
+### Result (2026-12-26 14:34, `lens/runs/shortbase_eosw4_gate.txt`)
+
+    VERDICT: stop_by_eos 1/5 | loops 1/5 | distinct_first_tokens 3/5
+    held-out chat CE best 2.2818 @ step 1749 (baseline 2.2775)
+
+GATE: **FAIL** - stop_by_eos 1/5 against the pre-registered >= 4/5, identical stop rate to v1 at
+EOSW=1 (only "What is 2 + 2?" stopped, 33 tokens). EOSW=4 changed nothing measurable on stopping.
+
+## Base-pool fix v4: SHORT_P 0.9 sampling - the short rows were almost never visited (2026-12-26 14:4x)
+
+### Diagnosis from v1/v2/v3 (all gate FAIL: stop 1/5, 0/5, 1/5)
+
+NEW INSTRUMENT: `eval_short_train.py` -> `lens/runs/short_train_selfcheck.txt`. It generates greedily
+from 30 verbatim short-direct TRAINING rows (exact training prompt) instead of the 5 held-out probes:
+
+    ckpt                        stop_by_eos   exact_answer_match   loops    mean_len
+    roll-CLEAN-CHAT-100M        2/30          0/30                 24/30    60.5
+    roll-SHORTBASE-100M         6/30          0/30                 14/30    55.1
+    roll-SHORTBASE2-100M        9/30          0/30                 13/30    51.3
+    roll-SHORTBASE-EOSW4-100M  11/30          0/30                 13/30    45.3
+
+So the arms do not even reproduce their own short training rows (0/30 exact), and stop on at most
+11/30 of them. The failure is NOT generalization to the probes - the short rows were never learned.
+
+CAUSE, from the trainer loop (`train_pool.py:137-138`): one row per step, track uniform, row uniform
+over its track. In 3000 steps that is ~1,000 chat draws; at v1's 22.0% short share ~220 short draws
+spread over 1,555 rows = **0.14 visits per short row** for the whole run. At v2's 48.8% share:
+~488 draws over 5,266 rows = 0.09 visits per row - worse, which is exactly what v2 measured.
+POOL_EOS_W=4 (v3) cannot help a row that is drawn 0.14 times.
+
+FIX: `train_pool.py` gained `POOL_SHORT_P` (default 0.0 = old behaviour): on a chat-track step,
+with probability P draw a short-direct row instead of a uniform chat row.
+
+PRE-REGISTERED GATE (written before the run, 14:45 IST): same readings as v1-v3 -
+  pass iff stop_by_eos >= 4/5 AND loops <= 1/5 AND held-out chat CE <= 2.3775.
+Arm (`shortbase_shortp_chain.sh`): v1 pool, from roll-CLEAN-CHAT-100M/best.pt, 12,000 steps,
+lr 1e-5, POOL_SHORT_P=0.9, POOL_EOS_W=1, POOL_SEED=1, POOL_VAL_FROM=data/pool10M/pool.jsonl.
+Expected visits per short row = (12000/3) * 0.9 / 1555 = 2.3 (16x v1).
+Run -> lens/runs/roll-SHORTBASE-SHORTP-100M, log lens/runs/shortbase_shortp_sft.log,
+gate lens/runs/shortbase_shortp_gate.txt; then eval_short_train.py on best.pt.
+
 ### Result (pending)
-(arm at step 1750/3000 at 14:20 IST, log lens/runs/shortbase_eosw4_sft.log, best val 2.2818 @ 1749)
 
 ## How large is the stop signal the trainer actually sees? (2026-12-26 14:20, measured)
 

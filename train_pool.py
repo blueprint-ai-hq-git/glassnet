@@ -70,8 +70,22 @@ def run():
     tok = BPETokenizer.load("data/chat/tokenizer.json")
     rows = load_pool()
     by_track = {}
+    short_rows = []
+    _SHORT_SRC = os.environ.get("POOL_SHORT_SRC", "short-direct")
     for tr, text, _ in rows:
         by_track.setdefault(tr, []).append(text)
+    with open(POOL, encoding="utf-8") as _f:
+        for _line in _f:
+            _o = json.loads(_line)
+            if _o["src"] == _SHORT_SRC:
+                short_rows.append(_o["text"])
+    # POOL_SHORT_P: probability that a chat-track step draws a short-direct row instead of a
+    # uniform chat row. 0 = old behaviour. 2026-12-26: eval_short_train.py showed the arms stop
+    # on only 6-11 of 30 of their OWN short training rows because uniform sampling over the
+    # chat track visits each short row ~0.14 times in a 3000-step run.
+    SHORT_P = float(os.environ.get("POOL_SHORT_P", "0.0"))
+    print("[pool-sft] short-direct rows %d | POOL_SHORT_P %.2f" % (len(short_rows), SHORT_P),
+          flush=True)
     print("[pool-sft] rows per track: %s" % {k: len(v) for k, v in by_track.items()},
           flush=True)
     # held-out val: last 16 chat rows (from POOL_VAL_FROM when set, so CE stays comparable)
@@ -135,7 +149,10 @@ def run():
 
     for step in range(START, STEPS):
         tr = tracks[int(rng.integers(0, len(tracks)))]
-        text = by_track[tr][int(rng.integers(0, len(by_track[tr])))]
+        if tr == "chat" and SHORT_P > 0.0 and short_rows and rng.random() < SHORT_P:
+            text = short_rows[int(rng.integers(0, len(short_rows)))]
+        else:
+            text = by_track[tr][int(rng.integers(0, len(by_track[tr])))]
         ids = tok.encode(text, add_bos=False)
         # loss mask: chat rows = assistant turns only (flag 1 after <assistant> id 4,
         # back to 0 at <user> id 3); math/book rows train on EVERY token (mask=1).
