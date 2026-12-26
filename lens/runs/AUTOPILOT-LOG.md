@@ -17320,3 +17320,26 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   inputs exist roll-CLEAN-CHAT-100M/best.pt (401,454,245 B), pool10M_shortbase/pool.jsonl (36,930,734 B),
   pool10M/pool.jsonl (36,641,681 B); short_ladder_gate.py present; roll-SHORTBASE-FIX-100M empty (overwritten on run).
 - Mail: 42 unread, Google/YouTube/Play automated only. No public doc changed, no commit.
+
+## 2026-12-26 19:31 wake (SOBER playing - light check only, no heavy work)
+- Sober (Roblox, CPU) running while shortbase_shortp_eosw20_chain.sh (pid 2722853, 2h48m) trains.
+- Live: step 11825/12000, tok 4.342M, 10082s in lens/runs/shortbase_shortp_eosw20_sft.log; last VAL 2.4588 at 11749 (best 2.3440, best.pt 401,458,733 B 19:29 in roll-SHORTBASE-SHORTP-EOSW20-100M).
+- GPU 3168 MiB / 70% (Sober sharing), ~175 steps left (~12 min). Nothing launched by me; QUEUE-STATUS says queue empty since 16:58.
+- Mail: 42 unread, automated only (Google/Play terms notices). No public doc change.
+
+## 2026-12-26 19:46 STAND-BY (sober running)
+- Game check: sober PID 3557373/3557400 active -> no heavy work done, queue job untouched.
+- shortbase_fix SFT alive and progressing: lens/runs/shortbase_fix_sft.log tail = step 350, ce 2.7026, 0.164M tok, 572s; rolling ckpts in lens/runs/roll-SHORTBASE-FIX-100M.
+- Marker lens/runs/SHORTBASE-FIX-DONE absent; queue item still PENDING/RUNNING. Telegram message sent.
+
+## 2026-12-26 20:0x - EOSW20 arm recorded as FAIL (3/5 stop, 2/5 loops); v5 fixed-path arm past its CE bar at step 749
+- Game check: no sober/RobloxPlayer/cs2 (pgrep empty). GPU 33%, 2574 MiB.
+- Running: train_pool.py pid 3615293 under run_shortbase_fix.sh (started 19:36 via gs_run.sh), log lens/runs/shortbase_fix_sft.log
+  tail step 975 | chat ce 2.9145 | tok 0.459M | 1490s; 3 VAL blocks so far, best VAL step 749 chat CE 3.2184 (bar 3.3653),
+  best.pt 401,458,733 B 19:57 in lens/runs/roll-SHORTBASE-FIX-100M. ~2000 steps left (~55-80 min); chain then runs
+  eval_speech.py -> eval_short_train.py -> short_ladder_gate.py bar 3.3653 -> shortbase_fix_verdict.txt.
+- Recorded in docs/history/SHORT-STOP-LADDER.md: EOSW20 arm (finished 19:43, old buggy-bank path) gate VERDICT stop_by_eos 3/5 |
+  loops 2/5 | distinct_first_tokens 4/5, selfcheck n=30 stop 18/30 | exact 0/30 | loops 10/30 | mean_len 36.4, VAL best 2.3440 over
+  48 blocks (lens/runs/shortbase_shortp_eosw20_gate.txt, shortbase_shortp_eosw20_selfcheck.txt, shortbase_shortp_eosw20_sft.log DONE).
+  Source files: lens/runs/shortbase_shortp_eosw20_gate.txt, lens/runs/shortbase_shortp_eosw20_selfcheck.txt.
+- Mail: 42 unread, automated Google/YouTube/Play only. No public page changed (STATUS/README unchanged); local commit only, no push.

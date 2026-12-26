@@ -333,6 +333,22 @@ Same pre-registered gate: stop_by_eos >= 4/5 AND loops <= 1/5 AND held-out chat 
 Run -> lens/runs/roll-SHORTBASE-SHORTP-EOSW20-100M, log lens/runs/shortbase_shortp_eosw20_sft.log.
 Launch ONLY if roll-SHORTBASE-SHORTP-100M fails its gate; if v4 passes, v5 is moot.
 
+### Result of the EOSW20 arm (2026-12-26 19:37, `lens/runs/shortbase_shortp_eosw20_gate.txt`, `shortbase_shortp_eosw20_selfcheck.txt`)
+
+Measured 19:37-19:43 on the 12,000-step arm (started 16:42, on the OLD buggy 2-D bank branch - the
+process loaded glassnet_ctx.py before the 16:50 fix, so this arm still trained and generated on the
+mismatched attention):
+
+    gate VERDICT:      stop_by_eos 3/5 | loops 2/5 | distinct_first_tokens 4/5
+    selfcheck (n=30):  stop_by_eos 18/30 | exact_answer_match 0/30 | loops 10/30 | mean_len 36.4
+    VAL chat CE best 2.3440 over 48 blocks, last 2.4588 at step 11749 (trainer path, shortbase_shortp_eosw20_sft.log, DONE)
+
+Gate bar was stop_by_eos >= 4/5 AND loops <= 1/5 AND CE <= 2.3775 -> FAIL on the stop rate and the
+loop rate. Raising the EOS weight 20x on the pre-fix path did not make the model stop (3/5 vs 4/5
+needed); the CE bar was passed (2.3440) but the CE number was on the buggy trainer path anyway.
+This closes the old-path ladder: v1..v4 and EOSW20 all fail, and the fixed-path v5 re-run below is
+the first arm whose training and generation attention agree.
+
 
 ## ROOT CAUSE FOUND (2026-12-26 16:50): the trainer and the generator ran DIFFERENT global attention
 
