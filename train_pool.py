@@ -31,7 +31,8 @@ TRACK_OF = {"smol-magpie-ultra": "chat", "oasst2": "chat",
             "orca-math": "math", "openwebtext": "book",
             # short-answer chat pool (2026-12-26): all of these are chat rows
             "facts": "chat", "smalltalk": "chat", "csqa": "chat",
-            "gsm8k-short": "chat", "synth-math": "chat"}
+            "gsm8k-short": "chat", "synth-math": "chat",
+            "hh-rlhf": "chat"}
 VAL_EVERY, CK_EVERY = 250, 250
 CHUNK = CH
 
