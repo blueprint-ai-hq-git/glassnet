@@ -243,3 +243,23 @@ Run -> lens/runs/roll-SHORTBASE-EOSW4-100M, log lens/runs/shortbase_eosw4_sft.lo
 gate lens/runs/shortbase_eosw4_gate.txt.
 
 ### Result (pending)
+(arm at step 1750/3000 at 14:20 IST, log lens/runs/shortbase_eosw4_sft.log, best val 2.2818 @ 1749)
+
+## How large is the stop signal the trainer actually sees? (2026-12-26 14:20, measured)
+
+Tool: `measure_eos_signal.py` (new, root) - replays train_pool.py's exact data stream
+(same POOL_SEED, same track sampling, same random chunk window) with no model on CPU and
+reports the share of the TOTAL loss weight mass that sits on `<eos>` (id 2) targets.
+
+    arm                 pool                       steps  rows w/ >=1 eos   eos share of weight mass
+    base (EOSW=1)       data/pool10M/pool.jsonl    3000   2673 / 3000 89.1%      0.207%
+    v1 pool (EOSW=4)    data/pool10M_shortbase     3000   2679 / 3000 89.3%      0.859%
+      short-direct rows were 225 / 987 = 22.8% of chat samples; 3,109 eos targets, 1.036 per step
+
+Source files: `lens/runs/eos_signal_base_eosw1.txt`, `lens/runs/eos_signal_v1_eosw4.txt`.
+
+Reading: EOSW=4 raises the stop signal only 0.207% -> 0.859% of the weight mass - still under 1%.
+So if this arm fails stop_by_eos, the pre-registered conclusion is that the stop signal was not
+strong enough to test the hypothesis, not that EOS weighting cannot work: the next rung would be
+EOS weight that makes eos >= ~5-10% of the mass (EOSW ~ 25-50, measured with this same tool
+before the launch).
