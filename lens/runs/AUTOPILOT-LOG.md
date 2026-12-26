@@ -17235,3 +17235,15 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   lens/runs/QUEUE-MACHINE.txt. Driver (300 s poll) will wait while live_workers>0 and launch the
   fixed-path arm as soon as delta's arm ends; gs_run.sh will notify on completion.
 - Local commit only (no push, owner rule); sync run.
+
+## 2026-12-26 17:17 - gate tool could not judge the v5 arm: its CE bar was hard-coded to the pre-fix base
+- State verified: delta's shortbase_shortp_eosw20 arm (pid 2722855, OLD code path) at step 2850/3000, best chat CE
+  2.3440 (lens/runs/shortbase_shortp_eosw20_sft.log); queue driver pid 3031 alive, cycling in its live-worker wait
+  branch so it will pick up lens/scripts/run_shortbase_fix.sh within 20 s of that trainer exiting. Nothing to launch.
+- FOUND: lens/scripts/short_ladder_gate.py had CE_BAR = 2.3775 hard-coded (= 2.2775 pre-fix base + 0.10). The v5
+  fixed-path arm's pre-registered bar is 3.3653 (= 3.2653 fixed-path base + 0.10), so the tool would have printed FAIL
+  on a valid pass. FIXED: optional 3rd argument ce_bar (default 2.3775 unchanged for v1-v3).
+  VERIFIED: shortp arm 2 args -> "best chat CE 2.3090 (need <=2.3775) ok, GATE FAIL rc=1"; 3 args 3.3653 ->
+  "need <=3.3653 ok"; v1 shortbase_gate -> stop 0/5 MISS, CE 2.2587 ok, FAIL rc=1. Old verdicts reproduce.
+  v5 command: python3 lens/scripts/short_ladder_gate.py lens/runs/shortbase_fix_gate.txt lens/runs/shortbase_fix_sft.log 3.3653
+- Local commit only (no push, owner rule); sync run.
