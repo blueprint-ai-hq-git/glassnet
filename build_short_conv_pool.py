@@ -39,7 +39,7 @@ def main():
     tok = BPETokenizer.load("data/chat/tokenizer.json")
     rows, seen = [], set()
 
-    def add(src, lic, q, a):
+    def add(src, lic, q, a, min_tok=3):
         q, a = q.strip(), a.strip()
         if not q or not a or len(q) > 500 or "\n" in a[:1]:
             return False
@@ -49,7 +49,7 @@ def main():
         if a.isdigit() or re.fullmatch(r"-?\d+(\.\d+)?", a):
             return False   # numeric goes through the capped numeric slice only
         ans_ids = tok.encode(a, add_bos=False)
-        if len(ans_ids) > MAX_ANS_TOK or len(ans_ids) < 3:
+        if len(ans_ids) > MAX_ANS_TOK or len(ans_ids) < min_tok:
             return False
         seen.add(key)
         text = "<user> %s\n<assistant> %s<eos>" % (q, a)
@@ -124,11 +124,13 @@ def main():
 
     # 5) hand-written facts + smalltalk from build_short_pool.py
     import build_short_pool as bsp
+    # 2026-12-26 fix: min_tok=1 for these hand-written one-word facts ("Paris" is 2 BPE tokens and the
+    # old min_tok=3 filter silently dropped them - France, Italy, ... were missing from the pool)
     for q, a in bsp.FACTS.items():
-        if add("facts", "MIT (own hand-written)", q, a):
+        if add("facts", "MIT (own hand-written)", q, a, min_tok=1):
             n_num += 1
     for q, a in bsp.SMALLTALK.items():
-        if add("smalltalk", "MIT (own hand-written)", q, a):
+        if add("smalltalk", "MIT (own hand-written)", q, a, min_tok=1):
             n_num += 1
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)

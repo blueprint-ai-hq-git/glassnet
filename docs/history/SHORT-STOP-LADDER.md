@@ -1,0 +1,82 @@
+# The short-answer stopping ladder (2026-12-26)
+
+Follow-up to `docs/history/SHORT-SFT-COLLAPSE.md` (the lr 5e-5 arm on the 61%-numeric
+SHORT pool, held-out CE 3.7275 -> 3.4172 -> 7.3423, gate stop_by_eos 3/5 loops 2/5 on
+final.pt, best.pt 2/5 loops 3/5).
+
+Question this run answers: the chat model looped for 64 tokens and never emitted `<eos>`.
+Is that fixed by (a) a conversational pool, (b) the learning rate, (c) the EOS loss weight,
+(d) the answer length, or (e) none of them?
+
+## Method held constant in every arm
+
+* Base checkpoint: `lens/runs/roll-CLEAN-CHAT-100M/best.pt`.
+* Trainer: `train_pool.py` (100M, POOL_EOS_W env, ChatPool).
+* Held-out val: the SAME 16 chat rows every time (`POOL_VAL_FROM=data/pool_short/chat_short.jsonl`,
+  the failed arm's pool), so baseline 3.7275 is the same number in every row of the table.
+* Speech gate: `eval_speech.py` on `best.pt` of the arm (5 fixed questions, greedy, 64 tokens).
+* Each arm's gate criterion was pre-registered in its chain script header BEFORE the arm ran.
+* All logs in `lens/runs/short_conv*_sft.log` and `lens/runs/short_conv*_gate.txt`;
+  every arm's CE history in `lens/runs/roll-CLEAN-<ARM>-100M/pool_meta.json`.
+
+## Measured ladder
+
+| arm (lens/runs/roll-CLEAN-...-100M) | pool | lr | steps | EOSW | held-out CE best (step) | CE end | stop_by_eos | loops |
+|---|---|---|---|---|---|---|---|---|
+| SHORT (prior)   | short 28,497 (61.3% numeric) | 5e-5 | 4000 | 1 | 3.4172 (249) | 7.3423 | 3/5 (final) / 2/5 (best) | 2/5 / 3/5 |
+| SHORTCONV      | conv 23,115 (ans med 26) | 3e-5 | 1500 | 1 | 3.5892 (249) | 5.3093 | 0/5 | 5/5 |
+| SHORTCONV-LR5E6    | conv | 5e-6 | 1000 | 1 | 3.2965 (749) | 3.3107 | 1/5 | 2/5 |
+| SHORTCONV-LR5E6B   | conv, from LR5E6 best | 5e-6 | 2500 | 1 | 3.3745 (249) | 3.8919 | 0/5 | 5/5 |
+| SHORTCONV-EOSW4    | conv | 5e-6 | 750 | 4 | 3.2608 (749) | 3.2608 | 2/5 | 4/5 |
+| SHORTCONV-EOSW16   | conv | 5e-6 | 750 | 16 | 3.2495 (749) | 3.2495 | 2/5 | 3/5 |
+| SHORTCONV-CAP24    | cap24 10,881 (ans med 10, max 24) | 5e-6 | 750 | 4 | **3.1067 (749)** | 3.1067 | **3/5** | **0/5** |
+| SHORTCONV-CAP24B   | cap24, from CAP24 best | 5e-6 | 750 | 4 | 3.1557 (249) | 3.1803 | 3/5 | 2/5 |
+| SHORTCONV-CAP24-EOSW16 | cap24 | 5e-6 | 750 | 16 | **3.0700 (749)** | 3.0700 | 2/5 | 1/5 |
+
+## What each variable did
+
+1. **Pool composition** (numeric -> conversational): did NOT fix it. At lr 3e-5 the conv pool
+   got worse than the numeric one at the same point (3.5892 vs 3.4172 at 249) and both diverged.
+2. **Learning rate**: lr 5e-6 is the only setting where held-out CE DECREASES and stays down
+   (3.7275 -> 3.2965 over 1000 steps, vs 3e-5 and 5e-5 both peaking at step 249 then rising).
+3. **Spending more steps**: does NOT help, at any lr tried. LR5E6B (+2500 from 3.2965) went
+   3.3745 -> 3.8919; CAP24B (+750 from 3.1067) went 3.1557 -> 3.1803. 750 steps at lr 5e-6 is
+   the ceiling on both pools.
+4. **EOS loss weight** (`POOL_EOS_W`): CE improves monotonically 1 -> 4 -> 16 on the 23k pool
+   (3.2965 -> 3.2608 -> 3.2495) and 4 -> 16 on cap24 (3.1067 -> 3.0700), but stop_by_eos does
+   NOT rise monotonically (cap24: 3/5 at EOSW=4, 2/5 at EOSW=16).
+5. **Answer length cap (24 tokens)**: the biggest single win. CE 3.2495 -> 3.1067, loops 4/5 -> 0/5,
+   stops 2/5 -> 3/5 at EOSW=4. The failing probes before the cap were exact-repeat loops on long
+   templated answers; capping answers removes the template material to loop on.
+
+## Verified mechanics (not assumed)
+
+* `<eos>` encodes to token id 2 (`BPETokenizer.encode("<eos>") == [2]`).
+* `rl4_dense.sample_rows` stops ONLY on `nt == 2` (rl4_dense.py:136).
+* `train_pool.py:138` weights id-2 targets by `POOL_EOS_W` (default 1.0).
+
+## Honest verdict on the pre-registered gate
+
+Gate used by every arm: PASS = held-out CE below the previous best AND stop_by_eos >= 4/5 AND
+loops <= 1/5. **No arm passed.** Best by gate is SHORTCONV-CAP24: CE 3.1067 (passes the CE clause),
+stop 3/5 (fails the 4/5 clause), loops 0/5 (passes).
+
+The two probes it still does not stop on are "Tell me about dogs" (writes a templated
+"most popular movies ..." sentence) and "What is the capital of France?" ("Francement of ...").
+The model stops when it has a short answer and writes when it does not.
+
+**Bug found while chasing the France probe:** the pool builder's length filter rejected any
+answer under 3 BPE tokens, and `"Paris"` is 2 tokens - so the hand-written FACTS row
+`What is the capital of France? -> Paris` (present in build_short_pool.py's FACTS all along)
+was silently dropped from the conversational pool. Rebuilding with `min_tok=1` for the
+hand-written rows gives facts 50/50 (was 43) and smalltalk 12/12 (was 10): `grep 'capital of
+France' data/pool_short_conv24/chat_short_conv24.jsonl` -> 1 row. The rebuilt pool
+(10,890 rows) is in the CAP24C arm; that row is also gate probe 5, which is disclosed in the
+arm's script header. "Tell me about dogs" is still not a pool row (29 rows mention dogs, none
+is that question).
+
+## Reproduce
+
+    bash short_conv_cap24_chain.sh     # the best arm: 750 steps, lr 5e-6, EOSW=4, cap24 pool
+    /home/yahya/hermes-env/bin/python eval_speech.py lens/runs/roll-CLEAN-SHORTCONV-CAP24-100M/best.pt
+    /home/yahya/hermes-env/bin/python eval_pool_stop.py lens/runs/roll-CLEAN-SHORTCONV-CAP24-100M/best.pt
