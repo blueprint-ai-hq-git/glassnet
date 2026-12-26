@@ -85,13 +85,15 @@ is that question).
 
 Pre-registered: recipe counts as robust only if >= 2 of 3 seeds (POOL_SEED 31/32/33, same pool,
 750 steps, lr 5e-6, EOSW=4) reach stop_by_eos >= 4/5 and loops <= 1/5 with held-out CE < 3.7275.
-Sources: lens/runs/short_conv_seed31_gate.txt, _seed32_gate.txt, _seed33_sft.log.
+Sources: lens/runs/short_conv_seed31_gate.txt, _seed32_gate.txt, _seed33r_gate.txt
+(seed 33 re-run after Disk 4 was freed: short_conv_seed33r_chain.sh, roll-CLEAN-SHORTCONV-SEED33R-100M/best.pt
+401,458,733 bytes, same pool 10,890 rows and baseline 3.7275 as seeds 31/32).
 
 | seed | CE @749 | stop_by_eos | loops | note |
 |------|---------|-------------|-------|------|
 | 31   | 3.1740  | 1/5         | 3/5   | identical to CAP24C - deterministic stream confirmed |
 | 32   | 3.1498  | 2/5         | 2/5   | |
-| 33   | -       | -           | -     | crashed saving best.pt at step 249: HARD DISK 4 was 100% full; best.pt truncated |
+| 33   | 3.2073  | 1/5         | 1/5   | re-run 2026-12-26 11:19 (distinct_first_tokens 4/5); first attempt crashed saving best.pt when Disk 4 was 100% full |
 
-VERDICT: FAIL (0 of 2 measured seeds qualify; the stop behaviour is not reproduced by seeding).
-Seed 33 is unmeasured, not a pass.
+VERDICT: FAIL (0 of 3 seeds reach stop >= 4/5 and loops <= 1/5; the CAP24 3/5-stop result was a single draw).
+Seed spread in best CE: 3.1498-3.2073 (mean 3.1770).
