@@ -303,3 +303,23 @@ So if this arm fails stop_by_eos, the pre-registered conclusion is that the stop
 strong enough to test the hypothesis, not that EOS weighting cannot work: the next rung would be
 EOS weight that makes eos >= ~5-10% of the mass (EOSW ~ 25-50, measured with this same tool
 before the launch).
+
+### Measured with the v4 sampler (SHORT_P=0.9, POOL_SEED=1, 3000 steps, 2026-12-26 14:51)
+
+    arm                         POOL_EOS_W   rows short / chat   eos share of weight mass
+    SHORTP sampler              1.0          940 / 1003 (93.7%)  0.274%   (eos_signal_shortp09_eosw1.txt)
+    SHORTP sampler              20.0         940 / 1003           5.203%   (eos_signal_shortp09_eosw20.txt)
+    SHORTP sampler              40.0         940 / 1003           9.892%   (eos_signal_shortp09_eosw40.txt)
+
+So the running v4 arm (SHORT_P=0.9, EOS_W=1) trains on a stop signal of only 0.274% of the
+weight mass - an eos share barely above the 0.207% base pool. If its gate fails on stop_by_eos,
+that is still not a test of EOS weighting; it is mainly a test of whether visiting the short
+rows (2.3x per row) at the normal eos weight is enough.
+
+### Next rung v5 - PREPARED, NOT LAUNCHED (still conditional on v4 FAIL, gate written at 16:19)
+
+Launcher `shortbase_shortp_eosw20_chain.sh` (same v4 pool, init, 12,000 steps, lr 1e-5,
+POOL_SHORT_P=0.9, POOL_SEED=1, but POOL_EOS_W=20 -> measured 5.203% eos mass).
+Same pre-registered gate: stop_by_eos >= 4/5 AND loops <= 1/5 AND held-out chat CE <= 2.3775.
+Run -> lens/runs/roll-SHORTBASE-SHORTP-EOSW20-100M, log lens/runs/shortbase_shortp_eosw20_sft.log.
+Launch ONLY if roll-SHORTBASE-SHORTP-100M fails its gate; if v4 passes, v5 is moot.
