@@ -72,7 +72,11 @@ def run():
     del ck
     print("[pool-sft] loaded %s" % os.path.basename(src), flush=True)
     opt = AdamW32(list(m.parameters()), lr=LR, cpu_states=False)
-    rng = np.random.default_rng(31)
+    # 2026-12-26: POOL_SEED makes the data stream reproducible and scalable (default 31 = old stream).
+    SEED = int(os.environ.get("POOL_SEED", "31"))
+    torch.manual_seed(SEED)
+    torch.cuda.manual_seed_all(SEED)
+    rng = np.random.default_rng(SEED)
     t0, best_val, hist, tok_seen = time.time(), float("inf"), [], 0
 
     START = 0
