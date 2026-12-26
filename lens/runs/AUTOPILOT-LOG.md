@@ -17221,3 +17221,17 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   VRAM under the 5 GB rule; delta's arm continues alone (2.7 GB). Fixed-path arm to be relaunched when
   the GPU is free (next wake). Told delta on the bus.
 - STATUS.md/README.md unchanged. Local commit only (no push, owner rule); sync run.
+
+## 2026-12-26 17:00 - fixed-path arm queued safely: driver's live-worker guard was missing (restored)
+- Checked GPU: delta's shortbase_shortp_eosw20 arm (pid 2722855, started 16:43, OLD code) at step 1225/3000,
+  45% GPU / 2664 MiB; my killed job (proc_e92cb3df71c6) exited as intended, nothing left behind.
+- FOUND: lens/scripts/live_workers.py (the queue driver's second-trainer guard, glassnet_driver.sh:49) did
+  NOT exist on disk, so `|| echo 0` read 0 and the driver would have launched a queued job on top of a
+  running trainer. Wrote it; first version returned 0 because its EXCLUDE "hermes" matched the venv path
+  /home/yahya/hermes-env/bin/python -> narrowed to "hermes-agent" and "/home/yahya/.hermes".
+  TESTED: live_workers.py prints 1 with delta's train_pool.py running (verbose: "2722855 train_pool.py").
+- Created lens/scripts/run_shortbase_fix.sh (runs shortbase_fix_chain.sh, OUTCOME: SHORTBASE_FIX_DONE) and
+  added queue item lens/scripts/run_shortbase_fix.sh|shortbasefix|lens/runs/SHORTBASE-FIX-DONE to
+  lens/runs/QUEUE-MACHINE.txt. Driver (300 s poll) will wait while live_workers>0 and launch the
+  fixed-path arm as soon as delta's arm ends; gs_run.sh will notify on completion.
+- Local commit only (no push, owner rule); sync run.
