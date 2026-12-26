@@ -28,7 +28,10 @@ OUT_DIR = os.environ.get("POOL_OUT", os.path.join(RUNS, "roll-POOL-%s" % SIZE))
 STEPS = int(os.environ.get("POOL_STEPS", "18000"))
 LR = float(os.environ.get("POOL_LR", "1e-4"))
 TRACK_OF = {"smol-magpie-ultra": "chat", "oasst2": "chat",
-            "orca-math": "math", "openwebtext": "book"}
+            "orca-math": "math", "openwebtext": "book",
+            # short-answer chat pool (2026-12-26): all of these are chat rows
+            "facts": "chat", "smalltalk": "chat", "csqa": "chat",
+            "gsm8k-short": "chat", "synth-math": "chat"}
 VAL_EVERY, CK_EVERY = 250, 250
 CHUNK = CH
 
