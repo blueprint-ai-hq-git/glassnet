@@ -17363,3 +17363,15 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - Verified results: lens/runs/shortbase_fix_verdict.txt = GATE PASS stop_by_eos 5/5 (>=4), loops 0/5 (<=1), best chat CE 3.1849 (<=3.3653); lens/runs/shortbase_fix_gate.txt distinct_first_tokens 4/5; lens/runs/shortbase_fix_selfcheck.txt n=30 stop 27/30, exact_answer_match 0/30, loops 2/30, mean_len 13.3; lens/runs/shortbase_fix_sft.log DONE best 3.1849 (12 VAL blocks, best step 2749); lens/runs/roll-SHORTBASE-FIX-100M/best.pt 401,458,733 B.
 - Recorded in docs/history/SHORT-STOP-LADDER.md (replaced "Result (pending)") and appended to STATUS.md, with the honest limit stated: exact 0/30, probe answers wrong ("What is 2 + 2?" -> "It is 24."). README unchanged. Local commit only, no push (standing rule).
 - Mail: 42 unread, automated only.
+
+## 2026-12-26 21:02 - diagnosed the 0/30 exact match on the v5 fixed-path arm (answer CE 2.1527)
+- No game running (pgrep sober/RobloxPlayer/cs2 empty). GPU 13-18%, 313 MiB, no trainer; queue empty, driver idle.
+- New script lens/scripts/measure_short_rows_ce.py (read-only, no training): teacher-forced CE and token acc on the
+  ANSWER tokens of the same 30 short-direct rows eval_short_train.py samples (seed 7, 250 answer tokens).
+  v5 roll-SHORTBASE-FIX-100M/best.pt step 2749: answer CE 2.1527, token acc 57.60% (144/250)
+  base roll-CLEAN-CHAT-100M/best.pt step 249: answer CE 4.0871, token acc 28.40% (71/250)
+  Source: lens/runs/shortbase_fix_shortrows_ce.txt
+- Reading: the short answers are half fit, not memorised. POOL_SHORT_P was 0.00 (shortbase_fix_sft.log head:
+  1555 short-direct of 7079 chat rows), so each short row is visited ~0.14 times in 3000 steps; at 57.6% token
+  accuracy an ~8-token exact match is under 1% by chance. Next lever: POOL_SHORT_P > 0 + more steps.
+- Recorded in docs/history/SHORT-STOP-LADDER.md and STATUS.md; local commit only, no push.

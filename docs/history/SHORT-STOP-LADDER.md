@@ -424,3 +424,23 @@ the only things it certifies. The next open question is answer quality on the fi
 checkpoint's train CE and the selfcheck exact rate (0/30) say the short-base rows were learned as
 "stop after a short plausible clause", not as answers. Source: `lens/runs/shortbase_fix_gate.txt`,
 `lens/runs/shortbase_fix_verdict.txt`, `lens/runs/shortbase_fix_selfcheck.txt`.
+
+### Why exact answer match is 0/30: the short answers are only half fit (2026-12-26 21:0x)
+
+`lens/scripts/measure_short_rows_ce.py` (new, read-only, no training) measures teacher-forced CE and
+token accuracy on the ANSWER tokens (after `<assistant>`, including `<eos>`) of the same 30
+short-direct rows `eval_short_train.py` samples (same rng seed 7; 250 answer tokens total).
+
+    checkpoint                              step   answer CE   answer token acc
+    roll-SHORTBASE-FIX-100M/best.pt (v5)     2749     2.1527     0.5760 (144/250)
+    roll-CLEAN-CHAT-100M/best.pt (base)        249     4.0871     0.2840 (71/250)
+
+Source: `lens/runs/shortbase_fix_shortrows_ce.txt`. So v5 halved answer CE (4.09 -> 2.15) and doubled
+token accuracy (28.4% -> 57.6%) but the answers are NOT fit: the training stream draws the chat track
+(7,079 rows of which 1,555 are short-direct) uniformly, so a 3000-step run visits each short row ~0.14
+times (`train_pool.py` line 82-86, POOL_SHORT_P=0.00 in `shortbase_fix_sft.log` head). Exact match on an
+~8-token answer needs every token right; at 57.6% token accuracy the expected exact rate is under 1%.
+So 0/30 is answer-content not learned, not an eval-comparator artifact (comparator strips trailing "." and
+spaces only, `eval_short_train.py` line 61) and not only the broken path. Next lever: POOL_SHORT_P > 0
+(the already-built draw-probability knob) with enough steps to visit short rows many times, then re-check
+exact match and the 5-probe gate.
