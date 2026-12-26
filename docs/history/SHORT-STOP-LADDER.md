@@ -115,3 +115,34 @@ teaches (long, templated text), not a knob the 750-step short-conv arm can suppl
 CAP24/31-33 arms did move it (0/5 -> 1-2/5 stops, 1/5 -> 1-3/5 loops) but nowhere near 4/5.
 Next lever: the base pool itself needs short direct answers for these question classes
 (written fresh, not the 5 gate probes), before the stop ladder gets any further runs.
+
+## Base pool answer-shape measurement (2026-12-26 12:02)
+
+Tool: `pool_answer_stats.py` (new, root). Source file: `lens/runs/pool10M_answer_stats.txt`.
+Pool: `data/pool10M/pool.jsonl`, 13,546 rows, 11,639 with `<assistant>` (openwebtext has 0).
+
+    answer ends <eos>                10,462 / 11,639  (89.9%)
+    answer tokens                    median 227, p25 125, p75 398, p90 615, max 2,896
+    answers <= 24 tokens                345 / 11,639  (3.0%)
+    answers <= 24 tok AND end <eos>     327 / 11,639  (2.8%)
+    answers that are themselves a question   932  (8.0%)
+
+Per source (rows / answers / end-eos / <=24 tok+eos):
+    smol-magpie-ultra  1971 / 1971 / 1971 /   1
+    oasst2             3553 / 3553 / 2376 / 159
+    orca-math          6115 / 6115 / 6115 / 167
+    openwebtext        1907 /    0 /    0 /   0
+
+Probe-class user questions present in the pool, and how many carry a short (<=24 tok, ends <eos>)
+answer:
+    name        64 rows,  9 short     (9/64)
+    greeting    24 rows,  4 short
+    tell_about  46 rows,  1 short
+    arith     1034 rows, 17 short
+    capital     12 rows,  1 short
+
+Reading: the base pool teaches long answers (median 227 tokens) and only 2.8% of its answers are
+short and terminated. On the four probe classes other than arithmetic it has at most 1-9 short
+answers total, so "the base never stops" (previous section, stop_by_eos 0/5) is a data property.
+Next lever confirmed: fresh short direct-answer rows for these question classes added to the pool,
+not another short-conv arm on the unchanged base.
