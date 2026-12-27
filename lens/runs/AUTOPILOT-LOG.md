@@ -17887,3 +17887,10 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - Checkpoints: latest.pt 802,935,051 B 21:31, best.pt 401,458,733 B 20:37 -> inside 2 h rule.
 - Mail: gn_mail.py unread -> automated Google/YouTube notices only.
 - Mid-run, no verdict -> no public doc change, local commit only.
+
+## 2026-12-27 22:12 - BIGPOOL2 VAL refresh (worker wake)
+- STATE: arm 2 (roll-BIG2-100M) alive: gs_run 1875991 -> run_bigpool2.sh 1876007 -> chain 1876008 -> train_pool.py 1876009. Log lens/runs/big_pool2_sft.log at step 28925 | book | ce 1.4436 | 14.957M tok | 14289s (~0.494 s/step). 90000 total -> 61075 left ~8.4 h, ETA ~06:30 IST 28 Dec. GPU 65%, 3128 MiB (trainer 3002, cap 5 GB). Trigger pids 14302/1875991 stale; real trainer 1876009. No sober/RobloxPlayer/cs2; STOP-NIGHT absent; WAKETEST/ACTIVE absent; BIGPOOL2-DONE absent. Mail: 42 unread, all automated (Google/YouTube/Google Play); no human.
+- VAL refresh (python3 lens/scripts/big_val_trend.py --log lens/runs/big_pool2_sft.log --out lens/runs/BIG2-VAL-TREND.json): n=115 (was 102 -> 25499), latest 3.2224 @ 28749, best 3.1881 @ 19249 unchanged. all-n slope -0.000723/1000 t=-2.186 (was -0.000294 t=-0.735 at n=102 -> now nominal significance); since_15000 n=55 slope -0.001293 t=-1.484; since_20000 n=35 slope -0.003291 t=-1.808 (was -0.000728 t=-0.181; strongest window yet, others stay n.s., min in 20k+ is 3.1924 @ 26749).
+- Note: --log/--out need paths relative to repo root (lens/runs/...), a bare filename fails FileNotFoundError; first call corrected, real run succeeded.
+- Checkpoints: latest.pt 802,935,051 B 21:59:34 (+0530), best.pt 401,458,733 B 20:37:43 -> inside 2 h rule.
+- Mid-run, no verdict -> no public doc change, local commit only.
