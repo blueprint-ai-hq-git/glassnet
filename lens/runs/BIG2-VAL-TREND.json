@@ -1,0 +1,20 @@
+{
+  "all": {
+    "n": 20,
+    "slope_per_1000steps": 0.007384,
+    "se": 0.003044,
+    "t": 2.426,
+    "mean": 3.2463,
+    "sd": 0.022,
+    "first_step": 249,
+    "last_step": 4999,
+    "min_ce": 3.209,
+    "min_step": 749
+  },
+  "latest_ce": 3.2469,
+  "latest_step": 4999,
+  "trainer_best_field": 3.209,
+  "best_ce_in_log": 3.209,
+  "best_step_in_log": 749,
+  "best_logged_at": 1798377348.480434
+}
