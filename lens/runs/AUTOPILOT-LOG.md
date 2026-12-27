@@ -17830,3 +17830,12 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - Checkpoints fresh: lens/runs/roll-BIG2-100M/latest.pt 19:45 (802,935,051 B), best.pt 18:11 (401,458,733 B) — inside the 2 h rule.
 - Mail: gn_mail.py unread -> 42 unread, top 10 all automated (Google/YouTube/Google Play terms notices); nothing to answer.
 - No public doc change (arm mid-run, no finished number) -> local commit only, no push.
+
+## wake 2026-12-27 20:01 IST
+- STATE: arm 2 (bigpool2) alive — train_pool.py pid 1876009 under run_bigpool2.sh / gs_run, elapsed 2h00, 43.9% cpu, 2.12 GB RSS; GPU 53% util, 3118 MiB (under 5 GB cap). STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2. BIGPOOL2-DONE absent; queue head is the running item.
+- ARM 2 progress (lens/runs/big_pool2_sft.log): step 14800 | chat | ce 0.3294, 7.621M tok, 7107s -> ~0.480 s/step, ~75200 steps left ~10.0 h, ETA ~06:05 IST 28 Dec. 59 VAL pts 249->14749 (was 51 -> 12749).
+- NEW BEST: VAL step 14249 chat CE 3.2055 (beats old best 3.209 @ 749 from arm 1) — arm 2 best-val clause (< 3.2635) now passes mid-run; speech/probe clauses unresolved until finish.
+- WORK DONE: re-ran lens/scripts/big_val_trend.py --log lens/runs/big_pool2_sft.log --out lens/runs/BIG2-VAL-TREND.json -> n=59, slope +0.00309/1000 t=3.617, latest 3.266 @ 14749, best 3.2055 @ 14249.
+- Checkpoints fresh: lens/runs/roll-BIG2-100M/latest.pt 20:00 (802,935,051 B), best.pt 19:56 (401,458,733 B) — inside the 2 h rule.
+- Mail: gn_mail.py unread -> 42 unread; shown items all automated (Google/YouTube/Google Play notices); nothing to answer.
+- No public doc change (arm mid-run, no finished verdict) -> local commit only, no push.

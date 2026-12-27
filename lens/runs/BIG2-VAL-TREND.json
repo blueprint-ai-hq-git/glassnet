@@ -1,20 +1,20 @@
 {
   "all": {
-    "n": 51,
-    "slope_per_1000steps": 0.005014,
-    "se": 0.000983,
-    "t": 5.102,
-    "mean": 3.2596,
-    "sd": 0.0316,
+    "n": 59,
+    "slope_per_1000steps": 0.00309,
+    "se": 0.000854,
+    "t": 3.617,
+    "mean": 3.2593,
+    "sd": 0.0307,
     "first_step": 249,
-    "last_step": 12749,
-    "min_ce": 3.209,
-    "min_step": 749
+    "last_step": 14749,
+    "min_ce": 3.2055,
+    "min_step": 14249
   },
-  "latest_ce": 3.2989,
-  "latest_step": 12749,
-  "trainer_best_field": 3.209,
-  "best_ce_in_log": 3.209,
-  "best_step_in_log": 749,
-  "best_logged_at": 1798380996.3851867
+  "latest_ce": 3.266,
+  "latest_step": 14749,
+  "trainer_best_field": 3.2055,
+  "best_ce_in_log": 3.2055,
+  "best_step_in_log": 14249,
+  "best_logged_at": 1798381875.6402485
 }
