@@ -17847,3 +17847,8 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - Checkpoints fresh: lens/runs/roll-BIG2-100M/latest.pt 20:16 (802,935,051 B), best.pt 19:56 (401,458,733 B) — inside the 2 h rule.
 - Mail: gn_mail.py unread -> 42 unread, senders all automated (Google x4, GitHub 3, HF, YouTube, Google Play); nothing to answer.
 - No public doc change (arm mid-run, no finished number) -> local commit only, no push.
+
+## 2026-12-27 20:33 - BIGPOOL2 VAL trend refresh (worker wake)
+- Trainer roll-BIG2-100M running (pid 1876008 chain, log lens/runs/big_pool2_sft.log), step ~18875, 9.72M tok, VRAM 3118 MiB, GPU ~55%.
+- Refreshed lens/runs/BIG2-VAL-TREND.json from the log (n=75 VAL pts, was n=67 @ 16749): latest VAL step 18749 chat CE 3.2101 (0.0046 above arm best 3.2055 @ 14249); since-15000 fit n=15, slope -0.009336/1000 steps, t=-2.168 (first significant downward window for this arm).
+- latest.pt 802,935,051 B written 20:32:29 (+0530). No game running; no human mail.
