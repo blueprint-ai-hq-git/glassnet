@@ -11533,3 +11533,23 @@ The chat model's short-SFT ladder had five failed arms (v1-v4 + EOS weight 20x) 
 What it does not show: exact answer match is **0/30** and the probe replies are wrong in content ("What is 2 + 2?" -> "It is 24."). The gate certifies stopping and CE only; answer quality on the fixed path is the open question. Details: `docs/history/SHORT-STOP-LADDER.md`.
 
 Why exact answer match is **0/30**: teacher-forced CE on the answer tokens of the same 30 short-direct rows is **2.1527** with token accuracy **57.6% (144/250)** for v5 (`step 2749`), against base CE **4.0871** / 28.4% (`lens/runs/shortbase_fix_shortrows_ce.txt`, new `lens/scripts/measure_short_rows_ce.py`). The answers are half fit, not memorised: the uniform chat draw visits each short row ~0.14 times in 3000 steps (`shortbase_fix_sft.log` head: short-direct 1555 of 7079 chat rows, POOL_SHORT_P 0.00).
+
+## 15x data did not fix the answers: the big-pool arm failed its own gate (2026-12-27)
+
+The 100M chat model was trained 60,000 more steps on a fresh 156.1M-token licensed pool (`data/poolBIG`, sources
+and licences in `DATA_LICENSES.md`) after fixing a 4.6x speed bug (fp16 autocast was
+slower than fp32 on this GPU, so the step runs fp32) and a validation leak (6 of the 16 held-out chat rows sat
+inside the pool; the clean 10 are `data/valBIG/val.jsonl`). It saw 31.07M tokens, 0.2 epochs.
+
+Pre-registered gate (written in `big_pool_chain.sh` before the run: speech stop >= 4/5 and loops <= 1/5, and any
+improvement on the 16-question exact-answer probe over the v5 baseline 0/16):
+
+- **Held-out chat CE fell from 3.2256 (step 0) to 3.1898 at step 55499**, over 191 validation points; the last
+  VAL at step 59999 was 3.2400 (`lens/runs/roll-BIG-100M/pool_meta.json`, `lens/runs/big_pool_sft.log:2424`).
+- **Verdict: FAIL.** Speech gate stop_by_eos 4/5 (ok) but **loops 2/5 vs a <= 1 bar**; probe **exact answers 0/16**,
+  unchanged from baseline (`lens/runs/big_pool_gate.txt`, `lens/runs/big_pool_probe.txt`,
+  `lens/runs/BIGPOOL-ARM1-VERDICT.json`). Arithmetic answers are still "It is 21." for 2+2, 7+8 and 12x12.
+
+So 15x more data moved the loss and left the answers where they were. The continuation arm (roll-BIG2-100M, 90,000
+steps from step-60000 weights) is running; its pre-registered bar is strictly below 3.1898 plus the same speech and
+exact-answer clauses. Write-up: `docs/history/BIGPOOL-2026-12-27.md` section 15.
