@@ -17867,3 +17867,15 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - Checkpoints: latest.pt 802,935,051 B 21:01, best.pt 401,458,733 B 20:37 -> inside 2 h rule.
 - Mail: gn_mail.py unread -> only automated GitHub notices; nothing from a real person.
 - Mid-run, no finished verdict -> no public doc change, local commit only, no push.
+
+## 2026-12-27 21:17 - BIGPOOL2 VAL refresh + per-domain CE diagnosis (worker wake)
+- STATE: arm 2 (roll-BIG2-100M) alive: gs_run 1875991 -> run_bigpool2.sh 1876007 -> big_pool2_chain.sh 1876008 -> train_pool.py 1876009 (elapsed 3h14m, 43.5% cpu, 713 MB RSS). Log lens/runs/big_pool2_sft.log at step 23750 | chat | ce 3.4331 | 12.291M tok | 11645s (0.490 s/step; ~66250 steps left ~9.0 h, ETA ~06:20 IST 28 Dec). GPU 54%, 3376 MiB (under 5 GB cap). STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2. BIGPOOL2-DONE absent. Mail: 42 unread, all automated.
+- VAL (lens/runs/BIG2-VAL-TREND.json, re-run of lens/scripts/big_val_trend.py): n=94 VAL pts (was 88 -> 21999), latest 3.2448 @ 23499, best 3.1881 @ 19249; all-n slope -0.000266/1000 t=-0.615; since_15000 n=34 slope -0.000908 t=-0.643; since_20000 n=14 slope +0.000159 t=0.035 -> the 20:47 downward window has flattened, plateau 3.244 +- 0.017 since 20k. Gate best-val clause (< 3.2635) still passes on best 3.1881.
+- NEW WORK, per-domain train CE (lens/runs/BIG2-DOMAIN-CE.json, 950 step-lines parsed from the same log):
+  chat 2.0459 (<=8k) -> 1.9860 (8k-16k) -> 2.3133 (16k-20k) -> 2.2078 (>20k)   = rising
+  book 1.8097 -> 1.6848 -> 1.6554 -> 1.5945                                    = still falling
+  code 1.2967 -> 1.2332 -> 1.3887 -> 1.3041                                    = flat/drifted up
+  math 1.4238 -> 1.5870 -> 1.4137 -> 1.5873                                    = flat/drifted up
+  So the VAL chat-CE plateau is mirrored by chat TRAIN CE rising (2.05 -> 2.21) while book keeps improving: the model is trading chat for book, not overfitting. Caveat: single-batch CE, sd ~0.98 on chat, so this is a directional signal, not a verdict.
+- Checkpoints: latest.pt 802,935,051 B 21:14, best.pt 401,458,733 B 20:37 (+0530) -> inside 2 h rule.
+- Local commit only (BIG2-VAL-TREND.json + BIG2-DOMAIN-CE.json); no public doc changed, no push.

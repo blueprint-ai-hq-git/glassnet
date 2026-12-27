@@ -1,0 +1,47 @@
+{
+  "log": "lens/runs/big_pool2_sft.log",
+  "n_rows": 950,
+  "last_step": 23725,
+  "domains": {
+    "math": {
+      "n": 148,
+      "last_step": 23725,
+      "last_ce": 3.0668,
+      "ce_mean_le8k": 1.4238,
+      "ce_mean_8k_16k": 1.587,
+      "ce_mean_16k_20k": 1.4137,
+      "ce_mean_gt20k": 1.5873,
+      "sd_gt20k": 0.4859
+    },
+    "book": {
+      "n": 190,
+      "last_step": 23300,
+      "last_ce": 0.9879,
+      "ce_mean_le8k": 1.8097,
+      "ce_mean_8k_16k": 1.6848,
+      "ce_mean_16k_20k": 1.6554,
+      "ce_mean_gt20k": 1.5945,
+      "sd_gt20k": 0.9146
+    },
+    "chat": {
+      "n": 426,
+      "last_step": 23675,
+      "last_ce": 1.6728,
+      "ce_mean_le8k": 2.0459,
+      "ce_mean_8k_16k": 1.986,
+      "ce_mean_16k_20k": 2.3133,
+      "ce_mean_gt20k": 2.2078,
+      "sd_gt20k": 0.9834
+    },
+    "code": {
+      "n": 186,
+      "last_step": 23700,
+      "last_ce": 1.7552,
+      "ce_mean_le8k": 1.2967,
+      "ce_mean_8k_16k": 1.2332,
+      "ce_mean_16k_20k": 1.3887,
+      "ce_mean_gt20k": 1.3041,
+      "sd_gt20k": 0.9388
+    }
+  }
+}
