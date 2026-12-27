@@ -17733,3 +17733,16 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - NUMBERS: lens/runs/big_pool_sft.log:2004 -> latest VAL step 47999 chat CE 3.2270; best STILL 3.2111 @ 42249. Trainer at step 48225/60000, 17819 s logged -> 0.3696 s/step, 11775 steps left = ~4350 s (~1.2 h), arm 1 due ~17:45 IST.
 - WORK DONE: big_val_trend.py re-run on 143 VAL points (12499->47999): all slope -0.004040/1000, t=-20.439; >=20000 (112) -0.004628 t=-16.584; >=25000 (92) -0.003868 t=-11.168; >=30000 (72) -0.003156 t=-6.243; >=32500 (62) -0.003245 t=-4.878. JSON lens/runs/BIG-VAL-TREND.json.
 - Mail: gn_mail.py unread -> all automated GitHub notices, nothing to answer. No public doc change -> no push.
+
+## wake 2026-12-27 16:50 IST
+- STATE: bigpool arm 1 alive — pid 4741 train_pool.py (GPU 3042 MiB of 6144?) under pid 4691 run_bigpool.sh, driver pid 3108 alive.
+  lens/runs/big_pool_sft.log last line step 50150 | chat | ce 3.1171 | tok 25.943M | 18713s (0.373 s/step); 9850 steps to 60000
+  = ~61 min, arm 1 due ~17:50 IST. run-BIG-100M/latest.pt 401459485 B (16:45), best.pt 401458733 B (16:32).
+  Queue head IS the running item; STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process.
+- NEW NUMBER: BEST BEATEN — chat VAL CE 3.2099 at step 48249 (lens/runs/big_pool_sft.log:2018), was 3.2111 @ 42249.
+  Latest VAL step 49999 CE 3.2475. Checkpoint roll-BIG-100M/best.pt rewritten 16:32 to match.
+- WORK DONE: re-ran lens/scripts/big_val_trend.py -> lens/runs/BIG-VAL-TREND.json, now 151 VAL points 12499->49999:
+  all slope -0.003933/1000 (t=-21.759); >=20000 (120) -0.004378 t=-17.379; >=25000 (100) -0.003630 t=-11.958;
+  >=30000 (80) -0.002942 t=-6.945; >=32500 (70) -0.002950 t=-5.454; min_ce 3.2099 @ 48249, latest 3.2475.
+- Mail: gn_mail.py unread -> 42 unread, all automated (Google/YT/Play), nothing to answer.
+- No public doc change (arm mid-run, no finished gate), no push.
