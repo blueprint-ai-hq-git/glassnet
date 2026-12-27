@@ -444,3 +444,20 @@ So 0/30 is answer-content not learned, not an eval-comparator artifact (comparat
 spaces only, `eval_short_train.py` line 61) and not only the broken path. Next lever: POOL_SHORT_P > 0
 (the already-built draw-probability knob) with enough steps to visit short rows many times, then re-check
 exact match and the 5-probe gate.
+
+### Arm v6: short-row oversampling (2026-12-27 09:2x, pre-registered before the run)
+
+Lever named above: `POOL_SHORT_P > 0` + more steps. Recipe is v5 unchanged
+(`shortbase_fix_chain.sh`: fixed 2-D path, pool10M_shortbase, `roll-CLEAN-CHAT-100M/best.pt`,
+lr 1e-5, seed 1, `POOL_EOS_W=1.0`), with two env changes only:
+`POOL_SHORT_P 0.00 -> 0.80` and `POOL_STEPS 3000 -> 12000`
+(`shortbase_oversample_chain.sh`, queued as `lens/scripts/run_shortbase_oversample.sh` ->
+`lens/runs/SHORTBASE-OVS-DONE`). Expected short-row visits: 12000 steps x 0.4688 chat track x
+0.80 / 1555 short rows = 2.89 per row (v5: 0.14). Estimated runtime ~3.8 h at v5's 1.14 s/step.
+
+PRE-REGISTERED GATE (all five must hold):
+    stop_by_eos >= 4/5 | loops <= 1/5 | best held-out chat CE <= 3.3653
+    selfcheck exact_answer_match >= 6/30  (v5: 0/30)
+    answer CE on the same 30 rows <= 1.50 (v5: 2.1527, `measure_short_rows_ce.py`)
+Outputs: lens/runs/shortbase_ovs_{sft.log,gate.txt,selfcheck.txt,shortrows_ce.txt,verdict.txt}.
+A clause that fails is recorded as failed; no redefinition.

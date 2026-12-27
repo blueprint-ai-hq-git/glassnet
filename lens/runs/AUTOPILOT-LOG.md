@@ -17375,3 +17375,14 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   1555 short-direct of 7079 chat rows), so each short row is visited ~0.14 times in 3000 steps; at 57.6% token
   accuracy an ~8-token exact match is under 1% by chance. Next lever: POOL_SHORT_P > 0 + more steps.
 - Recorded in docs/history/SHORT-STOP-LADDER.md and STATUS.md; local commit only, no push.
+
+## 2026-12-27 09:2x - queued arm v6 (short-row oversampling): the next lever from the 21:02 diagnosis
+- Game check: pgrep sober/RobloxPlayer/cs2 empty. GPU 0%, 116 MiB. No trainer alive; QUEUE-MACHINE had no pending item,
+  glassnet_driver.sh alive (pid 3053).
+- Wrote shortbase_oversample_chain.sh + lens/scripts/run_shortbase_oversample.sh (v5 recipe, only POOL_SHORT_P 0 -> 0.8
+  and POOL_STEPS 3000 -> 12000; expected 12000*0.4688*0.8/1555 = 2.89 visits per short row vs 0.14 in v5; ~3.8 h at
+  v5's 1.14 s/step). Pre-registered gate in the chain header and docs/history/SHORT-STOP-LADDER.md: stop>=4/5,
+  loops<=1/5, held-out chat CE <= 3.3653, selfcheck exact >= 6/30 (v5 0/30), answer CE <= 1.50 (v5 2.1527).
+- bash -n OK on both scripts; appended the queue line to lens/runs/QUEUE-MACHINE.txt
+  (lens/scripts/run_shortbase_oversample.sh|shortbaseovs|lens/runs/SHORTBASE-OVS-DONE).
+- Mail: 42 unread, automated Google/YouTube/Play only. No public doc changed (nothing finished), local commit only.
