@@ -17408,3 +17408,83 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   mid_v6_shortrows_ce.txt: answer CE 1.7921 (v5 2.1527), answer token acc 61.60% (154/250) vs v5 57.6%
   => exact still 0/30 at step ~1/6 of the arm; the CE half of the lever is moving, exact match is not yet.
 - No public doc changed (mid-arm read, arm not judged). Local only, nothing pushed.
+
+## 2026-12-27 10:20 - mid-arm read of BIG-pool arm (snapshot at step 249) - early warning, gate would FAIL now
+- Game check: no sober/RobloxPlayer/cs2 (only my own hermes wake proc matched). GPU 63%, 3320 MiB, trainer pid 249228.
+- Live: lens/runs/big_pool_sft.log step 3700/60000 | chat ce 3.0280 | tok 1.902M | 1704s (~0.9 s/step, ETA ~00:45).
+  VAL curve (lens/runs/big_pool_sft.log lines 16-198): step249 3.2635 (best) ... 3499 3.2921 vs BASELINE 3.2256 (line 5).
+  So held-out chat CE has not once beaten the arm's own warm-start baseline; best is +0.0379 above it.
+- Wrote lens/scripts/mid_big_eval.sh (read-only: copies best.pt to lens/runs/snap-BIG-mid.pt 401,458,733 B, runs the
+  two pre-registered measures). Ran it: snapshot step 249.
+  lens/runs/mid_big_gate.txt: VERDICT stop_by_eos 4/5 | loops 2/5 | distinct_first_tokens 3/5   (bar: stop>=4, loops<=1) -> FAIL on loops
+  lens/runs/mid_big_probe.txt: stop_by_eos 15/16 | loops 3/16 | exact answers 0/16 (v5 baseline: 5/5, 0/5, 14/16 stop, 0/16 exact)
+  Identity drift from the pool: "What is your name?" -> "I am Open Assistant." (oasst2 rows); 2+2 -> "It is 28."; 7+8 -> "It is 40."
+- Not killed: 6% of the arm, 10-row val is noisy, and the pre-registered endpoint is step 60000. Flagged to Yahya with one question.
+- Mail: 42 unread, automated (Google/YouTube/Play) only. No public doc change (arm not judged), nothing committed.
+
+## 2026-12-27 10:32 - BIG-pool arm degrades further by step 5249 (live latest.pt, not just best.pt)
+- Game check: no sober/RobloxPlayer/cs2. GPU 64%, 3338 MiB (trainer pid 249228), under 5 GB.
+- Live: lens/runs/big_pool_sft.log line 315 step 5525 | math | ce 2.9351 | tok 2.877M | 2603s (~0.9 s/step, ETA ~00:30 Dec 28).
+  VAL curve lines 16-296: best STILL 3.2635 at step 249; step 5249 = 3.3182 vs arm's own warm-start
+  BASELINE 3.2256 (line 5) -> +0.0926 above baseline, never once below it in 21 VAL evals.
+- Wrote lens/scripts/mid_big_live_eval.sh (read-only: copies roll-BIG-100M/latest.pt 401,459,485 B to
+  lens/runs/snap-BIG-live.pt and runs the two same gate measures). Snapshot is step 5249.
+  lens/runs/mid_big_live_gate.txt:   VERDICT stop_by_eos 2/5  | loops 2/5  | distinct_first_tokens 4/5   (step 249 was 4/5, 2/5, 3/5)
+  lens/runs/mid_big_live_probe.txt:  VERDICT stop_by_eos 7/16 | loops 7/16                            (step 249 was 15/16, 3/16; v5 was 14/16, 0/16)
+  Answers at step 5249: 2+2 -> a 48-token math ramble; "What is 7 + 8?" -> "8"; "12 x 12" -> "28";
+  "How many days are in a week?" -> "There are 18 days in a week?"; identity gone ("I dont know what youre asking").
+- Reading: the arm is 9% through its 60000 steps and moving AWAY from the v5 behaviour on both measures;
+  held-out chat CE has risen at 3 of the last 4 VAL points. Not killed (not my call on a running pre-registered arm;
+  asked Yahya once). Mail: 42 unread, automated only. No public doc change (arm not judged), nothing committed/pushed.
+
+## 2026-12-27 10:47 - BIG-pool arm loses the short-answer gain too (new measure at step 7249)
+- Game check: no sober/RobloxPlayer/cs2. GPU 67%, 3205 MiB, trainer pid 249228 (train_pool.py, alive), under 5 GB.
+- Live: lens/runs/big_pool_sft.log line 412 step 7425/60000 | math | 3449s (~0.9 s/step, ETA ~00:30 Dec 28).
+  VAL line 408: step 7249 chat CE 3.3074 | best STILL 3.2635 (step 249) | arm BASELINE 3.2256 (line 5) -> never once below baseline in 29 VAL evals.
+  Checkpoints fresh: roll-BIG-100M/latest.pt 401,459,485 B written 10:45 (<2 h rule met).
+- NEW measure (not previously taken on this arm): wrote lens/scripts/mid_big_shortrows.sh, snapshot of latest.pt
+  (lens/runs/snap-BIG-sr.pt 401,459,485 B) -> lens/scripts/measure_short_rows_ce.py on the same 30 rows
+  (data/pool10M_shortbase/pool.jsonl) -> lens/runs/mid_big_shortrows_ce.txt:
+    step 7249 | answer CE 2.3837 | answer token acc 54.00% (135/250)
+  Comparison (same script, same rows): v5 2.1527 / 57.6% | v6 step 1749 1.7921 / 61.60% (154/250).
+  => the BIG pool did not just fail to improve; at 12% of the arm it has moved the short-answer metric
+  BELOW the v5 baseline on both CE (+0.231) and accuracy (-3.6 points). Earlier reads: gate stop 2/5, loops 2/5 (mid_big_live_gate.txt),
+  probe stop 7/16 (mid_big_live_probe.txt).
+- Reading: 3 independent measures (chat CE, loop/stop gate, short-answer CE) all point the same way at step 249/5249/7249.
+  Arm left running (pre-registered endpoint 60000, not my call to kill). Asked Yahya once whether to stop it.
+- Mail: 42 unread, automated (Google/YouTube/Play) only. No public doc change (arm not judged), nothing committed/pushed.
+
+## 2026-12-27 11:03 - BIG-pool arm short-answer measure at step 9249: still below v5, now flat
+- Game check: no sober/RobloxPlayer/cs2. GPU ~70%, 3370 MiB, trainer pid 249228 alive; latest.pt 401,459,485 B written 11:00 (<2 h rule met).
+- Live: lens/runs/big_pool_sft.log step 9450/60000 | math | ce 2.3788 | 4.871M tok | 4401s (~0.47 s/step).
+  VAL line: step 9249 chat CE 3.2987 | best STILL 3.2635 (step 249) | arm baseline 3.2256 -> never once below baseline.
+- Re-measured short rows via lens/scripts/mid_big_shortrows.sh (snap-BIG-sr.pt, step 9249) -> lens/runs/mid_big_shortrows_ce.txt:
+  answer CE 2.3738 | token acc 53.60% (134/250). Step 7249 was 2.3837 / 54.00%; v5 baseline 2.1527 / 57.6%.
+  => degradation has plateaued around +0.22 CE / -4 pts accuracy vs v5, not recovering.
+- Arm left running (pre-registered 60000; decision already put to Yahya). Mail: 42 unread automated only. No public doc change, nothing committed.
+
+
+## 2026-12-27 11:18 - BIG-pool arm live gate at step 11249: 5-probe PASSES bar, 16-question stop 12/16, exact still 0
+- Ran lens/scripts/mid_big_live_eval.sh on snap-BIG-live.pt (401,459,485 B copy of roll-BIG-100M/latest.pt, step 11249) -> lens/runs/mid_big_live_gate.txt, lens/runs/mid_big_live_probe.txt.
+- 5-probe speech gate: stopped_by_eos 4/5, loops 1/5 (bar: >=4/5, <=1/5) -> PASS at step 11249; earlier at step 5249 it was 2/5, 2/5.
+- 16-question probe: stop 12/16 (was 7/16 at 5249; v5 baseline roll-SHORTBASE-FIX-100M was 14/16), loops 3/16. Exact answers still 0/16 (2+2 -> 'It is 24.').
+- Val chat CE still above baseline: latest VAL step 11249 CE 3.2961 trending down from 3.3138@10499, best still 3.2635@step 249, arm baseline 3.2256 -> never beat baseline yet.
+- Trainer alive (pid 249228, ~11425/60000, fp32, 5.895M tok, 5343s). Arm left running (pre-registered endpoint 60000). No public doc change, nothing committed.
+
+## 2026-12-27 11:33-11:45 - machine rebooted (owner turned on VM support); work recovered automatically
+- Owner rebooted the PC without warning (he was enabling the virtual-machine feature). Apology message,
+  he asked for the work to be started again.
+- On boot (11:33): glassnet-driver.service (pid 3108) + glassnet-wake.timer came back active by themselves and
+  relaunched lens/scripts/run_bigpool.sh -> roll-BIG-100M RESUMED from step 12250 (best 3.2635),
+  checkpoint latest.pt was intact (atomic save worked). Training back to ~0.45-0.5 s/step, 3.3-3.4 GiB GPU.
+- COLLISION: the stale glassnet-eos-chain.service (ExecStart shortbase_shortp_eosw20_chain.sh, an arm that
+  finished yesterday) ALSO auto-started and relaunched train_pool.py on the old 10M pool (pid 4173), then ran
+  eval_speech on roll-SHORTBASE-SHORTP-EOSW20-100M/best.pt. Stopped the unit + disabled it
+  (approved by owner via the approval prompt); only the big-pool trainer is left running.
+- Log truncation: big_pool_chain.sh uses `>` so the pre-reboot log lines (steps 0..12250) were overwritten when
+  the chain restarted. Post-reboot copy kept at lens/runs/big_pool_sft_afterReboot_1133.log. Numbers up to 11249
+  are in the entries above.
+- Val after resume: 12499 -> 3.4520, 12749 -> 3.3995 (vs 3.2961 at 11249 before the reboot). Cause for the bump
+  is not confirmed; candidate is the AdamW moments (m, v) NOT being saved in latest.pt - only opt.t is restored
+  (train_pool.py:248 saves {"t": opt.t}; line 142 restores opt.t only), so the moment estimates restart at zero
+  and the first few hundred steps after any resume are a re-warmup. Checked by reading the code, not yet tested.
