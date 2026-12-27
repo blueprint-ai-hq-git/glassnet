@@ -17813,3 +17813,11 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - Checkpoints fresh: roll-BIG2-100M/latest.pt 19:16 (802,935,051 B), best.pt 18:11 (401,458,733 B).
 - Mail: gn_mail.py unread -> 42 unread, top ones Google/YouTube automated; nothing to answer.
 - No public doc change (arm mid-run, no finished number) -> local commit only, no push.
+
+## wake 2026-12-27 19:31 IST
+- STATE: arm 2 (bigpool2) alive — run_bigpool2.sh 1876007 / gs_run 1875991, elapsed 1h30; GPU 56% util, 3118 MiB (under 5 GB cap). STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2 (pgrep only matched the hermes wake process itself). BIGPOOL2-DONE absent.
+- ARM 2 progress (lens/runs/big_pool2_sft.log): step 11025 | code | ce 1.9364, 5.684M tok, 5348s -> 0.485 s/step, ~78975 steps left ~10.6 h, ETA ~06:10 IST 28 Dec. 44 VAL pts 249->10999 (was 36 -> 8999).
+- WORK DONE: re-ran lens/scripts/big_val_trend.py --log lens/runs/big_pool2_sft.log --out lens/runs/BIG2-VAL-TREND.json -> n=44, slope +0.003402/1000 t=3.233 (now SIGNIFICANT upward = VAL getting worse), latest 3.2686 @ 10999, best still 3.209 @ 749. Gate (best val CE < 3.2635, stop>=4/5, loops<=1/5, probe >0/16) unresolved until the arm finishes.
+- Checkpoints fresh: roll-BIG2-100M/latest.pt 19:31 (802,935,051 B), best.pt 18:11 (401,458,733 B) — inside the 2 h rule.
+- Mail: gn_mail.py unread -> only automated GitHub security notices; nothing to answer.
+- No public doc change (arm mid-run, no finished number) -> local commit only, no push.
