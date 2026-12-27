@@ -4,6 +4,11 @@
 # 156.1M-token pool) for a 100M-parameter model, and its val CE is FLAT (3.3506 mean over 45 VAL
 # points, OLS slope +0.00135/1000 steps, t=1.70). So the lever here is simply more steps on the
 # same pool; no other knob changes.
+# (Premise corrected 14:35 - see CORRECTION below; the gate clauses are unchanged.)
+# CORRECTION 2026-12-27 14:35 (premise only, gate clauses UNCHANGED): the "val CE is FLAT" premise
+# below was early-sample noise. Re-measured on 86 VAL lines to step 33749: slope -0.003704/1000
+# steps, t=-8.653 overall; flat over the last 3750 steps (slope -0.001034, t=-0.254); best 3.2635
+# still unbeaten. See docs/history/BIGPOOL-2026-12-27.md sections 6-7 and lens/runs/BIG-VAL-TREND.json.
 # Recipe identical to big_pool_chain.sh (poolBIG, valBIG, POOL_CHUNKS=4, same track weights, lr 3e-5,
 # seed 1, POOL_EOS_W=1.0); ONLY changed: POOL_SRC = roll-BIG-100M/latest.pt (best.pt is the step-249
 # weights because the arm plateaued, latest.pt is the current ~step-26350-+-tail state), POOL_OUT = roll-BIG2-100M,

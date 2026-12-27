@@ -17616,3 +17616,27 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   bash -n OK on run_bigpool2.sh and big_pool2_chain.sh. Gate wiring re-read: eval_speech prints "VERDICT: stop_by_eos %d/5 |
   loops %d/5", probe_chat prints "Q: "/"   A: " - both match gate_bigpool2.py regexes, so the overnight verdict will parse.
 - No public doc change (STATUS.md/README unchanged, no new model result); local commit only, no push.
+
+## 2026-12-27 14:20 wake — bigpool mid-run check (no launch needed)
+- live: train_pool.py PID 4741 (141% ?) actually running via gs_run.sh -> lens/scripts/run_bigpool.sh; queue head IS the running item, so nothing to launch.
+- progress: lens/runs/big_pool_sft.log line 1122: step 32249/60000, VAL chat CE 3.2950, best 3.2635 (best inherited from the 12:36 restart, NOT beaten since: this segment's CEs run 3.4520 @12499 -> 3.2950 @32249).
+- rate: 20000 steps between 12:36:38 restart and 14:20 (log mtime), i.e. ~3.3 steps/s; ~27750 steps left.
+- checkpoint fresh: lens/runs/roll-BIG-100M/latest.pt mtime 14:15 (401459485 B); best.pt 09:52.
+- BIG-VAL-TREND.json (14:01): slope -0.002726 CE/1000 steps over steps 12499-29999, t=-4.723, mean 3.3449 -> falling, not flat.
+- no game process (pgrep -x sober/RobloxPlayer/cs2 empty); GPU 66% util, 3158 MiB used (<5 GB).
+- mail: unread are Google/YouTube/Play newsletters only, no reply sent.
+
+## 2026-12-27 14:35 wake — val trend re-measured at step 33750: falling overall, flat last 3.75k, best still unbeaten
+- Game check: no sober/RobloxPlayer/cs2 process. Trainer alive pid 4741 (train_pool.py, 42% CPU, 463 MB RSS), driven by
+  glassnet_driver.sh -> gs_run.sh -> lens/scripts/run_bigpool.sh (started 11:33). GPU 33%, 3158 MiB used (<5 GB).
+- log lens/runs/big_pool_sft.log: latest line step 33750 | math ce 2.4327 | tok 17.436M | 10583s; last VAL step 33749 chat CE 3.2708,
+  trainer best field still 3.2635. 86 VAL lines (steps 12499->33749). lens/runs/roll-BIG-100M/latest.pt written 14:30 (401,459,485 B).
+- WORK DONE: refit held-out chat CE trend, saved lens/runs/BIG-VAL-TREND.json:
+  all 86 pts mean 3.3355 sd 0.0337 slope -0.003704/1000 steps t=-8.653; >=20000 (55) slope -0.006283 t=-8.260;
+  >=25000 (35) slope -0.005704 t=-4.624; >=30000 (15) slope -0.001034 t=-0.254 (flat over last 3750 steps).
+  min single reading 3.2653 @ step 31499 vs trainer best 3.2635 -> 0.0018 ABOVE, so best unbeaten in 33.5k steps.
+  Pace from log seconds column 112 s / 250 steps = 0.448 s/step -> 26,250 steps left = ~3.27 h, 60000 due ~17:50 IST.
+- Wrote section 7 of docs/history/BIGPOOL-2026-12-27.md and appended a dated CORRECTION to the big_pool2_chain.sh header
+  (premise 'val CE is FLAT' was stale; gate clauses untouched); bash -n big_pool2_chain.sh OK.
+- Mail: gn_mail.py unread -> 42 unread, all automated (Google/YouTube/Google Play), no person to answer.
+- No public doc change (no new model result); local commit only, no push.
