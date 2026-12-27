@@ -26,7 +26,7 @@ export POOL_EOS_W=1.0
 export POOL_CHUNKS=4
 export POOL_TRACK_W="chat:0.45,math:0.15,code:0.20,book:0.20"
 
-echo "=== BIG POOL arm 2 (continuation): from roll-BIG-100M/best.pt, 90000 steps, lr 3e-5, fp32 step ==="
+echo "=== BIG POOL arm 2 (continuation): from roll-BIG-100M/latest.pt, 90000 steps, lr 3e-5, fp32 step ==="
 POOL_SEED=1 POOL_SIZE=100M POOL_STEPS=90000 POOL_LR=3e-5 \
 POOL_SRC=lens/runs/roll-BIG-100M/latest.pt \
 POOL_OUT=lens/runs/roll-BIG2-100M \
@@ -39,3 +39,6 @@ nice -n 19 ionice -c 3 $PY -u probe_chat.py lens/runs/roll-BIG2-100M/best.pt 100
 echo "big pool 2 probe rc=$?"
 tail -1 lens/runs/big_pool2_gate.txt
 tail -1 lens/runs/big_pool2_probe.txt
+# binary pre-registered verdict -> lens/runs/BIGPOOL2-GATE.json (clauses A, B, C)
+$PY -u lens/scripts/gate_bigpool2.py > lens/runs/big_pool2_verdict.txt 2>&1
+echo "big pool 2 verdict rc=$?"

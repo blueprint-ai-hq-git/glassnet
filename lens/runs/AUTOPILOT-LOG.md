@@ -17587,3 +17587,17 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   moments (running arm predates the moments fix), so expect a warm-up dip for a few thousand steps first.
 - Mail: gn_mail.py unread -> 42 unread, all automated (Google/YouTube/Google Play), no person to answer.
 - No public doc change (no new verified model number), nothing pushed; local commit of the staged scripts + docs.
+
+## 2026-12-27 13:5x - BIG arm healthy at step 28225; wrote the binary gate judge for bigpool2 (clauses were manual)
+- Game check: none (sober/RobloxPlayer/cs2 absent). Trainer alive pid 4741 (train_pool.py), log lens/runs/big_pool_sft.log
+  latest line step 28225 | chat ce 2.7300 | tok 14.525M | 7928s; lens/runs/roll-BIG-100M/latest.pt written 13:44 (401,459,485 B),
+  best.pt 09:52. Latest VAL: step 27999 chat CE 3.3045, running best still 3.2635 (63 VAL points in the log); GPU 3158 MiB, 57%.
+- Mail: gn_mail.py unread -> 42 unread, all automated (Google/YouTube/Google Play), no person to answer.
+- WORK DONE: wrote lens/scripts/gate_bigpool2.py - turns the pre-registered BIGPOOL2 gate into one binary verdict
+  (lens/runs/BIGPOOL2-GATE.json, clauses A speech stop_by_eos>=4/5 & loops<=1/5, B holdout chat CE STRICTLY below the BIG
+  arm's own best, C probe_chat exact answers > 0/16; 11 factual questions have fixed regexes, written before any result) and
+  wired it into big_pool2_chain.sh after eval_speech + probe_chat. Also fixed the stale banner in big_pool2_chain.sh
+  ("from best.pt" -> latest.pt). bash -n OK; dry-run on last night's real files (shortbase_fix_gate.txt + probe_fix_100M.txt):
+  A True (5/5, 0 loops), C exact 0/16 with answers like "2 + 2 -> It is 24", B baseline read 3.2635 from the trainer's own
+  best field (log min is only 3.3003 because the log was truncated at the reboot) -> 3.2635 is the baseline the gate uses.
+- No public doc change (no new verified number), nothing pushed. Local commit of the script + chain edit.
