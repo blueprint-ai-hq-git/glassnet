@@ -17839,3 +17839,11 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - Checkpoints fresh: lens/runs/roll-BIG2-100M/latest.pt 20:00 (802,935,051 B), best.pt 19:56 (401,458,733 B) — inside the 2 h rule.
 - Mail: gn_mail.py unread -> 42 unread; shown items all automated (Google/YouTube/Google Play notices); nothing to answer.
 - No public doc change (arm mid-run, no finished verdict) -> local commit only, no push.
+
+## wake 2026-12-27 20:16 IST
+- STATE: arm 2 (bigpool2) alive — train_pool.py pid 1876009 under big_pool2_chain.sh 1876008 / run_bigpool2.sh 1876007 / gs_run 1875991; GPU 3002 MiB (under 5 GB cap) via nvidia-smi --query-compute-apps. STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2. Trigger facts named pids 8039/8040 which no longer exist (real pids above). BIGPOOL2-DONE absent; queue head is the running item.
+- ARM 2 progress (lens/runs/big_pool2_sft.log): step 16750 | chat | ce 0.3331, 8.605M tok, 8016s -> 0.4786 s/step, ~73250 steps left ~9.7 h, ETA ~06:00 IST 28 Dec. 67 VAL pts 249->16749 (was 59 -> 14749).
+- WORK DONE: re-ran /home/yahya/hermes-env/bin/python lens/scripts/big_val_trend.py --log lens/runs/big_pool2_sft.log --out lens/runs/BIG2-VAL-TREND.json -> all n=67, slope +0.001952/1000 t=2.716 (upward = VAL drifting worse, weaker than last wake's t=3.617), latest 3.285 @ 16749, best 3.2055 @ 14249, since_15000 n=7 slope -0.006 t=-0.313 (dimming). No verdict possible until finish at 90000; gate best-val clause (<3.2635) passes so far.
+- Checkpoints fresh: lens/runs/roll-BIG2-100M/latest.pt 20:16 (802,935,051 B), best.pt 19:56 (401,458,733 B) — inside the 2 h rule.
+- Mail: gn_mail.py unread -> 42 unread, senders all automated (Google x4, GitHub 3, HF, YouTube, Google Play); nothing to answer.
+- No public doc change (arm mid-run, no finished number) -> local commit only, no push.
