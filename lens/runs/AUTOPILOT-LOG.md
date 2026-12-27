@@ -17821,3 +17821,12 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - Checkpoints fresh: roll-BIG2-100M/latest.pt 19:31 (802,935,051 B), best.pt 18:11 (401,458,733 B) — inside the 2 h rule.
 - Mail: gn_mail.py unread -> only automated GitHub security notices; nothing to answer.
 - No public doc change (arm mid-run, no finished number) -> local commit only, no push.
+
+## wake 2026-12-27 19:46 IST
+- STATE: arm 2 (bigpool2) alive — train_pool.py pid 1876009 under run_bigpool2.sh 1876007 / gs_run 1875991, elapsed 1h45, 43.7% cpu, 2.12 GB RSS; GPU 34-52% util, 3118 MiB total (under 5 GB cap). STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2 (pgrep only matched this hermes wake process). BIGPOOL2-DONE absent; queue head is the running item.
+- NOTE: trigger facts named pids 6266/6267 which no longer exist; real trainer pid is 1876009 (ps -eo pid,args).
+- ARM 2 progress (lens/runs/big_pool2_sft.log): step 12975 | code | ce 1.3618, 6.692M tok, 6248s -> 0.4814 s/step, ~77025 steps left ~10.3 h, ETA ~06:05 IST 28 Dec. 51 VAL pts 249->12749 (was 44 -> 10999).
+- WORK DONE: re-ran lens/scripts/big_val_trend.py --log lens/runs/big_pool2_sft.log --out lens/runs/BIG2-VAL-TREND.json -> n=51, slope +0.005014/1000 steps, t=5.102 (upward = VAL getting WORSE, stronger than last wake's +0.003402 t=3.233), latest 3.2989 @ 12749, best still 3.209 @ 749. No verdict possible until arm finishes at 90000; arm 1's gate already FAILED (BIGPOOL-ARM1-VERDICT.json: probe 0/16, speech fail, best 3.1898 @ 55499).
+- Checkpoints fresh: lens/runs/roll-BIG2-100M/latest.pt 19:45 (802,935,051 B), best.pt 18:11 (401,458,733 B) — inside the 2 h rule.
+- Mail: gn_mail.py unread -> 42 unread, top 10 all automated (Google/YouTube/Google Play terms notices); nothing to answer.
+- No public doc change (arm mid-run, no finished number) -> local commit only, no push.
