@@ -17502,3 +17502,88 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - NOT yet in effect: the live trainer loaded the old code at 11:33, so its checkpoints still lack moments.
   Deliberately not restarted (a restart now would throw away the ~3700 steps of warmup it just did for zero
   gain). Fix takes effect on the next natural restart/resume; then the next resume should NOT spike.
+
+## 2026-12-27 12:19 - BIG-pool live gate at ~step 17500 (mid-arm read, no verdict)
+- Game check: none running. Trainer alive: pid 4741 train_pool.py fp32, step 17525, log lens/runs/big_pool_sft.log
+  (latest.pt written 12:16, 401,459,485 bytes, so the 2h checkpoint rule is met).
+- Ran lens/scripts/mid_big_live_eval.sh on a snapshot of roll-BIG-100M/latest.pt (snap-BIG-live.pt, 401,459,485 B).
+  Outputs: lens/runs/mid_big_live_probe.txt, lens/runs/mid_big_live_gate.txt, console lens/runs/mid_big_live_eval.out.
+  - 5-probe speech gate: stop_by_eos 5/5, loops 0/5, distinct_first_tokens 4/5 -> PASS (bar: stop>=4/5, loops<=1/5).
+  - 16-question probe: stop_by_eos 12/16, loops 4/16 (at 11249 it was 12/16, loops 3/16) -> unchanged count,
+    one more looping answer (the "sqrt(16)" answer loops 1.00). Exact answers still 0.
+- Val CE is NOT recovering after the 11:33 resume (the re-warmup explanation is now in doubt):
+  15249 3.3320, 15749 3.3326, 16249 3.3336, 16499 3.3371, 16749 3.3310, 16999 3.3382,
+  17249 3.3626, 17499 3.3631 (pre-reboot read at 11249 was 3.2961; best 3.2635 at step 249).
+  So 0.067 above the pre-reboot value and drifting up, not down, 5250 steps past the resume.
+- The AdamW-moments fix (commit 756f060) is still NOT in effect: the running process loaded the old
+  train_pool.py at 11:33, so its checkpoints carry no moments. It only takes effect on the next restart.
+  Deliberately did not restart (a kill would make big_pool_chain.sh fall through to eval and gs_run.sh
+  write BIGPOOL-DONE, ending the 60000-step arm). Asked Yahya whether to restart the arm to activate the fix.
+
+## 2026-12-27 12:37 - val CE plateau confirmed (no recovery); restart is now one command, NOT run
+- Trainer alive pid 4741 train_pool.py step 19250 (log lens/runs/big_pool_sft.log, latest.pt 12:33). Wrappers 4689 (gs_run.sh) / 4691 (run_bigpool.sh) / 4696 (big_pool_chain.sh). GPU 16% / 3411 MiB, no game running.
+- Val CE after the 11:33 resume: steps 15249..19249, 17 evals, mean 3.3440, min 3.3303, max 3.3706 - flat. Pre-reboot 11249 was 3.2961, so +0.0479 permanently. The "it is just re-warming up" explanation is dead. Source: lens/runs/big_pool_sft.log.
+- Wrote lens/scripts/restart_bigpool_arm.sh (dry-run by default; `... go` executes). It stops the WHOLE old chain (gs_run.sh -> run_bigpool.sh -> big_pool_chain.sh -> train_pool.py) matched by full cmdline, because killing only the python lets big_pool_chain.sh fall through to eval and gs_run.sh write BIGPOOL-DONE; and pkill -f on a bare pattern would hit the hermes wake prompt. It snapshots big_pool_sft.log (the chain truncates it), then relaunches the same chain through gs_run.sh with label bigpool_r2 (marker lens/runs/BIGPOOL-DONE unchanged).
+- Dry run output (lens/runs/restart_bigpool_20261227-1236.log): trainer pids 4741, wrapper pids 4689 4691 4696, latest.pt 401,459,485 B age 196 s, SYNTAX_OK.
+- Costs/benefit of running it: latest.pt was written by the old code so it has NO AdamW moments -> one more re-warmup; after that first new checkpoint (every 250 steps, ~2 min) restore works for any later reboot. Not run: waiting on his OK (asked 12:19).
+- Mail: only Google/YouTube automated reminders, nothing from a person. No public doc change this run.
+
+## 2026-12-27 12:48 - live ckpt verified to carry NO AdamW moments (fix still pending restart)
+- Game check: none running. Trainer alive pid 4741 train_pool.py (nice 19, fp32), step 20900, log lens/runs/big_pool_sft.log
+  (rolling, 488 lines since 11:33 chain restart); latest.pt written 12:46, 401,459,485 B -> 2h checkpoint rule met. GPU 46% / 3166 MiB.
+- Val CE still flat post-resume: 20249 3.3586, 20499 3.3257, 20749 3.3339 (best 3.2635 @ step 249, arm baseline 3.2256).
+- VERIFIED by reading the checkpoint zip: latest.pt has 88 entries and its data.pkl dict has opt = {t: ...} only,
+  zero opt_m / opt_v storage keys. So the commit 756f060 moments fix is confirmed NOT in effect until the next restart.
+  Check: python3 zipfile -> read 'latest.pt/data.pkl', string-scan for opt_m/opt_v (0 hits; keys present: t, step, tok_seen, best_val, state_dict).
+- Restart script lens/scripts/restart_bigpool_arm.sh is ready (dry-run ok at 12:37) and NOT run: still waiting on his OK.
+- Mail: only automated Google/YouTube notices. No public doc change, nothing committed.
+
+## 2026-12-27 13:05 - AdamW-moments resume fix verified BEFORE restart (unit replay of train_pool code)
+- Game check: none. Trainer alive pid 4741 train_pool.py, step 23050, log lens/runs/big_pool_sft.log; latest.pt written 13:04:45, 401,459,485 B (2h rule met). GPU busy, 3.1 GiB.
+- Val CE still flat post-resume: 22499 3.3493, 22749 3.3514, 22999 3.3457 (best 3.2635 @249, arm baseline 3.2256).
+- New script lens/scripts/test_moments_roundtrip.py replays train_pool.py:260-268 save + :146-158 load against the real AdamW32
+  (distill_b08_session_v2.py:104): 10 steps uninterrupted (A) vs 5 steps + save + restore + 5 steps (B), and the old no-moments path (C).
+  Results: moments restored True, t=10 = A t; bf16 round-trip rel err m 2.129e-03, v 2.095e-03;
+  max |param| diff vs A: B 5.066e-07 (rel 1.235e-07) PASS bar <1e-3; C (moments dropped) 1.671e-04 (rel 4.075e-05) = 330x larger.
+  => commit 756f060 save/load is correct; the 0.048 val regression is the pre-fix drop path, which the restart activates.
+- Restart lens/scripts/restart_bigpool_arm.sh still NOT run (waiting on his OK). No public doc change, nothing committed.
+
+## 2026-12-27 13:22 - arm plateau is statistically FLAT, ETA 18:16, restart decision now closed: let it finish
+- Game check: none (sober/RobloxPlayer/cs2 absent). Trainer alive pid 4741 (train_pool.py, old code, fp32, nice 19), wrappers
+  4689 gs_run.sh / 4691 run_bigpool.sh; step 24550, tok 12.659M, log lens/runs/big_pool_sft.log; latest.pt 401,459,485 B
+  written 13:17:16 (2h checkpoint rule met). GPU per trigger 67% / 3158 MiB.
+- MEASURED, post-11:33 val curve (lens/runs/big_pool_sft.log, 45 VAL points step 12499..24249): mean 3.3506, min 3.3242,
+  max 3.4058, OLS slope +0.00135 per 1000 steps, t=1.70 -> FLAT, no significant drift up or down. Best stays 3.2635 @ step 249
+  (arm baseline 3.2256). Pre-reboot read at 11249 was 3.2961, so +0.0545 permanent since the moments were lost.
+- VAL COMPARABILITY CHECKED: val is vchat[-16:] of POOL_VAL_FROM=data/valBIG/val.jsonl (train_pool.py:102, big_pool_chain.sh);
+  that file's mtime is 12-27 09:45, i.e. BEFORE the pre-reboot 11249 eval (snap-BIG-sr.pt 11:02) and unchanged since, so
+  3.2961 vs 3.3506 compare the same 10 clean rows (6 of the old 16 were in poolBIG, removed earlier today).
+- ETA from the log's own timer (step 12250 @ 10 s -> 24550 @ 6216 s): 0.5046 s/step; 35450 steps left = 4.97 h -> finish ~18:16,
+  then big_pool_chain.sh runs eval_speech.py -> lens/runs/big_pool_gate.txt and probe_chat.py -> lens/runs/big_pool_probe.txt,
+  then gs_run.sh writes lens/runs/BIGPOOL-DONE. Rate check done in Python on the parsed lines, not by eye.
+- RESTART DECISION CLOSED WITHOUT HIM (he has been asked 3x, no reply, he is away): DO NOT run restart_bigpool_arm.sh.
+  Reason, in numbers: restarting zeroes m,v again and re-warms for ~2000-3000 steps (last time 3.4520 -> 3.3506 plateau),
+  with 4.97 h of the arm left that would spend the tail of the 60000-step arm repeating a dip; the moments fix is already in the
+  code (commit 756f060) so the NEXT arm gets it from step 0 and from its first checkpoint. Script stays on disk for a future reboot.
+- New script lens/scripts/test_moments_roundtrip.py (13:05 entry) already proved the save/load path (B diff 5.066e-07 vs A).
+- Mail: gn_mail.py unread -> 42 unread, all automated (Google/YouTube/Google Play/HF/GitHub), no person. No public doc change,
+  nothing committed or pushed.
+
+## 2026-12-27 13:3x - staged the next arm (bigpool2) so the queue is not empty at ~18:16; trainer healthy
+- Game check: none (sober/RobloxPlayer/cs2 absent). Trainer alive pid 4741 (train_pool.py), log lens/runs/big_pool_sft.log,
+  latest line step 26400 | chat ce 1.3205 | tok 13.612M | 7072s; latest.pt 401,459,485 B written 13:30; GPU 3158 MiB.
+  Checkpoints inspected: latest.pt step 26249, best 3.26346, tok_seen 13,536,580, opt keys ['t'] (no moments - the running
+  arm predates commit 756f060). Latest VAL points 25749 3.3331 / 25999 3.3003 / 26249 3.3430, best still 3.2635.
+- Gap found: QUEUE-MACHINE.txt ends at bigpool, so once the arm finishes (ETA ~18:16) the driver has nothing to launch.
+- WORK DONE (staged, not launched): wrote big_pool2_chain.sh + lens/scripts/run_bigpool2.sh and appended the queue line
+  `lens/scripts/run_bigpool2.sh|bigpool2|lens/runs/BIGPOOL2-DONE` to lens/runs/QUEUE-MACHINE.txt (marker ABSENT, verified).
+  bash -n OK on both; data/poolBIG/pool.jsonl (562,628,028 B), data/valBIG/val.jsonl, roll-BIG-100M/latest.pt all present.
+  Continuation arm: same pool/val/track weights/POOL_CHUNKS=4/lr 3e-5/seed 1, POOL_SRC=roll-BIG-100M/latest.pt,
+  POOL_OUT=roll-BIG2-100M, POOL_STEPS=90000 (~12.5 h at 0.5046 s/step). LEVER: the BIG arm will have seen ~31M tokens
+  (0.2 epochs of a 156.1M-token pool) for a 100M model, and its val is flat (mean 3.3506 over 45 VAL points, t=1.70).
+- PRE-REGISTERED GATE (written before the run, in big_pool2_chain.sh + docs/history/BIGPOOL-2026-12-27.md section 5):
+  stop_by_eos >= 4/5 AND loops <= 1/5; best val CE on data/valBIG/val.jsonl STRICTLY below the BIG arm's own best
+  (3.2635 so far); probe_chat exact answers > 0/16 (v5 0/16). Caveat recorded: the continuation starts with zero AdamW
+  moments (running arm predates the moments fix), so expect a warm-up dip for a few thousand steps first.
+- Mail: gn_mail.py unread -> 42 unread, all automated (Google/YouTube/Google Play), no person to answer.
+- No public doc change (no new verified model number), nothing pushed; local commit of the staged scripts + docs.
