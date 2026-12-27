@@ -17762,3 +17762,24 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - WORK DONE: re-ran lens/scripts/big_val_trend.py -> lens/runs/BIG-VAL-TREND.json, 175 VAL pts 12499->55999: all slope -0.003773/1000 (t=-25.596); >=30000 (104 pts) -0.002946 t=-9.826; best 3.1898 @ 55499, latest 3.2176.
 - Mail: gn_mail.py unread -> 42 unread, all automated (Google/YouTube); nothing to answer.
 - No public doc change (arm mid-run) -> local commit only, no push.
+
+## wake 2026-12-27 17:47 IST
+- STATE: bigpool arm 1 alive — pid 4741 train_pool.py under run_bigpool.sh 4691 / gs_run 4689. GPU 3158 MiB, 69% util, 59.3 C. STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process. No BIGPOOL-DONE marker; queue head IS the running item.
+- NUMBERS: trainer at step 58225 (lens/runs/big_pool_sft.log last line), 30.152M tok, 22355 s, ~0.40 s/step -> 1775 steps to 60000 = ~12 min, arm 1 due ~18:00 IST. Latest VAL step 57999 chat CE 3.2261, best still 3.1898 @ 55499. latest.pt rewritten 17:45 (401,459,485 B), best.pt 17:26 (401,458,733 B).
+- WORK DONE: re-ran lens/scripts/big_val_trend.py -> lens/runs/BIG-VAL-TREND.json; 183 VAL pts 12499->57999: all slope -0.003592/1000 (t=-25.47); >=30000 (112 pts) -0.002603 t=-9.53; >=32500 (102 pts) -0.002545 t=-7.84.
+- Mail: gn_mail.py unread -> 42 unread, all automated; nothing to answer.
+- No public doc change (arm mid-run, and latest VAL 3.2261 is above best 3.1898) -> local commit only, no push.
+
+## wake 2026-12-27 18:02 IST
+- STATE: arm 1 FINISHED 18:01 — lens/runs/BIGPOOL-DONE (sft rc=0, gate rc=0, probe rc=0), train_pool.py exited (log line 2680 `DONE | best 3.1898`). Driver pid 3108 had already launched arm 2 at 18:01:51 (`run_bigpool2.sh`, label bigpool2): gs_run pid 1875991, train_pool pid 1876009, log lens/runs/big_pool2_sft.log (header only at sample time). GPU 116 MiB. STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game.
+- ARM 1 RESULT: 60,000 steps, 31.072M tokens, 191 VAL pts (12499->59999); best chat CE 3.1898 @ 55499 (lens/runs/big_pool_sft.log:2424), last VAL 3.2400 @ 59999, step-0 baseline 3.2256.
+- ARM 1 PRE-REGISTERED VERDICT: FAIL. speech stop_by_eos 4/5 ok but loops 2/5 > bar 1/5 (lens/runs/big_pool_gate.txt); probe exact 0/16 == v5 baseline 0/16 (lens/runs/big_pool_probe.txt). Wrote lens/runs/BIGPOOL-ARM1-VERDICT.json using gate_bigpool2.py parsers.
+- WORK DONE: docs/history/BIGPOOL-2026-12-27.md section 15 (final arm-1 numbers + verdict), STATUS.md entry, local commit (no push per the 2026-12-14 rule). Arm-2 clause-B baseline now resolves to 3.1898 via best_val_ce(ARM1_LOG); the "(3.2635 so far)" note in big_pool2_chain.sh is stale, clause unchanged.
+- Mail: 42 unread, all automated (Google/YouTube/Google Play); nothing to answer.
+
+## wake 2026-12-27 18:16 IST
+- STATE: arm 2 (bigpool2) running — train_pool.py pid 1876009 under run_bigpool2.sh 1876007 / gs_run 1875991, 2.13 GB RSS, 34.6% cpu, GPU 3118 MiB of 6144 (under 5 GB cap) at 42% util. STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2. No BIGPOOL2-DONE marker; queue head IS the running item.
+- ARM 2 progress (lens/runs/big_pool2_sft.log): step 1600 | chat | ce 1.2392 | tok 0.826M | 921s -> 0.5756 s/step, 88400 steps left = ~14.1 h, arm 2 ETA ~08:26 IST 28 Dec. VAL line: step-0 baseline 3.2400 (header line 5), 6 VAL pts so far, best 3.2090 @ step 749 (log line 44), latest 3.2408 @ 1499 (line 86) — still above baseline range, no verdict possible. Checkpoints live: roll-BIG2-100M/latest.pt 802,935,051 B (18:16), best.pt 401,458,733 B (18:11).
+- WORK DONE (code): lens/scripts/big_val_trend.py was arm-1-only (hardcoded big_pool_sft.log / BIG-VAL-TREND.json); added --log and --out args (default unchanged). Ran it on arm 2 -> lens/runs/BIG2-VAL-TREND.json: n=6, 249->1499, slope +0.01418/1000 t=0.78 (6 points = noise, reported not interpreted), min 3.209 @ 749, latest 3.2408. Regression check of the default path (arm 1, scratch out) -> 191 pts 12499->59999, slope -0.003478 t=-25.928, best 3.1898 @ 55499, unchanged vs BIGPOOL-ARM1-VERDICT.json.
+- Mail: gn_mail.py unread -> 42 unread, all automated (Google/YouTube/GitHub/HF), nothing to answer.
+- No public doc change (arm mid-run, no finished number) -> local commit only, no push.

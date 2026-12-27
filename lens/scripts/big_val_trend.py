@@ -10,6 +10,11 @@ import json, math, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LOG = os.path.join(ROOT, "lens", "runs", "big_pool_sft.log")
 OUT = os.path.join(ROOT, "lens", "runs", "BIG-VAL-TREND.json")
+# arm 2 (continuation) has its own trainer log; pass "--log <file> --out <json>" to fit it.
+if "--log" in sys.argv:
+    LOG = sys.argv[sys.argv.index("--log") + 1]
+if "--out" in sys.argv:
+    OUT = sys.argv[sys.argv.index("--out") + 1]
 PAT = re.compile(r"\[pool-sft\] VAL step (\d+) \| chat CE ([\d.]+) \| best ([\d.]+)")
 
 pts = []
