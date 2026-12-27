@@ -17879,3 +17879,11 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   So the VAL chat-CE plateau is mirrored by chat TRAIN CE rising (2.05 -> 2.21) while book keeps improving: the model is trading chat for book, not overfitting. Caveat: single-batch CE, sd ~0.98 on chat, so this is a directional signal, not a verdict.
 - Checkpoints: latest.pt 802,935,051 B 21:14, best.pt 401,458,733 B 20:37 (+0530) -> inside 2 h rule.
 - Local commit only (BIG2-VAL-TREND.json + BIG2-DOMAIN-CE.json); no public doc changed, no push.
+
+## 2026-12-27 21:33 - BIGPOOL2 VAL refresh (worker wake)
+- STATE: arm 2 (roll-BIG2-100M) alive: train_pool.py pid 1876009, log lens/runs/big_pool2_sft.log at step 25550 | chat | ce 2.2869 | 13.199M tok | 12583s (~0.491 s/step). 90000 total -> 64450 left ~8.8 h, ETA ~06:20 IST 28 Dec. VRAM 3002 MiB (cap 5 GB), GPU 27-55%. Trigger pid 12546 was stale. No sober/RobloxPlayer/cs2; STOP-NIGHT absent; WAKETEST/ACTIVE absent; BIGPOOL2-DONE absent.
+- VAL refresh (lens/scripts/big_val_trend.py --log big_pool2_sft.log --out BIG2-VAL-TREND.json): n=102 (was 94 -> 23499), latest 3.2169 @ 25499, best 3.1881 @ 19249 unchanged. all-n slope -0.000294/1000 t=-0.735; since_20000 n=22 slope -0.000728 t=-0.181 -> flat plateau 3.247 +- 0.029 from 20k onward; nothing improving since step ~19k.
+- Gate B (best VAL < arm-1 baseline 3.2635) already satisfied by 3.1881 (margin 0.075); clauses A (speech loops <=1/5) and C (probe exact >0/16) only testable at end (GPU busy with trainer).
+- Checkpoints: latest.pt 802,935,051 B 21:31, best.pt 401,458,733 B 20:37 -> inside 2 h rule.
+- Mail: gn_mail.py unread -> automated Google/YouTube notices only.
+- Mid-run, no verdict -> no public doc change, local commit only.
