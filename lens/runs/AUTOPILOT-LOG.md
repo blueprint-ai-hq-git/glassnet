@@ -17640,3 +17640,19 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   (premise 'val CE is FLAT' was stale; gate clauses untouched); bash -n big_pool2_chain.sh OK.
 - Mail: gn_mail.py unread -> 42 unread, all automated (Google/YouTube/Google Play), no person to answer.
 - No public doc change (no new model result); local commit only, no push.
+
+## 2026-12-27 14:50 wake — BEST BEATEN: held-out chat CE 3.2579 at step 34999 (was 3.2635), trend re-fit
+- Game check: no sober/RobloxPlayer/cs2. Trainer alive pid 4741 (train_pool.py, 03:14:04 elapsed, 42% CPU), driven by
+  gs_run.sh -> lens/scripts/run_bigpool.sh; queue head IS the running item, nothing to launch. GPU 61%, 3158 MiB (<5 GB).
+  One other heavy process: qemu windows-10 VM (54.6% MEM, his VM).
+- NEW NUMBER: lens/runs/big_pool_sft.log line 1276 -> "VAL step 34999 | chat CE 3.2579 | best 3.2579". First time the
+  running best moved since the 12:36 restart (and below the pre-restart 3.2635, set at step 249). best.pt rewritten 14:40
+  (401,458,733 B). Latest VAL: 3.2891 @ 35749. Step now 35800/60000.
+- WORK DONE: wrote lens/scripts/big_val_trend.py (parses VAL lines, OLS fit per step window, writes
+  lens/runs/BIG-VAL-TREND.json) and ran it on 94 VAL points (12499->35749): all slope -0.003839/1000 steps, t=-10.504,
+  mean 3.3312, sd 0.0355, min 3.2579 @ 34999; >=20000 slope -0.005869 t=-9.722; >=25000 -0.004864 t=-5.464;
+  >=30000 -0.001608 t=-0.781 (no slope on that window alone). Appended section 8 to docs/history/BIGPOOL-2026-12-27.md.
+- Gate note: gate_bigpool2.py best_val_ce takes the LOWER of log min and trainer best, so clause B now compares to
+  3.2579. Nothing in the gate edited.
+- Mail: gn_mail.py unread -> 42 unread, all Google/YouTube/GitHub automated, no person to answer.
+- No public doc change (STATUS.md / README.md): the arm is still mid-run, no gate verdict. Local commit only, no push.
