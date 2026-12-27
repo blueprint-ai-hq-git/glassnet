@@ -17715,3 +17715,21 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   Test file: /home/yahya/.hermes/cache/scratch/gtest/probe.txt (scratch, not in repo).
 - Mail: gn_mail.py unread -> 42 unread, all automated (Google TOS, YouTube, Google Play), nothing to answer.
 - No public doc change (arm mid-run, no gate verdict); local commit only, no push.
+
+## wake 2026-12-27 16:16 IST
+- STATE: bigpool arm1 alive (pid 4689/4691, train_pool on GPU pid 4741, 3042 MiB of 6144, GPU 14%). lens/runs/big_pool_sft.log
+  last line step 46350 | code | ce 0.4142 | tok 23.983M | 16952s -> step 46375 logged at 16:16, ~0.46 s/step. 13625 steps left to
+  60000 (~1.7 h). latest.pt in lens/runs/roll-BIG-100M written 16:15 (401459485 B) -> checkpointing live, best.pt 15:43.
+- NUMBERS: VAL step 46249 chat CE 3.2456 (lens/runs/big_pool_sft.log, line 136 of VAL); best STILL 3.2111 @ 42249.
+  big_val_trend.py re-run -> lens/runs/BIG-VAL-TREND.json: 136 VAL points 12499->46249 slope -0.004126/1000 t=-19.159;
+  >=30000 (65 pts) -0.003371 t=-5.597; >=32500 (55) -0.003571 t=-4.359.
+- WORK DONE (real fix): lens/runs/PLAN.txt cited 18 docs at docs/history/<NAME>.md that all moved to docs/<NAME>.md; rewrote
+  all 18 paths (verified: grep of every docs/*.md ref in PLAN.txt -> missing_after=0; docs/history refs remaining = 0).
+- Mail: gn_mail.py unread -> 42 unread, all automated (Google/YouTube/Play), nothing to answer.
+- No public doc changed (arm mid-run, no finished number) -> no push.
+
+## wake 2026-12-27 16:31 IST
+- STATE: bigpool arm 1 alive, pid 4741 train_pool.py under pid 4691 run_bigpool.sh; no sober/RobloxPlayer/cs2; GPU 3158 MiB (<5 GB). Queue head IS the running item, nothing to launch. latest.pt written 16:29 (401,459,485 B), best.pt 15:43 (401,458,733 B).
+- NUMBERS: lens/runs/big_pool_sft.log:2004 -> latest VAL step 47999 chat CE 3.2270; best STILL 3.2111 @ 42249. Trainer at step 48225/60000, 17819 s logged -> 0.3696 s/step, 11775 steps left = ~4350 s (~1.2 h), arm 1 due ~17:45 IST.
+- WORK DONE: big_val_trend.py re-run on 143 VAL points (12499->47999): all slope -0.004040/1000, t=-20.439; >=20000 (112) -0.004628 t=-16.584; >=25000 (92) -0.003868 t=-11.168; >=30000 (72) -0.003156 t=-6.243; >=32500 (62) -0.003245 t=-4.878. JSON lens/runs/BIG-VAL-TREND.json.
+- Mail: gn_mail.py unread -> all automated GitHub notices, nothing to answer. No public doc change -> no push.
