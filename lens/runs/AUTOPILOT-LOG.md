@@ -17690,3 +17690,28 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - WORK DONE: big_val_trend.py re-run on 121 VAL points (12499->42499): all slope -0.004309/1000, se 0.000258, t=-16.716, mean 3.3152, sd 0.0451; >=25000 (70 pts) -0.004845 t=-9.9; >=32500 (40 pts) -0.005308 t=-4.054. JSON lens/runs/BIG-VAL-TREND.json; appended section 12 to docs/history/BIGPOOL-2026-12-27.md.
 - Mail: gn_mail.py unread -> 42, all automated (Google/YouTube/Google Play); nothing to answer.
 - No public doc change (arm mid-run, no gate verdict); local commit only, no push.
+
+## 2026-12-27 16:01 wake — BIGPOOL arm 1 at step 44500; gate parser verified against real probe format
+- Game check: no sober/RobloxPlayer/cs2 (pgrep only matched this wake's own hermes command line).
+  STOP-NIGHT absent, WAKETEST/ACTIVE absent.
+- Machine: BIGPOOL arm 1 alive — pid 4741 train_pool.py (nice 19) under pid 4691 run_bigpool.sh, driver
+  glassnet_driver.sh pid 3108 alive; queue head IS the running item, nothing to launch. GPU 3158 MiB (pid 4741),
+  train_pool row shows step 44500 | math | ce 1.7430 | tok 23.023M | 16086s -> 0.3615 s/step over the log's
+  whole life; 15500 steps left = 5603 s ~ 1.56 h, arm 1 due ~17:35 IST, then eval_speech + probe_chat, then the
+  driver picks BIGPOOL2 (lens/scripts/run_bigpool2.sh, marker lens/runs/BIGPOOL2-DONE).
+- NEW NUMBERS (lens/runs/big_pool_sft.log:1808): latest VAL step 44499 chat CE 3.2472; best STILL 3.2111 @ step
+  42249 (line 1682). 4 VAL lines / 1250 steps since the best, mean 3.2745.
+- WORK DONE: re-ran lens/scripts/big_val_trend.py -> lens/runs/BIG-VAL-TREND.json on 129 VAL points
+  (12499->44499): all slope -0.004118/1000 steps, se 0.000235, t=-17.504, mean 3.3120 sd 0.0458;
+  >=20000 (98 pts) -0.004976 t=-14.442; >=25000 (78) -0.004136 t=-9.153; >=30000 (58) -0.003229 t=-4.458;
+  >=32500 (48) -0.003430 t=-3.335.
+  Gate readiness checked (this is what runs the moment arm 2 ends): lens/scripts/gate_bigpool2.py imports and
+  parses the arm-1 log -> best_ce 3.2111, best_step 42249, n_val_points 128, trainer_best_field 3.2111.
+  Its parse_speech / parse_probe were exercised on a synthetic file built from probe_chat.py's own print
+  format: 5 questions -> n_questions 5, exact_count 3 (2+2, 7+8, Paris counted; "It is 24." and a bare "24"
+  for sky NOT counted), speech parse -> stop 3/5, loops 0/5. Gate chain is wired: big_pool2_chain.sh calls
+  the gate after eval_speech/probe_chat and writes lens/runs/big_pool2_verdict.txt + BIGPOOL2-GATE.json.
+  Dry gate on the real (not yet existing) inputs: missing=[speech, probe, arm2log], VERDICT FAIL — correct.
+  Test file: /home/yahya/.hermes/cache/scratch/gtest/probe.txt (scratch, not in repo).
+- Mail: gn_mail.py unread -> 42 unread, all automated (Google TOS, YouTube, Google Play), nothing to answer.
+- No public doc change (arm mid-run, no gate verdict); local commit only, no push.
