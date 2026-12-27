@@ -17601,3 +17601,18 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   A True (5/5, 0 loops), C exact 0/16 with answers like "2 + 2 -> It is 24", B baseline read 3.2635 from the trainer's own
   best field (log min is only 3.3003 because the log was truncated at the reboot) -> 3.2635 is the baseline the gate uses.
 - No public doc change (no new verified number), nothing pushed. Local commit of the script + chain edit.
+
+## 2026-12-27 14:0x - BIG arm trend re-measured: val CE is FALLING, the "flat val" premise for bigpool2 was early-sample noise
+- Game check: none. Trainer alive pid 4741 (train_pool.py), log lens/runs/big_pool_sft.log step 30050 | 0.5046 s/step pace,
+  latest.pt 401,459,485 B written 14:00, 71 VAL lines, running best 3.2635. GPU 3158 MiB / 57%. Machine queue driven by
+  glassnet_driver.sh pid 3108 (alive), next entry run_bigpool2.sh pending, nothing to launch.
+- Mail: gn_mail.py unread -> 42 unread, all automated; no person to answer.
+- WORK DONE: re-fitted the held-out chat CE trend over all 71 VAL lines (steps 12499->29999). all: mean 3.3449 sd 0.0285,
+  slope -0.002726/1000 steps, t=-4.723; >=15000 (60 pts) slope -0.002253 t=-3.175; >=20000 (40 pts) slope -0.005738 t=-4.346;
+  >=25000 (20 pts) mean 3.3178 slope -0.006016 t=-1.965. Lowest single reading 3.2798 @ step 29499, still above best 3.2635.
+  The earlier "flat, slope +0.00135, t=1.70" included the post-resume spike at 12499 (3.4520) at the window start.
+  Saved lens/runs/BIG-VAL-TREND.json; corrected docs/history/BIGPOOL-2026-12-27.md with section 6.
+- Also fixed stale header in lens/scripts/run_bigpool2.sh (said "from best.pt" = step-249 weights; chain uses latest.pt).
+  bash -n OK on run_bigpool2.sh and big_pool2_chain.sh. Gate wiring re-read: eval_speech prints "VERDICT: stop_by_eos %d/5 |
+  loops %d/5", probe_chat prints "Q: "/"   A: " - both match gate_bigpool2.py regexes, so the overnight verdict will parse.
+- No public doc change (STATUS.md/README unchanged, no new model result); local commit only, no push.
