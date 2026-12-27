@@ -17678,3 +17678,15 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   JSON lens/runs/BIG-VAL-TREND.json; appended section 10 to docs/history/BIGPOOL-2026-12-27.md.
 - Mail: gn_mail.py unread -> 42, all Google/YouTube/Google Play automated, no person to answer.
 - No public doc change (arm mid-run, no gate verdict); local commit only, no push.
+
+## 2026-12-27 15:33 wake - BIGPOOL arm 1 plateau check (no new best)
+- WORK DONE: verified arm alive (pid 4691, run_bigpool.sh; log big_pool_sft.log written 15:31, trainer step 41000/60000). Re-ran lens/scripts/big_val_trend.py: 115 VAL pts (12499->40999), all slope -0.004377/1000 (t=-16.112); >=32500 (34 pts) -0.007051 (t=-4.942). Best unchanged 3.2250 @ 38499; 10 VAL lines / 2500 steps since, mean 3.2455 sd 0.0136. Appended section 11 to docs/history/BIGPOOL-2026-12-27.md.
+- VERIFY: gate_bigpool2.best_val_ce() parses arm-1 log -> best_ce 3.225, best_step 38499, n_val_points 115.
+- Mail: 42 unread, all automated Google/YouTube/Play; nothing to answer. No game processes. No public doc change.
+
+## 2026-12-27 15:48 wake — best beaten again: 3.2111 at step 42249 (was 3.2250 @ 38499)
+- Game check: no sober/RobloxPlayer/cs2. Trainer alive pid 4741 (train_pool.py, nice 19, 4h14m elapsed) via run_bigpool.sh; GPU ~46%, 3158 MiB (<5 GB). Queue head IS the running item; nothing to launch.
+- NEW NUMBER: lens/runs/big_pool_sft.log:1682 -> "VAL step 42249 | chat CE 3.2111 | best 3.2111" (was 3.2250). Latest VAL 3.2734 @ 42499. best.pt rewritten 15:43 (lens/runs/roll-BIG-100M/best.pt, 401,458,733 B). Trainer at step ~42700/60000 (15156s logged).
+- WORK DONE: big_val_trend.py re-run on 121 VAL points (12499->42499): all slope -0.004309/1000, se 0.000258, t=-16.716, mean 3.3152, sd 0.0451; >=25000 (70 pts) -0.004845 t=-9.9; >=32500 (40 pts) -0.005308 t=-4.054. JSON lens/runs/BIG-VAL-TREND.json; appended section 12 to docs/history/BIGPOOL-2026-12-27.md.
+- Mail: gn_mail.py unread -> 42, all automated (Google/YouTube/Google Play); nothing to answer.
+- No public doc change (arm mid-run, no gate verdict); local commit only, no push.
