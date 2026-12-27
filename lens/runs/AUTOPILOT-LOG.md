@@ -17656,3 +17656,13 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   3.2579. Nothing in the gate edited.
 - Mail: gn_mail.py unread -> 42 unread, all Google/YouTube/GitHub automated, no person to answer.
 - No public doc change (STATUS.md / README.md): the arm is still mid-run, no gate verdict. Local commit only, no push.
+
+## 2026-12-27 15:05 wake — best beaten again: 3.2499 at step 37249 (was 3.2579)
+- Game check: no sober/RobloxPlayer/cs2. Trainer alive (pid 4741 train_pool.py, nice 19) via run_bigpool.sh; GPU 3158 MiB, 35%.
+- NEW NUMBER: lens/runs/big_pool_sft.log line 1402 -> "VAL step 37249 | chat CE 3.2499 | best 3.2499"
+  (line 1374 still showed 3.2606 / best 3.2579). Trainer at step 37350/60000.
+- big_val_trend.py re-run: 100 VAL points 12499->37249, all slope -0.003891/1000, se 0.000331, t=-11.768,
+  mean 3.3281, sd 0.0369; >=25000 -0.004517 t=-6.025; >=30000 -0.00222 t=-1.427 (ns alone).
+  Appended section 9 to docs/history/BIGPOOL-2026-12-27.md; JSON lens/runs/BIG-VAL-TREND.json.
+- Mail: gn_mail.py unread -> 42, all automated (Google/YouTube/Google Play), nothing to answer.
+- No public doc change (arm mid-run, no gate verdict); local commit only, no push.
