@@ -17860,3 +17860,10 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - Checkpoints: latest.pt 802,935,051 B 20:45, best.pt 401,458,733 B 20:37 -> inside 2 h rule.
 - Mail: gn_mail.py unread -> top items all automated (GitHub password/token notices, Google/YouTube/Google Play); nothing from a real person.
 - Mid-run only, no finished verdict -> no public doc change, no push; local commit only.
+
+## 2026-12-27 21:04 - BIGPOOL2 VAL trend refresh (worker wake)
+- Arm 2 (roll-BIG2-100M) still running: run_bigpool2.sh -> train_pool.py pid 1876009, log lens/runs/big_pool2_sft.log at step 22125 | math | ce 2.0226, 11.440M tok, 10779s (~0.483 s/step); 67875 steps left -> ETA ~06:10 IST 28 Dec. VRAM 3002 MiB (trainer, cap 5 GB). No game, STOP-NIGHT absent, WAKETEST/ACTIVE absent, BIGPOOL2-DONE absent. Trigger pids 10779/10778 were stale; real pids 1875991/1876007/1876009.
+- Refit lens/runs/BIG2-VAL-TREND.json: 88 VAL pts 249->21999 (was 81 -> 20249). all slope -0.000112/1000 t=-0.232; since_15000 n=28 slope -0.001852/1000 t=-0.985 (was -0.008373 t=-3.215 at n=21 -- the earlier downward window weakened); since_20000 n=8 slope +0.003214 t=0.388. Latest VAL 3.2428 @ 21999; best 3.1881 @ 19249 unchanged.
+- Checkpoints: latest.pt 802,935,051 B 21:01, best.pt 401,458,733 B 20:37 -> inside 2 h rule.
+- Mail: gn_mail.py unread -> only automated GitHub notices; nothing from a real person.
+- Mid-run, no finished verdict -> no public doc change, local commit only, no push.
