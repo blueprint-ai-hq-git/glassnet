@@ -25,7 +25,14 @@ Built from scratch in NumPy - own tensors, own backward pass, own optimiser, own
 
 ---
 
-## Latest measured results (2026-12-26)
+## Latest measured results (2026-12-27)
+
+- **15x more data moved the loss, not the answers - and the arm failed its own pre-registered gate.** The chat model had only ever seen ~10M tokens. A new pool was built from local, licence-checked data only: **156.1M tokens / 290,961 rows** (`data/poolBIG/pool.jsonl`: chat 78.4M, math 33.0M, code 25.0M, book 25.0M; SlimOrca, ultrachat, OpenOrca, oasst2, hh-rlhf, orca-math, metamathqa, openr1-math, OpenMathInstruct-2, magicoder, apps, OpenCodeInstruct, cosmopedia, gutenberg - every licence in `DATA_LICENSES.md`). Arm 1 (`roll-BIG-100M`, 60,000 steps, lr 3e-5, fp32) ran to its endpoint at 18:01: **held-out chat CE 3.2256 -> 3.1898 at step 55499** (191 val points, slope -0.0036/1000 steps, t=-25.5), but the pre-registered gate is **FAIL**: speech loops **2/5** against a <=1 bar, and 16-question probe exact answers still **0/16** ("What is 2 + 2?" -> "It is 21."). `lens/runs/BIGPOOL-ARM1-VERDICT.json`, `docs/history/BIGPOOL-2026-12-27.md`.
+- **Two traps caught before training**: 6 of the 16 held-out val rows were also inside the new pool (caught by `check_val_overlap.py`; clean 10-row val at `data/valBIG/val.jsonl`), and the 1,555 short direct-answer rows that make the model stop were missing from the big pool (appended as `short-direct`).
+- **fp16 autocast was 4.6x SLOWER than fp32 on this GPU** (no tensor cores): measured 949 tok/s vs 4356 tok/s, same loss and grad norm -> training recipe now runs fp32 (`SFT_AMP=1` re-enables fp16).
+- **Arm 2 in progress** (`roll-BIG2-100M`, 90,000 steps from the arm-1 weights): best held-out chat CE **3.1881 at step 19249** so far, latest 3.2246 at 26249.
+
+## Earlier measured results (2026-12-26)
 
 - **The chat model stops by itself now - and the earlier "wins" were on a broken path.** The short-answer SFT ladder failed five arms (v1-v4 + eos weight 20x). Root cause: `glassnet_ctx.py` reshaped the shared 2-D latent bank head-major in the branch used by every row <= 512 tokens, so the trainer and the sampler ran different attention (logits on the same 7 tokens differed by **13.28**). With the path fixed, **v5 gate PASS** on the pre-registered bar: **stop_by_eos 5/5, loops 0/5, held-out chat CE 3.1849 at step 2749** against a fixed-path baseline of 3.2653. What it does **not** show: exact answer match is **0/30** and the replies are often wrong in content ("What is 2 + 2?" -> "It is 24."). The gate certifies stopping, not answers.
 - **16-question greedy probe of the best chat checkpoint** (`roll-SHORTBASE-FIX-100M/best.pt`): **stop_by_eos 14/16, loops 0/16**, against **0/16 stop, 7/16 loops** for the previous base (`roll-CLEAN-CHAT-100M/best.pt`). Answers are short and end by themselves: "What is your name?" -> "I'm a small language model called GlassNet." (11 tokens), "What is 2 + 2?" -> "It is 24." (4 tokens). Maths and facts are mostly wrong at this size - measured, not hidden.
