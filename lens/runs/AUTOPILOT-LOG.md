@@ -17666,3 +17666,15 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   Appended section 9 to docs/history/BIGPOOL-2026-12-27.md; JSON lens/runs/BIG-VAL-TREND.json.
 - Mail: gn_mail.py unread -> 42, all automated (Google/YouTube/Google Play), nothing to answer.
 - No public doc change (arm mid-run, no gate verdict); local commit only, no push.
+
+## 2026-12-27 15:17 wake — best beaten twice: 3.2421 @ 38249, then 3.2250 @ 38499 (was 3.2499)
+- Game check: no sober/RobloxPlayer/cs2. Trainer alive pid 4741 (train_pool.py, nice 19) via run_bigpool.sh;
+  GPU 29%, 3158 MiB (<5 GB). Queue head IS the running item, nothing to launch.
+- NEW NUMBER: lens/runs/big_pool_sft.log "VAL step 38499 | chat CE 3.2250 | best 3.2250"
+  (step 38249: 3.2421). Latest VAL 3.2342 @ 38749. best.pt rewritten 15:13 (401,458,733 B).
+  Trainer at step 38900/60000.
+- WORK DONE: big_val_trend.py re-run, 106 VAL points (12499->38749): all slope -0.004150/1000, t=-13.272;
+  >=25000 (55 pts) slope -0.005104, t=-7.382; >=32500 (25 pts) -0.007730, t=-3.098.
+  JSON lens/runs/BIG-VAL-TREND.json; appended section 10 to docs/history/BIGPOOL-2026-12-27.md.
+- Mail: gn_mail.py unread -> 42, all Google/YouTube/Google Play automated, no person to answer.
+- No public doc change (arm mid-run, no gate verdict); local commit only, no push.
