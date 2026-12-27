@@ -17746,3 +17746,19 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   >=30000 (80) -0.002942 t=-6.945; >=32500 (70) -0.002950 t=-5.454; min_ce 3.2099 @ 48249, latest 3.2475.
 - Mail: gn_mail.py unread -> 42 unread, all automated (Google/YT/Play), nothing to answer.
 - No public doc change (arm mid-run, no finished gate), no push.
+
+## wake 2026-12-27 17:01 IST
+- STATE: bigpool arm 1 alive — pid 4741 train_pool.py (nice 19) under pid 4691 run_bigpool.sh, gs_run driver pid 4689. GPU 3158 MiB of 6144 (under 5 GB cap), 16% util, 55 C. STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2. Queue head IS the running item; nothing to launch.
+- NEW NUMBER: BEST BEATEN — chat VAL CE 3.2080 at step 50999 (lens/runs/big_pool_sft.log:2172), was 3.2099 @ 48249 (line 2018). Trainer confirmed "best 3.2080" from line 2172 onward; lens/runs/roll-BIG-100M/best.pt rewritten 16:53 (401,458,733 B). Latest VAL step 51999 CE 3.2172 (line 2228).
+- Trainer at step 52075 (log line 2235), 19593 s logged -> 0.3762 s/step; 7925 steps left = ~2982 s (~50 min), arm 1 due ~17:51 IST.
+- WORK DONE: re-ran lens/scripts/big_val_trend.py -> lens/runs/BIG-VAL-TREND.json, 159 VAL pts 12499->51999: all slope -0.003896/1000 t=-23.387; >=15000 (148) -0.003904 t=-21.404; >=20000 (128) -0.004263 t=-18.66; >=25000 (108) -0.003579 t=-11.2 (mean 3.2569... see json); >=32500 (78) -0.003019 t=-6.6; min_ce 3.208 @ 50999, latest 3.2172.
+- Mail: gn_mail.py unread -> 42 unread, all automated (Google TOS, YouTube, Google Play); nothing to answer.
+- No public doc change (arm mid-run, no gate verdict) -> local commit only, no push.
+
+## wake 2026-12-27 17:30 IST
+- STATE: bigpool arm 1 alive — pid 4741 train_pool.py under run_bigpool.sh pid 4691, gs_run pid 4689. GPU 3158 MiB, 18% util, 53.9 C. STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process. No BIGPOOL-DONE marker; queue head IS the running item.
+- NEW NUMBER: BEST BEATEN — chat VAL CE 3.1898 at step 55499 (lens/runs/big_pool_sft.log:2424), was 3.2080 @ 50999. Trainer confirms "best 3.1898" through step 55999 (line 2452); best.pt rewritten 17:26 (401,458,733 B). Latest VAL step 55999 CE 3.2176.
+- Trainer at step 56125 (log line last, 21383 s, 0.381 s/step) -> 3875 steps to 60000 = ~25 min, arm 1 due ~17:55 IST. 29.045M tokens.
+- WORK DONE: re-ran lens/scripts/big_val_trend.py -> lens/runs/BIG-VAL-TREND.json, 175 VAL pts 12499->55999: all slope -0.003773/1000 (t=-25.596); >=30000 (104 pts) -0.002946 t=-9.826; best 3.1898 @ 55499, latest 3.2176.
+- Mail: gn_mail.py unread -> 42 unread, all automated (Google/YouTube); nothing to answer.
+- No public doc change (arm mid-run) -> local commit only, no push.
