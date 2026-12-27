@@ -17797,3 +17797,11 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - WORK DONE: re-ran lens/scripts/big_val_trend.py --log big_pool2_sft.log --out BIG2-VAL-TREND.json (n=20, updated from n=13).
 - Mail: gn_mail.py unread -> 42 unread, all automated (Google/YouTube); nothing to answer.
 - No public doc change (arm mid-run, no finished number) -> local commit only, no push.
+
+## wake 2026-12-27 19:02 IST
+- STATE: arm 2 (bigpool2) alive — train_pool.py pid 1876009 under run_bigpool2.sh 1876007 / gs_run 1875991; 42.7% cpu, 2.13 GB RSS, GPU 3002 MiB (under 5 GB cap), GPU util 65%. STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2. No BIGPOOL2-DONE marker; queue head IS the running item. NOTE: trigger facts reported pid 3560 and 3119 MiB; ps confirms pid 3560 does not exist — real trainer is 1876009 (nvidia-smi --query-compute-apps).
+- ARM 2 progress (lens/runs/big_pool2_sft.log): last log line step 7175 | code | ce 0.4661, 3.733M tok, 3530s -> ~0.492 s/step, 82825 steps left ~11.4 h, ETA ~06:30 IST 28 Dec. 28 VAL pts 249->6999, slope +0.001631/1000 t=0.774 (not significant), min 3.209 @ 749, latest 3.2146 @ 6999 — first VAL point BELOW the run's step-0 baseline 3.2400 (header line 5), and best-available since 749 is 3.2090. No verdict possible (arm runs to 90000).
+- Checkpoints fresh: roll-BIG2-100M/latest.pt 19:00 (802.9 MB), best.pt 18:11 (401.5 MB) — both inside the 2 h checkpoint rule.
+- WORK DONE: re-ran lens/scripts/big_val_trend.py --log lens/runs/big_pool2_sft.log --out lens/runs/BIG2-VAL-TREND.json (n=28, updated from n=20); checked arm 1 VAL cadence (first VAL at 12499, so no same-step crossing point exists for arm 1 vs arm 2; not compared).
+- Mail: gn_mail.py unread -> 42 unread, all automated (GitHub/Google); nothing to answer.
+- No public doc change (arm mid-run, no finished number) -> local commit only, no push.
