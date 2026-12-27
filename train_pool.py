@@ -138,11 +138,24 @@ def run():
         m.load_state_dict(ckr["state_dict"])
         START, best_val = ckr["step"] + 1, ckr.get("best_val", best_val)
         tok_seen = ckr.get("tok_seen", 0)
+        _o = ckr.get("opt", {}) or {}
         try:
-            opt.t = ckr.get("opt", {}).get("t", opt.t)
+            opt.t = _o.get("t", opt.t)
         except AttributeError:
             pass
-        del ckr
+        # 2026-12-27: restore the AdamW moments too. Before this only opt.t was saved, so every
+        # resume restarted m,v at zero -> val CE spiked (11249 3.2961 -> 12499 3.4520 after the reboot).
+        _m, _v = _o.get("m"), _o.get("v")
+        if _m and _v and len(_m) == len(opt.m) and all(
+                s.shape == x.shape for s, x in zip(_m, opt.m)):
+            opt.m = [s.float().to(x.device) for s, x in zip(_m, opt.m)]
+            opt.v = [s.float().to(x.device) for s, x in zip(_v, opt.v)]
+            print("[pool-sft] restored AdamW moments (m,v) from step %d" % (ckr["step"] + 1),
+                  flush=True)
+        else:
+            print("[pool-sft] NO saved AdamW moments in checkpoint -> m,v start at zero",
+                  flush=True)
+        del ckr, _m, _v, _o
         print("[pool-sft] RESUMED from step %d | best %.4f" % (START, best_val), flush=True)
 
     def val():
@@ -245,7 +258,12 @@ def run():
                 _save({"state_dict": m.state_dict(), "step": step, "best_val": best_val},
                       os.path.join(OUT_DIR, "best.pt"))
         if (step + 1) % CK_EVERY == 0:
-            _save({"state_dict": m.state_dict(), "opt": {"t": opt.t},
+            # 2026-12-27: also checkpoint the AdamW moments (bf16 copies: v ~ 1e-8 would
+            # underflow fp16, bf16 keeps the fp32 exponent; ~400 MB, not 800 MB).
+            _save({"state_dict": m.state_dict(),
+                   "opt": {"t": opt.t,
+                           "m": [x.detach().to(torch.bfloat16).cpu() for x in opt.m],
+                           "v": [x.detach().to(torch.bfloat16).cpu() for x in opt.v]},
                    "step": step, "best_val": best_val, "tok_seen": tok_seen},
                   os.path.join(OUT_DIR, "latest.pt"))
     _save({"state_dict": m.state_dict(), "step": STEPS, "best_val": best_val},

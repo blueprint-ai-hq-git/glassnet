@@ -17488,3 +17488,17 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
   is not confirmed; candidate is the AdamW moments (m, v) NOT being saved in latest.pt - only opt.t is restored
   (train_pool.py:248 saves {"t": opt.t}; line 142 restores opt.t only), so the moment estimates restart at zero
   and the first few hundred steps after any resume are a re-warmup. Checked by reading the code, not yet tested.
+
+## 2026-12-27 12:02 - AdamW moments now checkpointed (fixes the post-resume val spike); running arm untouched
+- Game check: none running. Trainer alive (pid 4741, train_pool.py, fp32, 3.2-3.3 GiB VRAM), step ~15975 in the
+  post-reboot step count (12250 + ~3725) | log lens/runs/big_pool_sft.log (rewritten by the chain's `>` at 11:33).
+- Val after the 11:33 resume (momentum restarted from zero): 12499 3.4520 -> 12749 3.3995 -> 12999 3.3799 ->
+  ... -> 15249 3.3320, 15499 3.3303, 15749 3.3326. Decays monotonically over ~3000 steps (consistent with a
+  re-warmup) but plateaus ~0.034 above the last pre-reboot read (11249: 3.2961); best 3.2635@step 249.
+- FIX in train_pool.py (uncommitted -> committed this wake): latest.pt now stores the AdamW moments
+  opt.m/opt.v as bf16 CPU copies (bf16 not fp16: v ~1e-8 underflows fp16; bf16 keeps the fp32 exponent;
+  ~400 MB extra per checkpoint) and restores them on resume (shape-checked, old-format ckpts still load and
+  print "NO saved AdamW moments"). Round-trip test: lens tmp check -> m/v max rel err 3.0-3.9e-3, t restored.
+- NOT yet in effect: the live trainer loaded the old code at 11:33, so its checkpoints still lack moments.
+  Deliberately not restarted (a restart now would throw away the ~3700 steps of warmup it just did for zero
+  gain). Fix takes effect on the next natural restart/resume; then the next resume should NOT spike.
