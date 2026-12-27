@@ -17783,3 +17783,10 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - WORK DONE (code): lens/scripts/big_val_trend.py was arm-1-only (hardcoded big_pool_sft.log / BIG-VAL-TREND.json); added --log and --out args (default unchanged). Ran it on arm 2 -> lens/runs/BIG2-VAL-TREND.json: n=6, 249->1499, slope +0.01418/1000 t=0.78 (6 points = noise, reported not interpreted), min 3.209 @ 749, latest 3.2408. Regression check of the default path (arm 1, scratch out) -> 191 pts 12499->59999, slope -0.003478 t=-25.928, best 3.1898 @ 55499, unchanged vs BIGPOOL-ARM1-VERDICT.json.
 - Mail: gn_mail.py unread -> 42 unread, all automated (Google/YouTube/GitHub/HF), nothing to answer.
 - No public doc change (arm mid-run, no finished number) -> local commit only, no push.
+
+## wake 2026-12-27 18:31 IST
+- STATE: arm 2 (bigpool2) alive — train_pool.py pid 1876009 under run_bigpool2.sh 1876007 / gs_run 1875991; GPU 3118 MiB, 57%. STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process. No BIGPOOL2-DONE marker; queue head IS the running item.
+- ARM 2 progress: step 3275 (lens/runs/big_pool2_sft.log last line), 1.685M tok, 1721s -> 0.5255 s/step, 86725 steps left = ~12.7 h, ETA ~07:15 IST 28 Dec. 13 VAL pts 249->3249: slope +0.005303/1000 t=1.184 (noise, above baseline 3.2400), min 3.209 @ 749, latest 3.2447 @ 3249. No verdict possible.
+- WORK DONE: refreshed lens/runs/BIG2-VAL-TREND.json via big_val_trend.py --log big_pool2_sft.log (n=13, 249->3249, slope +0.005303 t=1.184, best 3.209 @ 749). Also committed the stale BIG-VAL-TREND.json (arm-1 default path, 183 pts, slope -0.003592 t=-25.47) left dirty by the 17:47 run.
+- Mail: 42 unread, all automated (Google/YouTube/GitHub/HF); nothing to answer.
+- No public doc change (arm mid-run, no finished number) -> local commit only, no push.
