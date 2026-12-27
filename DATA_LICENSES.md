@@ -386,3 +386,27 @@ every row end (verified: 200/200 sampled rows tokenise to id 2).
   130,125,930 (magpie 39,859 rows / oasst2 5,070 / openwebtext 36,598), memorize 69,878,656
   (orca-math 189,645 rows). 687 MB on disk. Built and checked 2026-12-23.
 - All four licenses on the allowed list (MIT, Apache-2.0, CC0). Nothing unclear, nothing gated, nothing scraped.
+
+## OpenCodeInstruct (nvidia/OpenCodeInstruct) — ALLOWED, verified 2026-12-27 ✅
+
+- **What:** code instruction -> solution pairs (5M samples upstream, 2 parquet shards local = 200k rows in `data/knowledge/opencodeinstruct_0.parquet` + `_1.parquet`).
+- **Licence = CC-BY-4.0** (allowed list): verified from the Hugging Face dataset page and its README
+  header on 2026-12-27: "This dataset is licensed under the Creative Commons Attribution 4.0 International
+  License (CC BY 4.0)". Dataset card metadata `license: cc-by-4.0`, `arxiv:2504.04030`, not gated.
+- **Use:** code track of the big training pool (`build_big_pool.py`).
+
+## Small local sources used in data/poolBIG (all already recorded above)
+
+- Open-Orca/SlimOrca — MIT (row above)
+- Open-Orca/OpenOrca — MIT
+- HuggingFaceH4/ultrachat_200k — MIT
+- OpenAssistant/oasst2 — Apache-2.0
+- Anthropic/hh-rlhf — MIT
+- microsoft/orca-math-word-problems-200k — MIT
+- meta-math/MetaMathQA — MIT
+- open-r1/OpenR1-Math-220k — Apache-2.0
+- nvidia/OpenMathInstruct-2 — CC-BY-4.0
+- ise-uiuc/Magicoder-OSS-Instruct-75K — MIT
+- codeparrot/apps — MIT
+- HuggingFaceTB/cosmopedia — Apache-2.0
+- sedthh/gutenberg_english — MIT repo / public-domain text

@@ -33,8 +33,15 @@ TRACK_OF = {"smol-magpie-ultra": "chat", "oasst2": "chat",
             "facts": "chat", "smalltalk": "chat", "csqa": "chat",
             "gsm8k-short": "chat", "synth-math": "chat",
             "hh-rlhf": "chat",
+            # big pool from local licensed data (build_big_pool.py, 2026-12-27)
+            "slimorca": "chat", "ultrachat": "chat", "openorca": "chat",
+            "metamathqa": "math", "openr1-math": "math",
+            "openmathinstruct": "math", "magicoder": "code", "apps": "code",
+            "opencodeinstruct": "code", "cosmopedia": "book", "gutenberg": "book",
             # base pool augmented with fresh short direct answers (build_shortbase_pool.py, 2026-12-26)
             "short-direct": "chat"}
+# POOL_CHUNKS (2026-12-27): how many 512-token chunks per optimizer step (was hardcoded 2).
+CHUNKS_PER_STEP = int(os.environ.get("POOL_CHUNKS", "2"))
 VAL_EVERY, CK_EVERY = 250, 250
 CHUNK = CH
 
@@ -94,6 +101,18 @@ def run():
              if TRACK_OF.get(json.loads(l)["src"]) == "chat"]
     val_chat = [tok.encode(t, add_bos=False) for t in vchat[-16:]]
     tracks = [t for t in by_track if by_track[t]]
+    # 2026-12-27: weighted track sampling, e.g. POOL_TRACK_W="chat:0.55,math:0.20,book:0.15,code:0.10"
+    _tw = os.environ.get("POOL_TRACK_W", "")
+    wt = None
+    if _tw:
+        _w = {}
+        for _kv in _tw.split(","):
+            _k, _v = _kv.split(":")
+            _w[_k.strip()] = float(_v)
+        tracks = [t for t in tracks if t in _w]
+        wt = np.array([_w[t] for t in tracks], dtype=np.float64)
+        wt = wt / wt.sum()
+        print("[pool-sft] track weights %s" % dict(zip(tracks, np.round(wt, 3))), flush=True)
 
     m = GlassNetCtx(5656, SIZE).to(DEV)
     m.train()
@@ -148,7 +167,8 @@ def run():
         hist.append((-1, bv))
 
     for step in range(START, STEPS):
-        tr = tracks[int(rng.integers(0, len(tracks)))]
+        tr = tracks[int(rng.choice(len(tracks), p=wt))] if wt is not None \
+            else tracks[int(rng.integers(0, len(tracks)))]
         if tr == "chat" and SHORT_P > 0.0 and short_rows and rng.random() < SHORT_P:
             text = short_rows[int(rng.integers(0, len(short_rows)))]
         else:
@@ -158,7 +178,8 @@ def run():
         # back to 0 at <user> id 3); math/book rows train on EVERY token (mask=1).
         # BUG 2026-12-20: default zeros made every math/book step a zero-loss no-op
         # (301/348 printed ce 0.0000, val flat 5.28) - caught by watching the log.
-        if tr == "chat":
+        if tr in ("chat", "code"):
+            # code rows are also <user>/<assistant> pairs, so mask the same way
             flags = np.zeros(len(ids), dtype=np.float32)
             on = False
             for i, t in enumerate(ids):
@@ -193,9 +214,9 @@ def run():
             # FIX 2026-12-22: was chunks[:2] = only the FIRST 1023 tokens of every row
             # (rows run to 2000 tok -> tails never trained). Random window now covers
             # the whole row over steps.
-            if len(chunks) > 2:
-                k0 = int(rng.integers(0, len(chunks) - 1))
-                chunks = chunks[k0:k0 + 2]
+            if len(chunks) > CHUNKS_PER_STEP:
+                k0 = int(rng.integers(0, len(chunks) - CHUNKS_PER_STEP + 1))
+                chunks = chunks[k0:k0 + CHUNKS_PER_STEP]
             L = max(len(c[0]) for c in chunks)
             X = np.zeros((len(chunks), L), dtype=np.int64)
             Y = np.zeros((len(chunks), L), dtype=np.int64)

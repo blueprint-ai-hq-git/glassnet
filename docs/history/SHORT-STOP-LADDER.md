@@ -461,3 +461,9 @@ PRE-REGISTERED GATE (all five must hold):
     answer CE on the same 30 rows <= 1.50 (v5: 2.1527, `measure_short_rows_ce.py`)
 Outputs: lens/runs/shortbase_ovs_{sft.log,gate.txt,selfcheck.txt,shortrows_ce.txt,verdict.txt}.
 A clause that fails is recorded as failed; no redefinition.
+
+## v6 STOPPED EARLY, not judged (2026-12-27 09:47)
+
+The v6 arm was killed at step ~1925 of 12,000 to free the GPU for the 15x-data arm
+(`docs/history/BIGPOOL-2026-12-27.md`). No gate was computed. `lens/runs/SHORTBASE-OVS-DONE`
+records STOPPED EARLY and its checkpoints stay on disk. This is not a result either way.

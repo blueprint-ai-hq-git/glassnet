@@ -89,7 +89,13 @@ def batch_ex(tok, examples, dev):
 
 def sft_step(m, opt, batch, scaler=None):
     x, y, mask = batch
-    with torch.amp.autocast("cuda", dtype=torch.float16, enabled=(DEV == "cuda")):
+    # 2026-12-27 SPEED FIX: fp16 autocast is 4.6x SLOWER than plain fp32 on the GTX 1660 Super
+    # (no tensor cores). Measured, same weights/batch: fp16 autocast 2.16s/step (949 tok/s),
+    # fp32 0.47s/step (4356 tok/s); loss 8.7938 vs 8.7945, gradnorm 2.22 vs 2.17 (same step).
+    # bench_autocast.py / bench_fp16_vs_fp32.py, log lens/runs/bench_autocast.txt.
+    # fp32 is the project default anyway (no bfloat16 rule). Set SFT_AMP=1 to re-enable fp16.
+    _amp = os.environ.get("SFT_AMP", "0") == "1"
+    with torch.amp.autocast("cuda", dtype=torch.float16, enabled=(DEV == "cuda") and _amp):
         logits, _ = m.forward_train(x)
         ls = F.cross_entropy(logits.reshape(-1, logits.shape[-1]).float(), y.reshape(-1), reduction="none")
         loss = (ls * mask.reshape(-1)).sum() / mask.sum().clamp_min(1.0)

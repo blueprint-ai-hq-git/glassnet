@@ -17386,3 +17386,25 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - bash -n OK on both scripts; appended the queue line to lens/runs/QUEUE-MACHINE.txt
   (lens/scripts/run_shortbase_oversample.sh|shortbaseovs|lens/runs/SHORTBASE-OVS-DONE).
 - Mail: 42 unread, automated Google/YouTube/Play only. No public doc changed (nothing finished), local commit only.
+
+## 2026-12-27 09:33 - v6 oversample arm verified live; lever confirmed in effect, ETA measured
+- Game check: no sober/RobloxPlayer/cs2. Trainer alive: pid 122252 shortbase_oversample_chain.sh (launched 09:23 by gs_run.sh).
+- Lever verified NOT a no-op: lens/runs/shortbase_ovs_sft.log line 1 "short-direct rows 1555 | POOL_SHORT_P 0.80";
+  train_pool.py:152 draws a short row on chat steps with prob SHORT_P. Baseline held-out chat CE 3.2653, v6 VAL step 499 = 3.2608 (best 3.2604).
+- GPU: nvidia-smi 25%, 2325 MiB, 50 C (trainer pid 122253, 2088 MiB) - under the 5 GB cap. Checkpoints fresh: roll-SHORTBASE-OVS-100M/best.pt 401,458,733 B (09:27), latest.pt 401,459,485 B (09:29), VAL every 250 steps.
+- Throughput measured from the log: 600 steps in 448 s = 0.740 s/step (v5 estimate was 1.14) -> ~141 min to step 12000, projected finish ~11:55 IST, then the chain self-runs eval_speech, eval_short_train and measure_short_rows_ce.
+- Mail: 42 unread, automated (Google/YouTube/Play) only. No public doc change (nothing finished yet), nothing pushed.
+
+## 2026-12-27 09:50 - mid-arm read of v6 (step 1749) before it was superseded by bigpool
+- Game check: no sober/RobloxPlayer/cs2.
+- State found: shortbaseovs arm killed around step 1925 and superseded by the 156.1M-token BIG pool
+  (lens/runs/SHORTBASE-OVS-DONE: "STOPPED EARLY ... NOT a judged result"; roll-SHORTBASE-OVS-100M/{best,latest}.pt kept).
+  Now running: gs_run.sh bigpool -> run_bigpool.sh -> train_pool.py pid 249228, log lens/runs/big_pool_sft.log
+  (baseline held-out chat CE 3.2256, step 175 at 160s = 0.9 s/step, 0.090M tok).
+- Wrote lens/scripts/mid_v6_eval.sh: copies best.pt to lens/runs/snap-SHORTBASE-OVS-mid.pt (401,458,733 B) and runs the
+  three gate measures on the COPY (read-only w.r.t. the arm). Results on snapshot, step 1749:
+  mid_v6_gate.txt: VERDICT stop_by_eos 5/5 | loops 0/5 | distinct_first_tokens 4/5
+  mid_v6_selfcheck.txt: train_rows stop_by_eos 30/30 | loops 0/30 | exact_answer_match 0/30 | mean_len 5.6
+  mid_v6_shortrows_ce.txt: answer CE 1.7921 (v5 2.1527), answer token acc 61.60% (154/250) vs v5 57.6%
+  => exact still 0/30 at step ~1/6 of the arm; the CE half of the lever is moving, exact match is not yet.
+- No public doc changed (mid-arm read, arm not judged). Local only, nothing pushed.
