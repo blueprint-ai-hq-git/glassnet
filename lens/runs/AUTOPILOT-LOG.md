@@ -17852,3 +17852,11 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - Trainer roll-BIG2-100M running (pid 1876008 chain, log lens/runs/big_pool2_sft.log), step ~18875, 9.72M tok, VRAM 3118 MiB, GPU ~55%.
 - Refreshed lens/runs/BIG2-VAL-TREND.json from the log (n=75 VAL pts, was n=67 @ 16749): latest VAL step 18749 chat CE 3.2101 (0.0046 above arm best 3.2055 @ 14249); since-15000 fit n=15, slope -0.009336/1000 steps, t=-2.168 (first significant downward window for this arm).
 - latest.pt 802,935,051 B written 20:32:29 (+0530). No game running; no human mail.
+
+## 2026-12-27 20:47 - BIGPOOL2 VAL trend refresh (worker wake)
+- Arm 2 (roll-BIG2-100M) running: run_bigpool2.sh -> big_pool2_chain.sh (pids 1875991/1876007/1876008), train_pool.py pid 1876009; log lens/runs/big_pool2_sft.log at step 20475 | chat | ce 0.9416, 10.580M tok, 9870s (~0.482 s/step). GPU 67%, 3347 MiB (trainer 3002 MiB, under 5 GB cap). No game, STOP-NIGHT absent, WAKETEST/ACTIVE absent. BIGPOOL2-DONE absent.
+- NEW BEST VAL: step 19249 chat CE 3.1881 (beats previous best 3.2055 @ 14249 in the same log; log line 1080 lens/runs/big_pool2_sft.log). 81 VAL pts 249->20249 (was 75 -> 18749 at 20:33).
+- Refit lens/runs/BIG2-VAL-TREND.json: all n=81 slope -0.000044/1000 t=-0.077; since_15000 n=21 slope -0.008373/1000 t=-3.215 (mean 3.2396); latest 3.2285 @ 20249; best_ce_in_log 3.1881 @ 19249.
+- Checkpoints: latest.pt 802,935,051 B 20:45, best.pt 401,458,733 B 20:37 -> inside 2 h rule.
+- Mail: gn_mail.py unread -> top items all automated (GitHub password/token notices, Google/YouTube/Google Play); nothing from a real person.
+- Mid-run only, no finished verdict -> no public doc change, no push; local commit only.
