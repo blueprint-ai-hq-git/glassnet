@@ -253,6 +253,24 @@ def run():
             print("[pool-sft] VAL step %d | chat CE %.4f | best %.4f" % (step, v, min(best_val, v)))
             for o in pr:
                 print("   PROBE: %r" % o[:120], flush=True)
+            # 2026-12-28 TRAINING X-RAY (read-only, torch.no_grad): every VAL step also log the
+            # inner state - % of GlassLayer features alive, residual/glass ratio per global layer,
+            # canary Necessity (hide the reported slots -> answer logit drops) and Sufficiency.
+            # Measured cost on the 100M model: glass_health 0.7 s + canary 0.4 s = 1.1 s per VAL
+            # (VAL every 250 steps ~ 125 s of training) -> ~1% overhead. Never touches the loss.
+            try:
+                import xray_live
+                xr = xray_live.probe_all(m, tag="pool@%d" % step)
+                xr["step"] = step
+                xr["val"] = round(v, 4)
+                with open(os.path.join(OUT_DIR, "xray_live.jsonl"), "a") as fx:
+                    fx.write(json.dumps(xr) + "\n")
+                print("   XRAY: active %.3f dead %s | N-drop %s | S %s"
+                      % (xr.get("active_frac", -1), xr.get("dead_feats", "?"),
+                         xr.get("necessity_drop", "?"), xr.get("sufficiency_survives", "?")),
+                      flush=True)
+            except Exception as e:                       # observation must never kill training
+                print("   XRAY failed: %r" % (e,), flush=True)
             if v < best_val:
                 best_val = v
                 _save({"state_dict": m.state_dict(), "step": step, "best_val": best_val},

@@ -17913,3 +17913,16 @@ t=+3.913 (rising, not falling). Segment min 3.2277 @ 31499; latest 3.3031 @ 3499
 Caveat: n=18 is a short window and the pre-resume record has mean 3.2502 / min 3.1881, so the resumed arm is running ~0.03-0.05 ABOVE its own history
 and drifting further up, not down. Next wake: re-check whether the upward slope persists past step 36000; if it does, the resumed arm's
 lr/optimizer-state restore is suspect (it resumed mid-schedule), which is a decision for Yahya, not something to change mid-run.
+
+## 2026-12-28 09:0x - BIGPOOL2 arm 2 trend re-measured past step 36000: still flat-high at ~3.30, NOT recovering
+State verified this wake: trainer ALIVE (pid 12129 train_pool.py under pid 11955 gs_run.sh lens/scripts/run_bigpool2.sh), GPU 3259 MiB
+(nvidia-smi, 43-70 pct), lens/runs/big_pool2_sft.log at step 38249 / tok 19.774M. No game running (pgrep -x sober / cs2 empty;
+the pgrep -f RobloxPlayer hit was this wake's own hermes cmdline containing the rule text).
+Work: re-fit the resume-arm val trend with lens/scripts/big_val_trend.py --log lens/runs/big_pool2_sft.log
+-> lens/runs/BIG2-VAL-TREND-RESUME.json (31 val points, steps 30749 -> 38249). Historical 115-point BIG2-VAL-TREND.json left intact
+(the first run overwrote it by mistake; restored from git with `git checkout --` and re-run to the RESUME file, per the 08:3x convention).
+NUMBER: all 31 points slope +0.007393 per 1000 steps, t=+3.05, mean 3.2885 sd 0.0341, segment min 3.2277 @ 31499, latest 3.3117 @ 38249.
+Last 23 points (since 32500): slope +0.002022, t=0.52 -> flat, no recovery. Trainer "best 3.1878" field is a stale pre-resume counter,
+never updated since 07:50 (no VAL line in this log is below 3.2277).
+Reading: arm 2 sits ~0.11 above arm 1's best (3.1898 arm1 log; 3.1881 in BIG2-VAL-TREND.json) and ~0.06 above arm 1's 115-point mean 3.2502.
+No launch, no config change: trainer is mid-run, decision to stop or re-tune is Yahya's.

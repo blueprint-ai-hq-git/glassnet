@@ -34,6 +34,27 @@ from glassnet_ctx import GlassNetCtx
 
 EOS, USER, ASSIST = 2, 3, 4
 QS_DEFAULT = ["What is 2 + 2?", "What is the capital of France?", "hi, how are you today?"]
+NAMES_PATH = "lens/runs/CTX-FEATURE-LIFT.json"
+
+
+def load_names(path=NAMES_PATH):
+    """feature NAMES measured by lift (name_features_lift.py): layer -> id -> dict."""
+    try:
+        d = json.load(open(path))
+    except Exception:
+        return {}
+    out = {}
+    for li, rows in d.get("per_layer", {}).items():
+        out[int(li)] = {int(r["feature"]): r for r in rows}
+    return out
+
+
+def name_of(names, li, fid):
+    r = (names.get(li) or {}).get(int(fid))
+    if not r:
+        return "unnamed"
+    return "fires mostly on token %r (lift %.1fx, held-out share %.2f)" % (
+        r["token_str"], r["lift"], r["check_share"])
 
 
 def show(tok, i):
@@ -42,7 +63,9 @@ def show(tok, i):
                                                          ("<assistant>" if i == ASSIST else "id%d" % i)))
 
 
-def explain_one(m, tok, q, k_top=4, dev="cuda", seed=0):
+def explain_one(m, tok, q, k_top=4, dev="cuda", seed=0, names=None):
+    if names is None:
+        names = load_names()
     ids = tok.encode("<user> " + q + "<assistant>", add_bos=False)
     x = torch.tensor(ids, device=dev).unsqueeze(0)
     T = x.shape[1]
@@ -103,7 +126,8 @@ def explain_one(m, tok, q, k_top=4, dev="cuda", seed=0):
                 for v, j in zip(tv, ti))
         print("  L%d (%s)%s" % (li, kind, extra))
         for fid, g, cn in rows:
-            print("       feature #%-5d gate %.2f  contribution %.2f" % (fid, g, cn))
+            print("       feature #%-5d gate %.2f  contribution %.2f  | %s"
+                  % (fid, g, cn, name_of(names, li, fid)))
 
     # ---- [3] NECESSITY: ablating the reported features
     ab = {}
