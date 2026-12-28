@@ -14,6 +14,8 @@ USAGE:
   python glassnet_chat.py --size 10M --ckpt GLASSNET-CTX-10M-ORPO.pt
   python glassnet_chat.py --size 50M --ckpt GLASSNET-CTX-50M-ORPO.pt --xray
   /new      clear the conversation (fresh stream)
+  /explain  causal explain() for the last question (explain_chat.py: pre-answer, path,
+            Necessity / random control / Sufficiency)
   /save     dump the transcript to lens/runs/chat-<timestamp>.txt
   /stats    bank byte report ((input+output) x 1,024 B/token accounting)
   /quit
@@ -144,6 +146,7 @@ def main():
     print("glassnet_chat | %s (%s) | bank 1,024 B/token | hot window %d tok | /quit to exit"
           % (a.size, name, s.gpu_keep))
     turn = 0
+    last_user = None
     while True:
         try:
             user = input("\nyou> ").strip()
@@ -165,6 +168,18 @@ def main():
             print("bank: %d tokens | %d B/token | total %.3f GiB | hot %d tok | headroom %d"
                   % (r["tokens"], r["latent_bytes_per_token"], r["total_kv_gib"],
                      r["gpu_hot_tokens"], r["headroom_left"]))
+            continue
+        if user == "/explain":
+            # 2026-12-28: causal explain() for the last question - pre-answer top-5, the
+            # feature path, Necessity / random control / Sufficiency (explain_chat.py).
+            if last_user is None:
+                print("(ask something first)")
+                continue
+            try:
+                from explain_chat import explain_one
+                explain_one(m, tok, last_user, k_top=4, dev=DEV)
+            except Exception as e:
+                print("[explain] failed: %r" % (e,))
             continue
         if user.startswith("/save"):
             p = user.split(" ", 1)[1] if " " in user else os.path.join(
@@ -190,6 +205,7 @@ def main():
             s.ingest_latents(slots)   # (n,512) fp16 -> 1,024 B/token bank, same law
             continue
         turn += 1
+        last_user = user
         ids = tok.encode(wrap_user(user), add_bos=False)
         t0 = time.time()
         gen, xrs, rep = s.answer(ids, max_new=64, max_new_cap=MAX_NEW_CAP, **DEC)
