@@ -60,23 +60,32 @@ def best_val_ce(path):
     if not os.path.exists(path):
         return None
     best, step, n, trainer_best, trainer_best_step = None, None, 0, None, None
+    first_trainer_best, first_line_step = None, None
     with open(path, "r", errors="replace") as f:
         for line in f:
             m = VAL_RE.search(line)
             if not m:
                 continue
             n += 1
+            s = int(m.group(1))
             ce = float(m.group(2))
             if best is None or ce < best:
-                best, step = ce, int(m.group(1))
-            trainer_best = float(m.group(3))
-            trainer_best_step = int(m.group(1))
+                best, step = ce, s
+            tb = float(m.group(3))
+            if first_trainer_best is None:
+                first_trainer_best, first_line_step = tb, s
+            trainer_best = tb
+            trainer_best_step = s
     if n == 0:
         return None
     log_min = best
     if trainer_best is not None and (log_min is None or trainer_best < log_min):
-        best, step = trainer_best, trainer_best_step
+        # trainer best came from before this log's first VAL line (resumed/truncated log):
+        # its true step is not recorded here, so do NOT label it with the last line's step.
+        best, step = trainer_best, None
     return {"best_ce": best, "best_step": step, "log_min_ce": log_min,
+            "first_line_trainer_best": first_trainer_best,
+            "first_line_step": first_line_step,
             "trainer_best_field": trainer_best, "n_val_points": n}
 
 

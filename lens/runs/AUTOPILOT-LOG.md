@@ -18315,3 +18315,16 @@ Arm keeps running to 90000; twin remains queued behind BIGPOOL2-DONE. No public 
 - Public page: appended this probe to STATUS.md (k-sweep section). README.md untouched. Local commit only, NOT pushed (his 2026-12-14 no-push-without-OK rule).
 - Mail: not re-listed (last check 20:28: 42 unread, all automated).
 - Still his decision: retrain a k=2048 glass arm (~80 min, same 100M shape) or accept the 0.54 CE cost.
+
+## 2026-12-28 20:46 IST - wake (timer): standing by, Roblox running
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Roblox via Sober alive (pids 3678044/3678158, 786 MiB VRAM on GPU pid 3678150, started ~5 min ago) -> no heavy CPU/GPU work per game-check rule. Queue empty, no trainer, GPU 1106 MiB / 40% (his game).
+- Mail: 42 unread, sampled senders all automated (Google/YouTube/GitHub/HF) -> nothing answered.
+- No new numbers. Standing by until the game closes; next wake re-checks.
+
+## 2026-12-28 21:02 IST - wake (timer): standing by, Roblox running again
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Sober alive (pids 3678044/3678158) -> no heavy CPU/GPU work per game-check. Queue empty, no trainer, GPU 19% / 900 MiB (his game).
+- Mail: 42 unread, sampled senders automated (Google/YouTube) -> nothing answered. No new numbers.
+
+## 2026-12-28 21:16 IST - wake (timer): standing by, Roblox running
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Sober alive -> no heavy CPU/GPU work per game-check. Queue empty, no trainer, GPU ~35% / 841 MiB (his game).
+- Mail: 42 unread, sample automated (Google/YouTube) -> nothing answered. No new numbers.
