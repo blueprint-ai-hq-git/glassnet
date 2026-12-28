@@ -18305,3 +18305,13 @@ Arm keeps running to 90000; twin remains queued behind BIGPOOL2-DONE. No public 
 - Public page: appended the k-sweep section + numbers/sources to STATUS.md. README.md not touched. Local commit only, NOT pushed (his 2026-12-14 rule).
 - Mail: gn_mail.py unread = 42 unread, listed 10 all automated (Google TOS / YouTube) -> nothing answered.
 - Still his decision: retrain a k=2048 glass arm (~80 min, same 100M shape) or accept the 0.54 CE cost.
+
+## 2026-12-28 20:48 IST - wake (timer): k-norm probe - the k>1024 damage is mostly the extra features, not just output scale
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game running, no trainer alive, queue empty, GPU 0% / 305 MiB.
+- ONE piece of work: wrote lens/scripts/twin_k_norm_probe.py + run_twin_k_norm_probe.sh (CPU-only, nice 19, ionice c3, read-only on roll-CLEAN-100M/best.pt step 11749) -> lens/runs/TWIN-K-NORM-PROBE.json, log TWIN-K-NORM-PROBE.log (RC=0).
+  Method: same held-out val batch (test, seq 512, bs 4, seed 1 = 2048 pos). GlassLayer has no output normalisation, so widening k also raises |u|; mode match_norm rescales per-token L2 of u at k>1024 to the L2 of its own top-1024 subset (same direction, matched magnitude).
+  NUMBERS: raw k=1024 CE 3.9888 acc 0.2808 (matches TWIN-K-SWEEP.json); raw k=1536 4.1303 / 0.2649; raw k=2048 4.6250 / 0.1969. match_norm k=1536 4.1003 (+0.030 recovered), k=2048 4.4719 (+0.153 of the 0.636 damage recovered) - still far above 3.9888.
+  => magnitude shift explains only ~24% of the k=2048 loss; ~76% is the extra features themselves adding signal the trained weights never saw. A k=2048 retrain must not assume free widening; renorm helps a little.
+- Public page: appended this probe to STATUS.md (k-sweep section). README.md untouched. Local commit only, NOT pushed (his 2026-12-14 no-push-without-OK rule).
+- Mail: not re-listed (last check 20:28: 42 unread, all automated).
+- Still his decision: retrain a k=2048 glass arm (~80 min, same 100M shape) or accept the 0.54 CE cost.

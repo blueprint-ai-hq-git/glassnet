@@ -11623,3 +11623,9 @@ Inference-only probe on the same checkpoint (`lens/scripts/twin_k_sweep.py` ->
 
 So the top-k=1024 selection is not a free inference knob: widening k on a model trained at 1024
 degrades it, and dense activation collapses it. Any k=2048 test has to be a retrain, not a switch.
+
+One follow-up probe (`lens/scripts/twin_k_norm_probe.py` -> `lens/runs/TWIN-K-NORM-PROBE.json`, CPU,
+same held-out batch) separates magnitude from extra features: GlassLayer has no output normalisation,
+so widening k also increases `|u|`. Rescaling `u` per token to the L2 norm of its own top-1024 subset
+recovers only **+0.153 CE of the 0.636 lost at k=2048** (4.4719 vs raw 4.6250; k=1536: 4.1003 vs
+4.1303). The other ~76% is the added features themselves. Raw k=1024 reproduces the 3.9888 sanity check.
