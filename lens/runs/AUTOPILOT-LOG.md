@@ -18266,3 +18266,12 @@ Arm keeps running to 90000; twin remains queued behind BIGPOOL2-DONE. No public 
 - ONE piece of work: refreshed lens/runs/TWIN-VS-GLASS-CURVE.json -> 48 matched val points (was 46), twin lower at all 48 (0 non-negative deltas), mean delta -0.3026 CE (was -0.2917), first matched step 249 = -0.1510, last step 11999 = -0.5728; glass hist crosscheck 0 mismatches.
 - Public page: appended the verdict section to STATUS.md (numbers + sources as above). README.md not touched - its comparison tables are the image/text concept line, not the 100M chat line. Commit made locally, NOT pushed: his 2026-12-14 rule says no git push without his explicit OK.
 - Mail: gn_mail.py unread = 42 unread, listed 10 all automated (Google TOS / YouTube / Google Play) -> nothing answered.
+
+## 2026-12-28 19:31 IST - wake (timer): twin gap analysis - gap widens, twin still descending at last step
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game running (pgrep only matched this wake's own prompt), no trainer alive, QUEUE-MACHINE.txt all markers present (driver idle). GPU idle 305 MiB.
+- ONE piece of work: wrote lens/scripts/twin_gap_analysis.py (read-only, CPU) and ran it on lens/runs/twin_sft.log + clean_sft.log -> lens/runs/TWIN-GAP-ANALYSIS.json.
+  NEW NUMBERS: 48 matched val points [249, 11999], twin lower at all. Delta twin-glass by quarter mean: -0.1481, -0.2093, -0.3501, -0.5028 (range -0.1034..-0.5728). twin best = final step 11999 (3.58080, 0.0 regression after best); glass best 11749 (4.12110) then +0.0325 by step 12000. Tail (last 1500 steps, n=7 each): twin slope -0.1309 CE/1000 steps, glass -0.0805.
+  => the -0.54 GLASS WORSE verdict is not an endpoint artefact; it is a lower bound at this 12000-step budget.
+- Public page: appended the widening-gap paragraph + sources to STATUS.md (twin verdict section). README.md not touched. Local commit only, NOT pushed (his 2026-12-14 rule: no push without his explicit OK).
+- Mail: gn_mail.py unread = 42 unread, listed 10 all automated (Google/YouTube/Play) -> nothing answered.
+- No new arm launched: queue empty, twin was the last queued item. Next decision is his (extend the twin/glass arm budget or accept the GlassLayer cost).

@@ -11585,3 +11585,9 @@ below that, GLASS BETTER above.
 So on this line the readable layer costs 0.54 nats of held-out chat cross-entropy at the same parameter
 count. Stopping is not the distinguishing failure: the twin also stops 0/5 on the speech gate, so neither
 arm learned to stop from this recipe - the loss gap is the GlassLayer cost.
+
+The gap widens with training rather than being an endpoint artefact (`lens/runs/TWIN-GAP-ANALYSIS.json`,
+`lens/scripts/twin_gap_analysis.py`): matched-point mean difference by quarter is -0.1481, -0.2093,
+-0.3501, -0.5028 CE. The twin's best is its final step (11999, 3.58075) and its last-1500-step slope is
+still -0.1309 CE per 1000 steps, while the glass curve bottomed at step 11749 and rose +0.0325 by the end
+(slope -0.0805). The measured -0.54 is therefore a lower bound on the gap at this budget.
