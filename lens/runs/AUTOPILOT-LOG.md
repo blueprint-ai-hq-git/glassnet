@@ -17926,3 +17926,14 @@ Last 23 points (since 32500): slope +0.002022, t=0.52 -> flat, no recovery. Trai
 never updated since 07:50 (no VAL line in this log is below 3.2277).
 Reading: arm 2 sits ~0.11 above arm 1's best (3.1898 arm1 log; 3.1881 in BIG2-VAL-TREND.json) and ~0.06 above arm 1's 115-point mean 3.2502.
 No launch, no config change: trainer is mid-run, decision to stop or re-tune is Yahya's.
+
+## 2026-12-28 09:47 - BIGPOOL2 arm 2 trend past step 43749: upward drift confirmed at t=6.18
+State verified this wake: trainer ALIVE (pid 12129 train_pool.py under pid 12128 big_pool2_chain.sh), GPU 30-69 pct / 3252 MiB,
+lens/runs/big_pool2_sft.log at step 43925 / tok 22.711M (fresh, 09:45). No game running (pgrep -x sober/cs2/RobloxPlayer empty).
+No mail from a real person (gn_mail.py unread: Google/YouTube/GitHub/HuggingFace notices only).
+Work: re-fit lens/scripts/big_val_trend.py --log lens/runs/big_pool2_sft.log --out lens/runs/BIG2-VAL-TREND-RESUME.json
+NUMBER: 53 val points, steps 30749 -> 43749: slope +0.006808 per 1000 steps, se 0.001102, t=+6.18, mean 3.3071, sd 0.0402,
+min 3.2277 @ 31499, latest 3.3024 @ 43749; trainer best field still 3.1878 (pre-resume). Window since 32749: slope +0.005442,
+t=3.77, mean 3.316. Drift is still significant and has NOT turned down; resumed arm is ~0.06-0.12 above its own pre-resume best.
+Nothing launched (queue head bigpool2 is the running job, DONE marker correctly absent). No public doc changed -> no commit.
+Next wake: keep watching for the slope to flatten; the lr/optimizer-restore question stays a decision for Yahya.

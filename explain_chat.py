@@ -35,10 +35,10 @@ from glassnet_ctx import GlassNetCtx
 EOS, USER, ASSIST = 2, 3, 4
 QS_DEFAULT = ["What is 2 + 2?", "What is the capital of France?", "hi, how are you today?"]
 NAMES_PATH = "lens/runs/CTX-FEATURE-LIFT.json"
+CTX_NAMES_PATH = "lens/runs/CTX-FEATURE-CONTEXT.json"
 
 
-def load_names(path=NAMES_PATH):
-    """feature NAMES measured by lift (name_features_lift.py): layer -> id -> dict."""
+def _load_table(path):
     try:
         d = json.load(open(path))
     except Exception:
@@ -49,12 +49,27 @@ def load_names(path=NAMES_PATH):
     return out
 
 
-def name_of(names, li, fid):
+def load_names(path=NAMES_PATH):
+    """feature NAMES measured by lift (name_features_lift.py): layer -> id -> dict."""
+    return _load_table(path)
+
+
+def load_ctx_names(path=CTX_NAMES_PATH):
+    """context names (name_features_context.py): layer -> id -> dict with prev/cur/next offset."""
+    return _load_table(path)
+
+
+def name_of(names, li, fid, ctx=None):
     r = (names.get(li) or {}).get(int(fid))
-    if not r:
-        return "unnamed"
-    return "fires mostly on token %r (lift %.1fx, held-out share %.2f)" % (
-        r["token_str"], r["lift"], r["check_share"])
+    if r:
+        return "fires mostly on token %r (lift %.1fx, held-out share %.2f)" % (
+            r["token_str"], r["lift"], r["check_share"])
+    c = (ctx or {}).get(li, {}).get(int(fid))
+    if c and c.get("stable"):
+        off = {"prev": "just before", "cur": "on", "next": "just after"}.get(c["offset"], c["offset"])
+        return "fires %s token %r (lift %.1fx, held-out share %.2f)" % (
+            off, c["token_str"], c["lift"], c["check_share"])
+    return "unnamed"
 
 
 def show(tok, i):
@@ -63,9 +78,11 @@ def show(tok, i):
                                                          ("<assistant>" if i == ASSIST else "id%d" % i)))
 
 
-def explain_one(m, tok, q, k_top=4, dev="cuda", seed=0, names=None):
+def explain_one(m, tok, q, k_top=4, dev="cuda", seed=0, names=None, ctx_names=None):
     if names is None:
         names = load_names()
+    if ctx_names is None:
+        ctx_names = load_ctx_names()
     ids = tok.encode("<user> " + q + "<assistant>", add_bos=False)
     x = torch.tensor(ids, device=dev).unsqueeze(0)
     T = x.shape[1]
@@ -127,7 +144,7 @@ def explain_one(m, tok, q, k_top=4, dev="cuda", seed=0, names=None):
         print("  L%d (%s)%s" % (li, kind, extra))
         for fid, g, cn in rows:
             print("       feature #%-5d gate %.2f  contribution %.2f  | %s"
-                  % (fid, g, cn, name_of(names, li, fid)))
+                  % (fid, g, cn, name_of(names, li, fid, ctx_names)))
 
     # ---- [3] NECESSITY: ablating the reported features
     ab = {}

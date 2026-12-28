@@ -116,3 +116,63 @@ Cost measured on the 100M model: glass_health 0.7 s + canary 0.4 s = 1.1 s per V
 125 s of training per VAL period). Wrapped in try/except: observation can never kill training.
 The arm running when this was written (`roll-BIG2-100M`) already had the old code in memory;
 the log starts at the next resume/run.
+Also logged per VAL (added later the same day): a PATH SNAPSHOT - the same fixed question
+("What is 2 + 2?") through the X-ray, top-8 feature ids per layer at the answer position and
+the argued top-1 id - so the record shows how the answer's path changes while the model learns,
+plus ||W1||, ||W2|| of each block's FFN (weight growth).
+
+## 6. Naming from the weights alone: measured, and it does not work past L0
+
+`name_features_direction.py` names all 49,152 features from W1 (READ: the embedding direction
+most aligned with the feature's row) and W2 (WRITE: the direction it pushes into the logits)
+and checks the names against the independent empirical (lift) names:
+
+```
+layer   stable lift names   READ top-5 agrees   WRITE top-5 agrees   (chance 5/5656 = 0.09%)
+L0          1011             105  (10.4%)         18  (1.8%)
+L1           524               1  (0.2%)          23  (4.4%)
+L2           427               0                 10  (2.3%)
+L3           410               0                  9  (2.2%)
+L4           393               0                  8  (2.0%)
+L5           317               0                  2  (0.6%)
+L6           273               0                  5  (1.8%)
+L7           225               0                  4  (1.8%)
+```
+
+**Verdict: a weight-direction name is a real name only at L0 for READ** (110x chance); from L1
+up the READ direction agrees with the measured behaviour at chance level (0 of ~400). WRITE
+stays 20-50x chance in every layer but small. So the weights alone cannot name the deep
+features - the FFN input there is a context mixture, not the token embedding.
+
+## 7. Context naming: the token BEFORE the firing helps, especially in L1
+
+`name_features_context.py` repeats the lift measurement at three offsets (previous / current /
+next token) and takes the best; same held-out check.
+
+```
+layer   named (best of 3 offsets)   stable   stable & lift>=5     (before: named/stable)
+L0       1124 / 6144                1064     715                  (1055 / 1011)
+L1       1061                       1035     602                  ( 538 /  524)   <- almost doubled
+L2        782                        760     332                  ( 434 /  427)
+L3        627                        608     288                  ( 421 /  410)
+L4        545                        532     270                  ( 403 /  393)
+L5        409                        397     195                  ( 323 /  317)
+L6        349                        342     137                  ( 278 /  273)
+L7        268                        265     101                  ( 227 /  225)
+TOTAL    5165 of 49152              5003    2640                  (3679 / 3580)
+```
+
+Stable names by offset: current token 3,520, previous token 1,278, next token 205.
+`explain_chat.py` now prints "fires just before / on / just after token 'x'" using the context
+table when the single-token table has no entry.
+
+Honest limit unchanged: **5,003 of 49,152 features (10.2%) have a stable name**. The features
+that carry the most contribution at the answer position are mostly still "unnamed" - they fire
+on almost every token, and neither weights (test 6) nor neighbour tokens (test 7) name them.
+
+## 8. What is still open on the chat model's readability
+
+1. the remaining ~90% of features have no stable name (the top-contribution ones included);
+2. training X-ray is coded but has not yet run in a live trainer (next resume);
+3. the chat line has no plain control twin yet ("same capability as a normal model of equal
+   size" is measured for the image/text/small models, not for the 100M ctx line).

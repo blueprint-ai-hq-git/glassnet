@@ -263,11 +263,37 @@ def run():
                 xr = xray_live.probe_all(m, tag="pool@%d" % step)
                 xr["step"] = step
                 xr["val"] = round(v, 4)
+                # 2026-12-28: path snapshot - the same fixed question every VAL, so the record
+                # shows HOW the answer's path changes while it learns (rule 3: training X-ray).
+                try:
+                    _q = "<user> What is 2 + 2?<assistant>"
+                    _qids = tok.encode(_q, add_bos=False)
+                    with torch.no_grad():
+                        _lg, _xr = m.forward_train(
+                            torch.tensor(_qids, device=DEV).unsqueeze(0), want_xray=True)
+                    _snap = {"question": _q, "top1_id": int(_lg[0, -1].argmax()),
+                             "top8_ids_per_layer": {}}
+                    for _li in range(m.n_layers):
+                        _xx = _xr[_li] or {}
+                        _snap["top8_ids_per_layer"]["L%d" % _li] = [
+                            int(z) for z in (_xx.get("ids") or [])[:8]]
+                    xr["path_snapshot"] = _snap
+                except Exception as _e:
+                    xr["path_snapshot_error"] = repr(_e)[:120]
+                # weight growth per block (read-only): ||W1||, ||W2|| of each FFN
+                try:
+                    xr["ffn_w_norm"] = {
+                        "L%d" % _li: [round(float(blk.ffn.W1.weight.detach().norm()), 2),
+                                      round(float(blk.ffn.W2.weight.detach().norm()), 2)]
+                        for _li, blk in enumerate(m.blocks)}
+                except Exception:
+                    pass
                 with open(os.path.join(OUT_DIR, "xray_live.jsonl"), "a") as fx:
                     fx.write(json.dumps(xr) + "\n")
-                print("   XRAY: active %.3f dead %s | N-drop %s | S %s"
+                print("   XRAY: active %.3f dead %s | N-drop %s | S %s | top1 %s"
                       % (xr.get("active_frac", -1), xr.get("dead_feats", "?"),
-                         xr.get("necessity_drop", "?"), xr.get("sufficiency_survives", "?")),
+                         xr.get("necessity_drop", "?"), xr.get("sufficiency_survives", "?"),
+                         xr.get("path_snapshot", {}).get("top1_id", "?")),
                       flush=True)
             except Exception as e:                       # observation must never kill training
                 print("   XRAY failed: %r" % (e,), flush=True)
