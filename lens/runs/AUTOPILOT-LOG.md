@@ -17953,3 +17953,265 @@ FIX (train_pool.py, compiles clean): checkpoint now stores rng state (torch, cud
 restores it; if absent it prints "NO saved RNG state -> data stream REPLAYS from seed" instead of silently replaying.
 Not affecting the running process (already imported); takes effect on the next resume after a checkpoint written
 by this code. Local commit only (no push per standing rule).
+
+## 2026-12-28 10:52 - bigpool2 replay: step-indexed sampler seed (replay-proof resume)
+State verified: bigpool2 ALIVE (pid 12129 train_pool.py, started 07:50, log lens/runs/big_pool2_sft.log
+step 51500 / tok 26.652M / 10597 s, VAL step 51499 chat CE 3.3369, trainer best 3.1878 @19249 from arm1);
+GPU 4974 MiB / 37 pct; no game process; mail = Google/YouTube/GitHub notices only.
+CHECK: the running process (started 07:50) predates yesterday's RNG fix (commit 70c211f) -> its checkpoints
+still carry only ['state_dict','opt','step','best_val','tok_seen'] (no 'rng'), so any restart of it would
+still print "NO saved RNG state" and replay arm1's rows again. Restarting alone would NOT fix it.
+FIX (train_pool.py): the row for step S is now np.random.default_rng([SEED, step]) - a pure function of
+(SEED, S), so a resume at any step lands on the same row an uninterrupted run would use. rng.* removed from
+loop (2 draws at 199-206, 1 window draw at 251). py_compile OK.
+VERIFY: python3 lens/scripts/verify_step_seed.py -> sequential 0..199 vs resume-from-150 mismatches 0
+(PASS); track mix 200 steps chat 91 / math 38 / code 40 / book 31; short-row share 0.37
+(pool has short_rows only when SHORT_P>0 => per-step hash yield differs from old stream: first track
+divergence at step 1).
+CONSEQUENCE: running arm's stream position = step-30500, so arm2 replays arm1 until step 61000; it is at
+51500 -> 9500 replay steps remain, then 29000 genuinely fresh-pool steps (replay ends 61000). New seeding
+only takes effect on next restart. Local commit, no push.
+
+## 2026-12-28 11:05 - bigpool2 val drift re-fit; restart-with-fixed-sampler queued for next wake
+State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process; driver pid 3049 alive (checks live_workers every 20 s);
+bigpool2 ALIVE (pid 12129 train_pool.py, pid 11957 run_bigpool2.sh, 3h12m elapsed), log lens/runs/big_pool2_sft.log at step 52875 /
+tok 27.2M; rolling ckpt lens/runs/roll-BIG2-100M/latest.pt written 11:00 (802,935,051 B); GPU ~25-39 pct, ~5.0 GB. Mail: Google/YouTube
+notices only, nothing to answer.
+NUMBER (lens/runs/BIG2-VAL-TREND-RESUME.json, refit over 88 VAL points): window since step 32500 slope +0.001707 per 1000 steps, se 0.000581,
+t=2.937 (at 10:36 it was +0.002242, t=3.043 -> the upward drift is slowing but has NOT turned negative); mean 3.3207, sd 0.0314,
+min 3.2589 @36999; latest VAL CE 3.3322 @52499; trainer best field still 3.1878 (arm1, pre-resume).
+NOT DONE THIS WAKE (and NOT needed yet): per the 10:52 entry the resumed stream replays arm1's rows only up to step 61000 - the running
+process is at ~52875, so ~8100 steps (~70 min at 0.52 s/step) of replay remain and after that it reads genuinely fresh pool rows without any
+restart. So no kill: let it reach 61000 and watch whether the val drift turns down on fresh data. The step-indexed sampler fix (train_pool.py)
+stays in place for any future restart; driver pid 3049 would relaunch from latest.pt automatically if the process ever dies.
+No public doc changed -> no commit.
+
+
+## 2026-12-28 11:2x - bigpool2 alive, VAL drift refit (3rd point on the deceleration curve)
+State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process (my first pgrep self-matched its own
+command line, so the "not running" reading from ps was also mine: `grep -v hermes` hid the trainer, whose
+interpreter path is /home/yahya/hermes-env/bin/python). Driver pid 3049 alive, chain bash 12128, trainer pid 12129
+train_pool.py, 3h28m elapsed, log lens/runs/big_pool2_sft.log at step 54025 / tok 27.973M. GPU 25 pct, 4092 MiB.
+Mail: Google/YouTube notices only, nothing real to answer.
+NUMBER (lens/runs/BIG2-VAL-TREND-RESUME.json, refit over 94 VAL points): window since step 32500 now n=86 (was 80),
+slope +0.001428 per 1000 steps, se 0.000514, t=2.78; at 11:03 it was +0.001707 t=2.937, at 10:36 +0.002242 t=3.043.
+So the upward drift is decelerating on a third consecutive measurement but is still POSITIVE. Latest VAL CE 3.3280 @53999,
+mean 3.3209 sd 0.0307, min 3.2589 @36999; trainer best field still 3.1878 (arm1 total).
+NOT DONE, deliberately: no restart. Replay boundary is step 61000 and the arm is at 54025 -> ~7000 steps (~60 min)
+of arm1 replay left, then fresh pool rows with no restart needed. Driver would relaunch from latest.pt if it died.
+No public doc changed -> no commit.
+
+- 2026-12-28 11:30 awake check: sober running (game active) -> no heavy CPU/GPU work. bigpool2 live: train_pool.py step 55475, ce 1.4352 (book), tok 28.709M, 13185s in lens/runs/big_pool2_sft.log; BIGPOOL2-DONE absent. No new mail (only Google/YouTube notices).
+
+- 2026-12-28 11:46 awake check: SOBER RUNNING (pid 1060849, started 11:27:30, 18 min elapsed) -> game active, no heavy work per rule 2. bigpool2 continues on its own: train_pool.py step 56275, chat ce 1.5739, tok 29.099M, 14099s in lens/runs/big_pool2_sft.log (VAL 56249 chat CE 3.3374, best 3.1878); latest.pt 11:45; GPU 3618 MiB. BIGPOOL2-DONE absent, STOP-NIGHT absent. Mail: newsletters only, nothing to answer.
+
+## 2026-12-28 12:35 - bigpool2 crossed the replay boundary (step 61000); VAL drift fit turns NEGATIVE
+State verified with own tools: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process (pgrep matched only my own
+prompt line). Driver 16873/chain 12128 alive, trainer pid 12129 train_pool.py, 17107s elapsed, log
+lens/runs/big_pool2_sft.log at step 62575 / tok 32.404M; GPU 3309 MiB, 27 pct. BIGPOOL2-DONE absent. Mail: Google/YouTube
+notices only, nothing real to answer.
+NUMBER (lens/runs/BIG2-VAL-TREND-RESUME.json, refit over 128 VAL points): window since 32500 n=120, slope -0.000145 per
+1000 steps, se 0.000341, t=-0.42 (was +0.001428, t=2.78 at 11:2x) -> the upward drift has stopped and the slope is now
+slightly NEGATIVE for the first time; mean 3.3168, sd 0.0322, min 3.2326 @55749, latest VAL CE 3.2902 @62499,
+trainer best field still 3.1878 (arm1, pre-resume). Fresh-rows window since 61000: n=6, mean 3.2824 vs 3.3168 for the
+whole window (slope +0.0129 t=1.19, n too small to call a trend; 61249 3.2679, 61499 3.2789, 61749 3.2980, 61999 3.2708,
+62249 3.2885, 62499 3.2902).
+The trainer is now past the 61000 replay boundary so it reads genuinely fresh pool rows with no restart. Per the earlier
+decision this stays running; no kill. No public doc changed -> no commit.
+
+## 2026-12-28 12:51 - bigpool2 VAL drift is now CLEARLY NEGATIVE on fresh pool rows (n=12)
+State checked with own tools: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process (pgrep matched only my own
+prompt argv). Trainer alive: gs_run.sh pid 11955 -> run_bigpool2.sh 11957 -> train_pool.py pid 12129, log
+lens/runs/big_pool2_sft.log at step 63975 | tok 33.135M | 17759s, mtime 12:46; GPU 3305 MiB, 29 pct. BIGPOOL2-DONE absent.
+Mail: Google/YouTube notices only, nothing real to answer.
+NUMBER (lens/runs/BIG2-VAL-TREND-RESUME.json, refit 12:51 over 134 VAL points):
+  since step 32500: n=126, slope -0.000732 per 1000 steps, se 0.000342, t=-2.139  (was +0.001428 t=2.78 at 11:2x,
+    then -0.000145 t=-0.42 at 12:35) -> the whole window is now significantly DOWNWARD, first time |t|>2 negative.
+  fresh rows only, since step 61000: n=12, slope -0.022323 per 1000 steps, se 0.008018, t=-2.784, mean 3.2647,
+    sd 0.0305, min 3.2224 @63749, latest VAL CE 3.2403 @63999.
+  Arm2's own log best VAL CE is now 3.2224 @63749 (was 3.2277 @31499 before resume) - still above arm1's verdict
+  best 3.1898 @55499 (lens/runs/BIGPOOL-ARM1-VERDICT.json), so no gate call made.
+  Trainer best field still 3.1878 (arm1, pre-resume-carried).
+Per the earlier decision the arm keeps running (no kill); twin stays queued behind it. No public doc changed -> no commit.
+
+## 2026-12-28 13:02 - bigpool2 alive at step 65650, VAL drift refit (t now -2.97 on the 32500+ window)
+State checked with own tools: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process (pgrep matched only my own
+argv). Driver chain alive: gs_run.sh 11955 -> run_bigpool2.sh 11957 -> big_pool2_chain.sh 12128 -> train_pool.py
+pid 12129 (5h12m elapsed, 41% CPU), log lens/runs/big_pool2_sft.log at step 65650 | tok 33.973M | 18711s; GPU
+3283 MiB / 16-60 pct. BIGPOOL2-DONE and TWIN-DONE absent. Noted: the trigger's process list showed pid 18622, which
+is gone; the live pids are the 11955/11957/12128/12129 chain above. Mail: Google/YouTube notices only (unread
+list = GitHub password reset / PAT notices), nothing to answer.
+DID: wrote lens/scripts/big2_refit.py (reusable refit of the arm2 VAL trend + fresh-rows window, reads
+lens/runs/big_pool2_sft.log, writes lens/runs/BIG2-VAL-TREND-RESUME.json) and ran it.
+NUMBER (lens/runs/BIG2-VAL-TREND-RESUME.json, 140 VAL points, refit_at 13:02:34):
+  since step 32500: n=132, slope -0.000962 per 1000 steps, se 0.000324, t=-2.967 (was -0.000732 t=-2.139 at 12:51)
+    -> the downward drift strengthened, still the first |t|>2 negative window.
+  fresh rows since 61000: n=18, slope -0.003684, se 0.006118, t=-0.602, mean 3.2671, sd 0.0330, min 3.2224 @63749,
+    latest VAL CE 3.2489 @65499.
+  Arm2's own log best is 3.2224 @63749, still above arm1's verdict best 3.1898 @55499 (lens/runs/BIGPOOL-ARM1-VERDICT.json),
+  so no gate call; trainer best field still 3.1878 (arm1, carried).
+Per the earlier decision the arm keeps running (90000 steps); twin stays queued behind BIGPOOL2-DONE. No public doc changed -> no commit.
+
+## 2026-12-28 13:16 - bigpool2 at step 67425 (34.895M tok), arm2 VAL min improved to 3.2078 @66499
+State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process. Live chain is 11955 gs_run.sh -> 11957
+run_bigpool2.sh -> 12128 big_pool2_chain.sh -> 12129 train_pool.py (3042 MiB GPU); the trigger's pid 19503 is stale.
+Log lens/runs/big_pool2_sft.log: step 67425 | chat ce 2.3093 | tok 34.895M | 19507s. roll-BIG2-100M/latest.pt
+802,935,051 B written 13:14 (fresh). BIGPOOL2-DONE and TWIN-DONE absent; twin still queued behind.
+NUMBER (lens/runs/BIG2-VAL-TREND-RESUME.json refit 13:16:00, 147 VAL points):
+  arm2 own-log min VAL CE 3.2078 @66499 (was 3.2224 @63749 at 13:02).
+  fresh rows since 61000: n=25, slope -0.007472/1000 steps, se 0.003343, t=-2.235, mean 3.2587, sd 0.0325.
+  still above arm1 best 3.1898 @55499 so no gate verdict. Mail: unread list is Google/YouTube notices only.
+No public doc changed -> no commit.
+
+## 2026-12-28 13:31 - bigpool2 step 69375 (35.93M tok), arm2 VAL best 3.1849 @69249 crosses below arm1 3.1898
+State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process. Live chain 11955 gs_run.sh -> 11957
+run_bigpool2.sh -> train_pool.py pid 12129 (41.8% CPU, 3042-3305 MiB GPU). Log lens/runs/big_pool2_sft.log step
+69375 | book ce 3.6933 | tok 35.931M | 20417s. BIGPOOL2-DONE and TWIN-DONE absent. Mail: Google/YouTube notices only.
+NUMBER (lens/runs/BIG2-VAL-TREND-RESUME.json refit 13:31:00, 155 VAL points; log line 2173):
+  VAL step 69249 | chat CE 3.1849 | best 3.1849 -> trainer best field moved off the arm1-carried 3.1878, and
+  arm2's own-log best is now BELOW arm1's verdict best 3.1898 @55499 (lens/runs/BIGPOOL-ARM1-VERDICT.json).
+  FIRST crossing of the pre-registered val clause (big_pool2_chain.sh); other clauses (speech, probe) are evaluated
+  at run end, so NO verdict yet.
+  since 32500: n=147, slope -0.001865/1000 steps, se 0.000295, t=-6.323 (all: n=155, t=-4.197).
+  fresh since 61000: n=33, slope -0.007153, se 0.002203, t=-3.248, mean 3.2520, sd 0.0343.
+  roll-BIG2-100M/best.pt 401,458,733 B written 13:29 (fresh, arm2's own).
+Arm keeps running to 90000; twin remains queued behind BIGPOOL2-DONE. No public doc changed -> no commit.
+
+- 2026-12-28 13:46 STAND-BY: sober (Roblox) running (pid 1679130) -> no heavy CPU/GPU work. Trainer big_pool2_chain.sh (pid 12128) alive: big_pool2_sft.log step 70700, ce 1.5930 (book), 36.625M tok, 21317s; lens/runs/roll-BIG2-100M/latest.pt 13:42. Mail: only automated (Google/YouTube), nothing to answer.
+
+## 2026-12-28 14:01 IST — woken (timer), game running: standing by
+- Roblox (sober, pid 1679130/1679168) is open → no heavy CPU/GPU work this wake per rule 2.
+- bigpool2 (pid 11955/11957, etime 06:11) already training and untouched by me: lens/runs/big_pool2_sft.log tail = step 71500 | chat ce 4.1170 | tok 37.007M | 22245s; last VAL at step 71499 chat CE 3.2248, best 3.1849.
+- GPU 3679 MiB / 6144 MiB, 20% util. Mail unread: 42, top items are Google/YouTube ToS notices only — nothing from a person, no reply sent.
+\n- 2026-12-28 14:16 wake: Sober running (bwrap sober PIDs 1679130/1679168) -> no heavy work, standing by. bigpool2 trainer alive (PID 12129) at step 72325, 37.431M tok, ce 1.7739 chat (lens/runs/big_pool2_sft.log). GPU 27%, 3837/6144 MiB. No mail needing reply.\n
+- 2026-12-28 14:31 wake: Roblox (sober pid 1679308/1679193) open -> no heavy CPU/GPU work, standing by. bigpool2 trainer alive: step 73125, 37.864M tok, 24048s, latest ce 3.0283 chat (lens/runs/big_pool2_sft.log); GPU 4113/6144 MiB. Mail unread 42, all automated (Google/YouTube) -> nothing answered.
+
+## 2026-12-28 14:47 IST - wake (timer)
+- Game check: sober (Roblox) running (pid 1679130) -> no heavy CPU/GPU work launched.
+- Verified bigpool2 trainer alive: lens/runs/big_pool2_sft.log at step 73925, tok 38.313M, val best CE 3.1849 (step 73499), GPU 3.87 GiB used.
+- roll-BIG2-100M/latest.pt written 14:43 (802,935,051 bytes). Mail: only automated mail unread (Google/YouTube/Play).
+
+## 2026-12-28 15:02 IST - wake (timer)
+- Game check: no sober/RobloxPlayer/cs2 -> light CPU work allowed (no heavy job launched; trainer already live).
+- Live chain verified: gs_run.sh 11955 -> run_bigpool2.sh 11957 -> big_pool2_chain.sh 12128 -> train_pool.py 12129, etime 07:11.
+  lens/runs/big_pool2_sft.log step 74725 | code ce 0.3878 | tok 38.699M | 25848s. BIGPOOL2-DONE and TWIN-DONE absent.
+  GPU 41%, 3987/6144 MiB. roll-BIG2-100M/latest.pt 802,935,051 B @ 14:57.
+- WORK: refit VAL trend (lens/scripts/big_val_trend.py --log lens/runs/big_pool2_sft.log), restored the two derived keys the
+  default script drops (since_61000freshrows, refit_at). lens/runs/BIG2-VAL-TREND-RESUME.json refit_at 15:02:02:
+  n=176 VAL points, all slope -0.001916/1000 steps, se 0.000247, t=-7.762 (was t=-4.197 at n=155); since_32500 n=168
+  slope -0.002458, t=-10.112; since_61000freshrows n=54, slope -0.004658, se 0.001032, t=-4.512, mean 3.2424, sd 0.0345.
+  latest VAL step 74499 chat CE 3.1879; best 3.1849 @ 69249 still unbeaten (val clause of big_pool2_chain.sh holds,
+  speech/probe clauses only at run end -> no verdict).
+- Mail: unread 42, Google/YouTube/Play notices only -> nothing answered. No public doc changed -> no commit.
+
+## 2026-12-28 15:2x IST - wake (timer): twin pre-flight
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2 (the trigger's pgrep
+  false-hit was this wake's own prompt text). Trigger pid 26762 was stale; live chain is
+  gs_run.sh 11955 -> run_bigpool2.sh 11957 -> big_pool2_chain.sh 12128 -> train_pool.py 12129 (GPU 3042 MiB),
+  lens/runs/big_pool2_sft.log step 75725 | chat ce 3.3055 | tok 39.221M | 26803s. BIGPOOL2-DONE / TWIN-DONE absent.
+- Mail: unread 42, Google/YouTube/Play notices only -> nothing answered.
+- WORK: wrote lens/scripts/twin_readiness_check.py (pre-flight for the queued run_twin.sh) and ran it under the
+  GPU venv. Result lens/runs/TWIN-READINESS.json: with GLASSNET_PLAIN_FFN unset blocks[0].ffn = GlassLayer,
+  100,357,640 params, no PlainFFN module anywhere; with GLASSNET_PLAIN_FFN=1 ffn = PlainFFN, 100,357,632 params
+  (delta -8, matches TWIN-PREDICTIONS.txt); GLASSNET-CTX-100M.pt ABSENT so the twin trains fresh exactly like
+  roll-CLEAN-100M (base_val 8.7774 -> best 4.12109, speak_meta.json). READY=true, "TWIN READY".
+  So the flag is not a silent no-op this time (it is read at glassnet_ctx.py:99) and the twin's pre-registered
+  gate inputs are consistent with the glass reference.
+- No public doc changed -> no commit. bigpool2 keeps running to step 90000.
+
+## 2026-12-28 15:3x IST - wake (timer): arm2 trend refit + clause-B baseline audit
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2. Trigger pid 27657 stale;
+  live chain gs_run.sh 11955 -> run_bigpool2.sh 11957 -> big_pool2_chain.sh 12128 -> train_pool.py 12129 (GPU 3042 MiB of 6144).
+  lens/runs/big_pool2_sft.log step 77525 | code ce 0.4757 | tok 40.160M | 27655s; VAL step 77499 chat CE 3.2479 | best 3.1849.
+  BIGPOOL2-DONE / TWIN-DONE absent. Driver pid 3049 ALIVE, live_workers.py returns 1 -> it will pick run_twin.sh the moment
+  bigpool2 exits (no driver restart needed, no stacking risk measured).
+- WORK 1: re-ran lens/scripts/big2_refit.py -> lens/runs/BIG2-VAL-TREND-RESUME.json (refit_at 15:36:16):
+  all n=189 VAL pts, slope -0.001984/1000, se 0.000217, t=-9.152, mean 3.2887 sd 0.0488, last_step 77749;
+  since_32500 n=181 slope -0.002454 t=-11.559; since_61000freshrows n=67 slope -0.002628, se 0.000764, t=-3.439,
+  mean 3.2417, sd 0.0326. The post-resume slope WEAKENED from -0.004658 (t=-4.512, n=54 at 15:02) -> -0.002628 (t=-3.439, n=67):
+  the steep fresh-rows improvement is flattening, though still negative. latest VAL 3.2119 @ 77749, best 3.1849 @ 69249.
+- WORK 2 (audit): gate clause B baseline checked independently from raw logs. lens/runs/big_pool_sft.log static since
+  2026-12-27 18:00:34, ends "[pool-sft] DONE | best 3.1898" -> arm1 best_ce 3.1898 (n=191 VAL pts; earlier 3.2635/3.2111
+  readings in this log were mid-run snapshots, not the final). Both logs print IDENTICAL data config (rows chat 130623 /
+  math 105751 / code 43944 / book 12198, track weights 0.45/0.15/0.20/0.20, POOL_SHORT_P 0.00) so the clause-B comparison
+  is like-for-like. Standing margin today: arm2 3.1849 vs arm1 3.1898 = 0.0049 (clause B currently PASSES, thin).
+  arm2 log resumed from step 30500 with best 3.1878 already inside it, so the arm2 best is not an artefact of log reset.
+- Mail: gn_mail.py unread 42, Google/YouTube/Play notices only -> nothing answered.
+- No public doc changed (arm mid-run, no gate verdict yet) -> no commit, no push. ETA for bigpool2 end ~16:45 IST.
+
+## 2026-12-28 15:4x IST - wake (timer): NEW arm2 best 3.1762 @ step 78749 + gate B parser bug fixed
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2. train_pool.py pid 12129
+  alive 07:55:58 elapsed, 36.4% CPU; log at step 79125 | book | ce 1.8562 | tok 41.031M | 28553s;
+  BIGPOOL2-DONE / TWIN-DONE absent (queue jobs still legitimately running on the first).
+- NEW NUMBER: lens/runs/big_pool2_sft.log VAL step 78749 chat CE 3.1762 (new best, beats the 3.1849 @ 69249).
+  Margin vs arm1 BIG best 3.1898 (lens/runs/big_pool_sft.log, step 55499) is now 0.0136 (was 0.0049).
+  Clause B (val CE) currently PASSES; A (speech) and C (probe exact>0) not yet measured because the arm is still training.
+- FIX: lens/scripts/gate_bigpool2.py best_val_ce() labelled a log-truncation trainer_best with the LAST VAL line's
+  step. Now it returns best_step=None when the best came from before the log's first VAL line, and records
+  first_line_trainer_best/first_line_step. Verified on both logs: arm1 3.1898@55499 (first line 3.2635@12499),
+  arm2 3.1762@78749 (first line 3.1878@30749). Dry-run gate with dummy speech/probe writes no OUT json.
+- Mail: gn_mail.py unread still Google/GitHub security notices only -> nothing answered.
+- No public doc changed (arm mid-run, gate verdict still pending) -> no commit, no push.
+
+## 2026-12-28 16:18 IST - wake (timer): arm2 new best 3.1544 @ step 80749, trainer past 83k/90k
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2. train_pool.py pid 12129 alive
+  since 07:50; lens/runs/big_pool2_sft.log step 82999 | tok 43.026M | 30330s; BIGPOOL2-DONE / TWIN-DONE absent.
+- NEW NUMBER: lens/runs/big_pool2_sft.log:2817 VAL step 80749 chat CE 3.1544 (new best, beats 3.1762 @ 78749 and
+  3.1716 @ 80499). Latest VAL step 82999 CE 3.1843; best.pt mtime 15:59.
+  Margin vs arm1 BIG best 3.1898 (lens/runs/big_pool_sft.log, DONE) = 0.0354. Clause B (val CE) currently PASSES.
+  Remaining 7000 steps at ~2.4 steps/s ~= 48 min -> ETA ~17:05 IST for arm2 end and automatic TWIN pick-up by driver.
+- WORK: re-ran lens/scripts/big2_refit.py -> lens/runs/BIG2-VAL-TREND-RESUME.json (refit_at 16:16:42):
+  all n=210 slope -0.002359/1000 (se 0.000185, t=-12.77); since_61000freshrows n=88 slope -0.003247 (t=-6.523);
+  min_ce 3.1544 @ 80749. Post-resume slope firmed from -0.002628 (n=67) -> -0.003247 (n=88).
+- Mail: gn_mail.py unread = Google/YouTube/Play notices only -> nothing answered.
+- No public doc changed (arm mid-run, gate verdict pending) -> no commit, no push.
+
+## 2026-12-28 16:33 IST - wake (timer): bigpool2 alive at step 84875, fresh-row slope re-fitted -0.003041/1000 (t=-6.76)
+- Trigger reported pid 31212 (half-finished shell wrapper) gone and GPU busy; verified: wrapper exit is expected,
+  the real trainer is /home/yahya/hermes-env/bin/python -u train_pool.py pid 12129 (37.3% CPU, RSS 1.14 GB,
+  GPU 3389 MiB); glassnet_driver.sh pid 3049 parked inside gs_run.sh for bigpool2, QUEUE-STATUS.txt says
+  RUNNING bigpool2 (07:50:08), live_workers.py returns 1. TWIN will auto-launch once BIGPOOL2-DONE exists.
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no real sober/RobloxPlayer/cs2 (pgrep -x empty).
+  big_pool2_sft.log last line: step 84875 | chat | ce 1.8776 | tok 44.028M | 31294s; 217 VAL lines.
+- BIGPOOL2-DONE / TWIN-DONE absent (both legitimately still pending).
+- NEW NUMBER: re-ran lens/scripts/big2_refit.py (refit_at 2026-12-28 16:32:21) -> lens/runs/BIG2-VAL-TREND-RESUME.json:
+  since_61000freshrows n=95 slope -0.003041/1000 steps (se 0.000450, t=-6.764), mean 3.2298, sd 0.0365;
+  all-history n=217 sd 0.0559; min_ce 3.1544 @ 80749, latest VAL 3.2192 @ 84749 (best 3.1544 unchanged).
+  Post-resume slope firmed again: -0.003247 (n=88) -> -0.003041 (n=95).
+- Checkpoints verified by stat: latest.pt 802,935,051 B @ 16:30:47, best.pt 401,458,733 B @ 15:59:22.
+- ETA computed (python): 5125 steps left at mean 0.3687 s/step -> 31.5 min -> ~17:04 IST for step 90000,
+  then chain runs eval_speech.py -> probe_chat.py -> gate_bigpool2.py before the driver writes the marker.
+- Mail: gn_mail.py unread = Google TOS / YouTube / Google Play notices only -> nothing answered.
+- No public doc changed (arm mid-run, no gate verdict yet) -> no commit, no push.
+- Wake 16:45 IST: Roblox/Sober running (pids 2512874, 2512987) -> no heavy CPU/GPU work per rule 2. bigpool2 alive at step 85550, ce 3.4801, 44.378M tok (lens/runs/big_pool2_sft.log, mtime 16:45:32); GPU 40%, 4081 MiB. Flight mail only (GitHub notices) -> nothing answered. No doc change.
+
+
+## 2026-12-28 17:02 wake: game running -> standing by (no heavy work started)
+- Verified sober/Roblox running: pid 2512833 bwrap --args 76 -- sober -- (29 min elapsed), GPU child /proc/self/exe pid 2512979 = 660 MiB, 230% CPU. Rule 2 -> no new CPU/GPU work this wake.
+- bigpool2 trainer still alive: pid 12129 train_pool.py, elapsed 09:12, 36% CPU, 3042 MiB GPU; log lens/runs/big_pool2_sft.log tail: step 86475 | book | ce 3.8723 | tok 44.812M | 33093s (step 86425 chat ce 1.3303, step 86450 math ce 1.4297). Wrapper pid 33096 (gs_run.sh run_bigpool2.sh) is gone; BIGPOOL2-DONE marker absent. Left running, not killed.
+- Mail: 10 newest unread all automated (Google/YouTube/GitHub/HuggingFace); no human GlassNet question -> nothing sent.
+- GPU total 4019/6144 MiB (under 5 GB cap), 54% util. No launch (trainer already running, queue not drained).
+- 17:19 wake: Roblox/Sober active (pid 2512833, 44m) -> no heavy work per game rule. bigpool2 still alive (train_pool.py pid 12129, GPU 3903 MiB), big_pool2_sft.log at step 87225 (chat ce 3.4716, 45.214M tok); no DONE marker yet, twin queued.
+
+## 2026-12-28 17:32 wake: bigpool2 alive, TWIN pre-flight done
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no real sober/RobloxPlayer/cs2 (only the wake's own hermes process matched 'cs2' text -> not a game).
+- Chain intact: glassnet_driver.sh pid 3049 -> gs_run.sh pid 11955 -> run_bigpool2.sh pid 11957 -> train_pool.py pid 12129 (elapsed 09:40, 35.6% CPU, 765 MB RSS). GPU 59%, 3353 MiB (cap 5000).
+- Trainer: lens/runs/big_pool2_sft.log step 88750 | math | ce 2.0140 | tok 46.055M | 34868s; rate 0.3929 s/step -> 1250 steps left -> ~8.2 min -> ~17:39 IST, then eval_speech -> probe_chat -> gate -> marker.
+- Checkpoints fresh: roll-BIG2-100M/latest.pt 802,935,051 B @ 17:29:41, best.pt 401,458,733 B @ 17:07:57.
+- Mail: gn_mail.py unread = Google TOS / YouTube / Google Play automated only -> nothing answered.
+- ONE piece of work: pre-flight of the NEXT queue item (twin, PlainFFN control) before it is reached -> lens/runs/TWIN-PREFLIGHT.json:
+  queue line 31 present, run_twin.sh exists, GLASSNET_PLAIN_FFN=1 wired at glassnet_ctx.py:99, param match 100357640 vs 100357632
+  (TWIN-READINESS.json), data-order seed default_rng(29) hardcoded at dense_day_sft.py:101, sampler seed 23 at :87,
+  twin_verdict.py present and the glass reference in roll-CLEAN-100M/speak_meta.json is best_val 4.121092 base_val 8.777375
+  (matches TWIN-PREDICTIONS.txt). Init seed not pinned = disclosed caveat in TWIN-PREDICTIONS.txt. No stale roll-TWIN-100M dir.
+  VERDICT: pre-flight clean, nothing to fix -> no edit to any arm script this wake.
+- No public doc changed (no new gated number yet) -> no commit, no push.
+
+## 2026-12-28 17:46 IST - wake (timer): BIGPOOL2 finished and FAILED its gate; TWIN auto-launched and is training
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no real sober/RobloxPlayer/cs2 (pgrep matched only the wake's own hermes prompt text). GPU 56-82%, ~2.7 GB used (under 5 GB cap).
+- BIGPOOL2 completed 17:43: lens/runs/BIGPOOL2-DONE present, gate rc=0. NEW RESULT (lens/runs/BIGPOOL2-GATE.json + raw lens/runs/big_pool2_gate.txt, big_pool2_probe.txt):
+  A_speech true (stop_by_eos 5/5, loops 0/5, distinct_first_tokens 5/5), B_val_ce true (best_ce 3.1481 @ step 86749, n=238 val points, vs baseline arm1 3.1898 @ 55499),
+  C_probe_exact FALSE (0/16 exact), VERDICT FAIL. Probe stop_by_eos 13/16, loops 0/16.
+- run_twin.sh auto-launched by the driver at ~17:44 (gs_run.sh pid 2854888 -> run_twin.sh pid 2854890, both alive). twin_sft.log step 450 | chat | ce 6.3977 | tok 0.283M | 153s, baseline held-out chat CE before SFT 8.7880; rate ~0.34 s/step -> 12000 steps ~68 min -> ETA ~18:52 IST + eval_speech/probe_chat/twin_verdict.
+- Committed STATUS.md update (new BIGPOOL2 section, exact gate numbers) + AUTOPILOT-LOG locally; no push (standing rule: no push without his OK).
+- Mail: gn_mail.py unread = automated only (Google/YouTube) -> nothing answered.

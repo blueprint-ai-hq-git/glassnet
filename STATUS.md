@@ -11550,6 +11550,16 @@ improvement on the 16-question exact-answer probe over the v5 baseline 0/16):
   unchanged from baseline (`lens/runs/big_pool_gate.txt`, `lens/runs/big_pool_probe.txt`,
   `lens/runs/BIGPOOL-ARM1-VERDICT.json`). Arithmetic answers are still "It is 21." for 2+2, 7+8 and 12x12.
 
-So 15x more data moved the loss and left the answers where they were. The continuation arm (roll-BIG2-100M, 90,000
-steps from step-60000 weights) is running; its pre-registered bar is strictly below 3.1898 plus the same speech and
-exact-answer clauses. Write-up: `docs/history/BIGPOOL-2026-12-27.md` section 15.
+So 15x more data moved the loss and left the answers where they were. Write-up: `docs/history/BIGPOOL-2026-12-27.md` section 15.
+
+## The continuation arm kept lowering the loss and still failed the gate (2026-12-28)
+
+BIGPOOL2 (roll-BIG2-100M) resumed from the arm-1 step-60000 weights and ran 90,000 more steps on the same pool at
+lr 3e-5, with the pre-registered bar written before the run: held-out chat CE strictly below 3.1898 plus the same
+speech (stop >= 4/5, loops <= 1/5) and exact-answer (> 0/16) clauses.
+
+- **Held-out chat CE fell to 3.1481 at step 86749** over 238 validation points (arm 1 best 3.1898 at step 55499) -
+  the val-CE clause passed (`lens/runs/BIGPOOL2-GATE.json`).
+- **Speech clause passed**: stop_by_eos 5/5, loops 0/5, distinct first tokens 5/5 (`lens/runs/big_pool2_gate.txt`).
+- **Exact-answer clause failed**: 0/16 on the probe, unchanged from baseline; 2+2 is still "It is 32."
+  (`lens/runs/big_pool2_probe.txt`). **Verdict: FAIL.**
