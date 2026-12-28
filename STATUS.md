@@ -11610,3 +11610,16 @@ positions) and measured, per FFN layer, each feature's contribution norm `|activ
 So at matched parameter count the readable layer gives each token about 40% of the control's effective
 width. `k` is a selection parameter, not a weight: raising top-k from 1024 costs no parameters and no
 GPU memory, and is the first fix candidate (not yet run).
+
+### Follow-up: raising top-k at inference does not fix it - the cap is baked into the weights (2026-12-28)
+
+Inference-only probe on the same checkpoint (`lens/scripts/twin_k_sweep.py` ->
+`lens/runs/TWIN-K-SWEEP.json`, CPU, same held-out val batch: test split, seq 512, bs 4, seed 1,
+2048 positions; no weight changes):
+
+- k = 1024 (as trained): val CE **3.9888**, acc 28.08%
+- k = 2048: val CE **4.6250**, acc 19.69%
+- k = 6144 (dense, every feature): val CE **8.2017**, acc 2.81%
+
+So the top-k=1024 selection is not a free inference knob: widening k on a model trained at 1024
+degrades it, and dense activation collapses it. Any k=2048 test has to be a retrain, not a switch.

@@ -18295,3 +18295,13 @@ Arm keeps running to 90000; twin remains queued behind BIGPOOL2-DONE. No public 
 - Public page: appended the diagnostic section + sources to STATUS.md. README.md not touched. Local commit only, NOT pushed (his 2026-12-14 rule).
 - Mail: not re-listed this wake (nothing new; last check 42 unread, all automated).
 - Question for him: launch a k=2048 glass arm (same 100M shape, 12000 steps, ~80 min like twin) with a pre-registered gate, or leave the line as is?
+
+## 2026-12-28 20:28 IST - wake (timer): k-sweep at inference on the 100M glass ckpt - raising k makes it WORSE
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game running, no trainer alive, queue empty, GPU 0%.
+- ONE piece of work: wrote lens/scripts/twin_k_sweep.py + lens/scripts/run_twin_k_sweep.sh (CPU-only, nice 19, ionice c3, read-only on roll-CLEAN-100M/best.pt step 11749) and ran it -> lens/runs/TWIN-K-SWEEP.json, log lens/runs/TWIN-K-SWEEP.log (RC=0, 17 s).
+  Method: same held-out val batch as the trainer (test, seq 512, bs 4, seed 1 = 2048 pos); set blk.ffn.k at inference only; masked CE.
+  NUMBERS: k=1024 -> CE 3.9888 acc 0.2808; k=2048 -> CE 4.6250 acc 0.1969; k=6144 dense -> CE 8.2017 acc 0.0281.
+  => the top-k=1024 cap is not an inference-time knob: widening k on a model trained at 1024 degrades it, dense collapses. The 0.54 gap cannot be recovered for free; a k=2048 test needs a retrain.
+- Public page: appended the k-sweep section + numbers/sources to STATUS.md. README.md not touched. Local commit only, NOT pushed (his 2026-12-14 rule).
+- Mail: gn_mail.py unread = 42 unread, listed 10 all automated (Google TOS / YouTube) -> nothing answered.
+- Still his decision: retrain a k=2048 glass arm (~80 min, same 100M shape) or accept the 0.54 CE cost.
