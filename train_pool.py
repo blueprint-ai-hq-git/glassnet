@@ -195,12 +195,17 @@ def run():
         hist.append((-1, bv))
 
     for step in range(START, STEPS):
-        tr = tracks[int(rng.choice(len(tracks), p=wt))] if wt is not None \
-            else tracks[int(rng.integers(0, len(tracks)))]
-        if tr == "chat" and SHORT_P > 0.0 and short_rows and rng.random() < SHORT_P:
-            text = short_rows[int(rng.integers(0, len(short_rows)))]
+        # 2026-12-28: the row for step S is a pure function of (SEED, S), NOT of the running
+        # generator history. Any resume (with or without a saved RNG state) therefore lands on
+        # exactly the row an uninterrupted run would have used - a resume can never replay the
+        # stream from seed (the bigpool2 arm2 bug). Old generator kept only for checkpointing.
+        sr = np.random.default_rng([SEED, step])
+        tr = tracks[int(sr.choice(len(tracks), p=wt))] if wt is not None \
+            else tracks[int(sr.integers(0, len(tracks)))]
+        if tr == "chat" and SHORT_P > 0.0 and short_rows and sr.random() < SHORT_P:
+            text = short_rows[int(sr.integers(0, len(short_rows)))]
         else:
-            text = by_track[tr][int(rng.integers(0, len(by_track[tr])))]
+            text = by_track[tr][int(sr.integers(0, len(by_track[tr])))]
         ids = tok.encode(text, add_bos=False)
         # loss mask: chat rows = assistant turns only (flag 1 after <assistant> id 4,
         # back to 0 at <user> id 3); math/book rows train on EVERY token (mask=1).
@@ -243,7 +248,7 @@ def run():
             # (rows run to 2000 tok -> tails never trained). Random window now covers
             # the whole row over steps.
             if len(chunks) > CHUNKS_PER_STEP:
-                k0 = int(rng.integers(0, len(chunks) - CHUNKS_PER_STEP + 1))
+                k0 = int(sr.integers(0, len(chunks) - CHUNKS_PER_STEP + 1))
                 chunks = chunks[k0:k0 + CHUNKS_PER_STEP]
             L = max(len(c[0]) for c in chunks)
             X = np.zeros((len(chunks), L), dtype=np.int64)
