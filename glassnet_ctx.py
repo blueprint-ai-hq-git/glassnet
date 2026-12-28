@@ -38,6 +38,22 @@ MAX_CTX = 3_000_000
 HEADROOM = 100_000
 LAT_BYTES_PER_TOKEN = LATENT * 2          # fp16 -> EXACTLY 1,024 bytes/token
 N_HEADS = 4
+
+
+class PlainFFN(nn.Module):
+    """2026-12-28: matched BLACK-BOX control FFN for the chat line (the "plain twin").
+    Same shapes as GlassLayer (d -> f -> d, same params), GELU + dense instead of hard top-k
+    selection + gate, and no X-ray. Activated only by GLASSNET_PLAIN_FFN=1 so that every
+    existing path stays exactly the GlassLayer path."""
+
+    def __init__(self, d, n_feat, k):
+        super().__init__()
+        self.d, self.n_feat, self.k = d, n_feat, k
+        self.W1 = nn.Linear(d, n_feat, bias=True)
+        self.W2 = nn.Linear(n_feat, d, bias=True)
+
+    def forward(self, x, ablate=None):
+        return self.W2(F.gelu(self.W1(x))), None
 BASE = 10000.0
 
 CONFIGS = {
@@ -78,7 +94,10 @@ class CtxBlock(nn.Module):
             self.qk = nn.Linear(d, LATENT, bias=False)
             self.o = nn.Linear(LATENT, d, bias=False)
         self.n2 = RMSNorm(d)
-        self.ffn = GlassLayer(d, f, k)
+        # 2026-12-28: GLASSNET_PLAIN_FFN=1 swaps in the matched black-box control (PlainFFN);
+        # unset (default) is the GlassLayer path every existing checkpoint/trainer uses.
+        self.ffn = (PlainFFN(d, f, k) if os.environ.get("GLASSNET_PLAIN_FFN") == "1"
+                    else GlassLayer(d, f, k))
 
     def attention(self, h, pos0, latbank=None, base=BASE, want_xray=False,
                   ablate_heads=None, ablate_slots=None, bank_get=None):
