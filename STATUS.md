@@ -11591,3 +11591,22 @@ The gap widens with training rather than being an endpoint artefact (`lens/runs/
 -0.3501, -0.5028 CE. The twin's best is its final step (11999, 3.58075) and its last-1500-step slope is
 still -0.1309 CE per 1000 steps, while the glass curve bottomed at step 11749 and rose +0.0325 by the end
 (slope -0.0805). The measured -0.54 is therefore a lower bound on the gap at this budget.
+
+## Why the readable layer costs 0.54: it fires ~2.6x fewer effective features per token (2026-12-28)
+
+A CPU-only diagnostic (`lens/scripts/twin_glass_diag.py` -> `lens/runs/TWIN-GLASS-DIAG.json`) ran both
+100M chat checkpoints over the same held-out val batch (test split, seq 512, bs 4, seed 1 -> 2048
+positions) and measured, per FFN layer, each feature's contribution norm `|activation| * ||W2[:, i]||`.
+
+- Per token, the effective number of contributing features (participation ratio `(sum c)^2 / sum(c^2)`)
+  is **475.5 mean over 8 layers for the GlassLayer (range 360.2-563.7)** against **1242.9 for the plain
+  twin (range 951.4-1560.1)** - a 2.61x gap.
+- Features holding 90% of the layer's contribution mass (`n90`): **686.4 mean for glass** vs
+  **2799.5 for the twin** (4.08x).
+- The GlassLayer is not dead or collapsed: **6068-6144 of 6144 features** are used somewhere in the
+  batch per layer, the learned gate scalar is 0.80-1.25, mean active gate 0.42-0.58. The cap is the
+  per-token top-k = 1024.
+
+So at matched parameter count the readable layer gives each token about 40% of the control's effective
+width. `k` is a selection parameter, not a weight: raising top-k from 1024 costs no parameters and no
+GPU memory, and is the first fix candidate (not yet run).

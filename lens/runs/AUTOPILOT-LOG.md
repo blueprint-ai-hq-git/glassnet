@@ -18275,3 +18275,23 @@ Arm keeps running to 90000; twin remains queued behind BIGPOOL2-DONE. No public 
 - Public page: appended the widening-gap paragraph + sources to STATUS.md (twin verdict section). README.md not touched. Local commit only, NOT pushed (his 2026-12-14 rule: no push without his explicit OK).
 - Mail: gn_mail.py unread = 42 unread, listed 10 all automated (Google/YouTube/Play) -> nothing answered.
 - No new arm launched: queue empty, twin was the last queued item. Next decision is his (extend the twin/glass arm budget or accept the GlassLayer cost).
+
+## 2026-12-28 19:47 IST - wake (timer): curve FIT (extrapolation) - gap widens under every fit, no crossing to 96k
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game running (pgrep matched only this wake's own hermes prompt), no trainer alive, QUEUE-MACHINE.txt all markers present (driver idle). GPU 0%, 305 MiB.
+- ONE piece of work: wrote lens/scripts/twin_curve_fit.py (read-only, CPU, nice-19) and ran it on lens/runs/TWIN-VS-GLASS-CURVE.json (48 matched val points) -> lens/runs/TWIN-CURVE-FIT.json.
+  EXTRAPOLATION ONLY, NOT A MEASUREMENT (gate stays twin_verdict.py; nothing added to STATUS.md):
+  log-linear fit on last 39 points (step>=2499): glass CE 4.1355 @12k, 3.3712 @24k; twin 3.6252 @12k, 2.6591 @24k; delta -0.5103 / -0.7121. rmse glass 0.0500, twin 0.0774.
+  Fit on all 48 points: delta -0.4188 @12k, -0.5044 @24k. Power-law grid hit its e=0.05 floor for both arms (degenerates to log-linear); log-linear is the better fit by rmse.
+  No fitted crossing (glass CE <= twin CE) anywhere up to 96k steps in either form/window => under these fits the 0.54 gap is not a step-budget artifact; extending the 12k budget alone would not flip the GLASS WORSE verdict.
+- No public doc changed -> no commit, no push. Mail not re-listed this wake (nothing new since 19:31: 42 unread, all automated).
+- Still his decision: extend twin/glass budget or accept GlassLayer cost at 100M.
+
+## 2026-12-28 20:05 IST - wake (timer): diag on the finished 100M pair - glass fires 2.6x fewer effective features per token
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game running (pgrep matched only this wake's own prompt), no trainer alive, QUEUE-MACHINE.txt markers all present (driver idle), GPU 0% / 305 MiB.
+- ONE piece of work: wrote lens/scripts/twin_glass_diag.py (CPU-only, nice-19, read-only on both checkpoints) and ran it -> lens/runs/TWIN-GLASS-DIAG.json, log lens/runs/TWIN-GLASS-DIAG.log (RC=0).
+  Method: same first val batch as the trainer (test split, seq 512, bs 4, seed 1 = 2048 positions); per FFN layer, per-feature contribution norm |act| * ||W2[:,i]||; participation ratio PR=(sum c)^2/sum(c^2), n90, features used in batch.
+  NUMBERS: PR mean glass 475.5 (360.2-563.7) vs twin 1242.9 (951.4-1560.1) = ratio 2.61x. n90 mean glass 686.4 vs twin 2799.5 = 4.08x. Glass features used per layer 6068-6144 of 6144 (no collapse); g_scale 0.80-1.25; mean active gate 0.42-0.58.
+  => the 0.54 CE cost sits at the per-token top-k=1024 cap, not at dead features or a collapsed gate. k is a selection param, not weights: raising k costs no params. Fix candidate, NOT run.
+- Public page: appended the diagnostic section + sources to STATUS.md. README.md not touched. Local commit only, NOT pushed (his 2026-12-14 rule).
+- Mail: not re-listed this wake (nothing new; last check 42 unread, all automated).
+- Question for him: launch a k=2048 glass arm (same 100M shape, 12000 steps, ~80 min like twin) with a pre-registered gate, or leave the line as is?
