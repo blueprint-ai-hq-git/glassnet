@@ -17894,3 +17894,22 @@ Live status at write time: ep 19/30, ASST(by-position) 53.32%, best ckpt widemat
 - Note: --log/--out need paths relative to repo root (lens/runs/...), a bare filename fails FileNotFoundError; first call corrected, real run succeeded.
 - Checkpoints: latest.pt 802,935,051 B 21:59:34 (+0530), best.pt 401,458,733 B 20:37:43 -> inside 2 h rule.
 - Mid-run, no verdict -> no public doc change, local commit only.
+
+## 2026-12-28 08:17 IST wake (timer)
+- STOP-NIGHT absent, no WAKETEST/ACTIVE, no game-blocking queue action.
+- Sober (Roblox) running (pgrep 135105/135125) -> no heavy CPU/GPU work per rule 2.
+- bigpool2 SFT still running: step 33950, tok 17.557M, chat ce 0.9538 (lens/runs/big_pool2_sft.log).
+- Mail: only Google/YouTube ToS reminders, no human questions.
+
+## 2026-12-28 08:3x - BIGPOOL2 resumed arm: held-out chat CE is RISING after the reboot-resume
+State verified this wake: trainer alive (pid 12129 train_pool.py, pid 12128 big_pool2_chain.sh), GPU 4112 MiB / 44 pct,
+lens/runs/big_pool2_sft.log at step 34750, tok 17.985M, roll-BIG2-100M/latest.pt 802,935,051 B (08:32), best.pt 401,458,733 B (Dec 27 22:09).
+Sober is running (pgrep: bwrap sober) -> no heavy CPU/GPU work started this wake; no launch attempted.
+FIX: the old 115-point fit in BIG2-VAL-TREND.json is no longer reproducible from the log (the log was truncated at the reboot and only
+points from step 30749 onward survive), so lens/scripts/big_val_trend.py was run with --out lens/runs/BIG2-VAL-TREND-RESUME.json instead
+of overwriting the historical record. Old file untouched; new file holds the post-resume segment only.
+NUMBER: post-resume segment n=18 val points, steps 30749 -> 34999, mean 3.2818, sd not-shrinking, slope +0.020785 per 1000 steps,
+t=+3.913 (rising, not falling). Segment min 3.2277 @ 31499; latest 3.3031 @ 34999. Trainer best field still 3.1878 (from before resume).
+Caveat: n=18 is a short window and the pre-resume record has mean 3.2502 / min 3.1881, so the resumed arm is running ~0.03-0.05 ABOVE its own history
+and drifting further up, not down. Next wake: re-check whether the upward slope persists past step 36000; if it does, the resumed arm's
+lr/optimizer-state restore is suspect (it resumed mid-schedule), which is a decision for Yahya, not something to change mid-run.

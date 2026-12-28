@@ -209,7 +209,11 @@ class CtxBlock(nn.Module):
         return out, None
 
     def forward(self, x, pos0, latbank=None, base=BASE, want_xray=False,
-                ablate_heads=None, ablate_slots=None, bank_get=None):
+                ablate_heads=None, ablate_slots=None, bank_get=None, ablate_feats=None):
+        # ablate_feats (2026-12-28): {t: feature ids} passed straight to the GlassLayer so the
+        # X-ray's own "because of feature #id" claim can be tested by switching those features
+        # OFF and watching the answer logit move (the causal lie detector for chat features).
+        # Default None -> the ffn is called with None, i.e. the EXACT training path.
         h, _ = self.n1(x, want_info=True)
         a, axr = self.attention(h, pos0, latbank, base, want_xray, ablate_heads, ablate_slots,
                                 bank_get=bank_get)
@@ -224,7 +228,7 @@ class CtxBlock(nn.Module):
                     a[:, t] = 0.0
         x1 = x + a
         h2, _ = self.n2(x1, want_info=True)
-        f, fjr = self.ffn(h2, None)
+        f, fjr = self.ffn(h2, ablate_feats)
         x2 = x1 + f
         if want_xray:
             xray = fjr or {}
@@ -263,14 +267,18 @@ class GlassNetCtx(nn.Module):
     def local_kv_bytes(self):
         return self.n_local * 2 * self.d * 2 * WINDOW
 
-    def forward_train(self, idx, want_xray=False):
-        """Training path: windows <= 1024; latents from post-local stack; causal global attn."""
+    def forward_train(self, idx, want_xray=False, ablate_feats=None):
+        """Training path: windows <= 1024; latents from post-local stack; causal global attn.
+        ablate_feats (2026-12-28, default None = the training path exactly):
+            {layer_index: {t: feature ids}} - switch those GlassLayer features OFF at those
+            positions so the X-ray's "because of feature #id" claim can be causally tested."""
         B, T = idx.shape
         h = self.emb(idx)
         xrays = [None] * self.n_layers
+        af = ablate_feats or {}
         for li, blk in enumerate(self.blocks):
             if blk.local:
-                h, xr = blk(h, 0, want_xray=want_xray)
+                h, xr = blk(h, 0, want_xray=want_xray, ablate_feats=af.get(li))
                 xrays[li] = xr
         lat = self.w_lat(self.w_lat_norm(h)).to(torch.float16)
         ckpt_global = T > 2048                     # recompute global blocks in backward: activations
@@ -280,11 +288,11 @@ class GlassNetCtx(nn.Module):
         bank_in = lat[0] if lat.shape[0] == 1 else lat
         for li, blk in enumerate(self.blocks):     # activations O(T*F) saved -> O(T*F/BLOCKS); enables 19,681-token chapters
             if not blk.local:
-                if ckpt_global:
+                if ckpt_global and li not in af:
                     h, xr = torch.utils.checkpoint.checkpoint(
                         _ctx_blk_fwd, blk, h, bank_in, want_xray, use_reentrant=False)
                 else:
-                    h, xr = blk(h, 0, bank_in, want_xray=want_xray)
+                    h, xr = blk(h, 0, bank_in, want_xray=want_xray, ablate_feats=af.get(li))
                 xrays[li] = xr
         hn, ni = self.final_norm(h, want_info=True)
         logits = self.head(hn)
