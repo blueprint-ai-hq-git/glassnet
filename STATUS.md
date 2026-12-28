@@ -11563,3 +11563,25 @@ speech (stop >= 4/5, loops <= 1/5) and exact-answer (> 0/16) clauses.
 - **Speech clause passed**: stop_by_eos 5/5, loops 0/5, distinct first tokens 5/5 (`lens/runs/big_pool2_gate.txt`).
 - **Exact-answer clause failed**: 0/16 on the probe, unchanged from baseline; 2+2 is still "It is 32."
   (`lens/runs/big_pool2_probe.txt`). **Verdict: FAIL.**
+
+## The plain control twin beats the readable chat model: 3.5808 against 4.1211 (2026-12-28)
+
+To ask what the GlassLayer costs on the 100M chat line, a plain control twin was trained with the same
+data, sampler seed, data-order seed, lr, step count and fresh init, with the top-k GlassLayer swapped for a
+dense GELU FFN of the same shape (twin 100,357,632 params vs glass 100,357,640). The gate was
+pre-registered in `lens/runs/TWIN-PREDICTIONS.txt` before the run: PARITY if |diff| <= 0.05, GLASS WORSE
+below that, GLASS BETTER above.
+
+- **Twin (PlainFFN) best held-out chat CE 3.58075 at step 11999** (base 8.7880) against **glass
+  (GlassLayer) best 4.12109 at step 11749** (base 8.7774): diff **-0.540340**, **Verdict: GLASS WORSE**
+  (`lens/runs/TWIN-VERDICT.txt`, `lens/runs/TWIN-DONE`).
+- Across **48 matched validation steps** the twin is lower at every one, mean difference **-0.3026** CE,
+  last point -0.5728 at step 11999 (`lens/runs/TWIN-VS-GLASS-CURVE.json`). The gap is present from the
+  earliest matched step, not a late divergence.
+- Predictions recorded with the pre-registration: P1 (finishes 12000 steps) met; P2 (within 0.10 of glass)
+  failed; P3 (twin stop_by_eos >= 4/5) failed - **0/5 stop, 0/5 loops** (`lens/runs/twin_gate.txt`); P4
+  (0/16 exact answers) met - probe stop 0/16, loops 7/16 (`lens/runs/twin_probe.txt`).
+
+So on this line the readable layer costs 0.54 nats of held-out chat cross-entropy at the same parameter
+count. Stopping is not the distinguishing failure: the twin also stops 0/5 on the speech gate, so neither
+arm learned to stop from this recipe - the loss gap is the GlassLayer cost.

@@ -18215,3 +18215,54 @@ Arm keeps running to 90000; twin remains queued behind BIGPOOL2-DONE. No public 
 - run_twin.sh auto-launched by the driver at ~17:44 (gs_run.sh pid 2854888 -> run_twin.sh pid 2854890, both alive). twin_sft.log step 450 | chat | ce 6.3977 | tok 0.283M | 153s, baseline held-out chat CE before SFT 8.7880; rate ~0.34 s/step -> 12000 steps ~68 min -> ETA ~18:52 IST + eval_speech/probe_chat/twin_verdict.
 - Committed STATUS.md update (new BIGPOOL2 section, exact gate numbers) + AUTOPILOT-LOG locally; no push (standing rule: no push without his OK).
 - Mail: gn_mail.py unread = automated only (Google/YouTube) -> nothing answered.
+
+## 2026-12-28 18:05 IST - wake (timer): twin alive at step 2775; added matched-step curve check vs glass
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no real sober/RobloxPlayer/cs2 (pgrep only matched the wake's own hermes prompt). GPU 97%, 2677 MiB (under 5 GB cap).
+- TWIN still training: dense_day_sft.py pid 2854891 (run_twin.sh 2854890 -> gs_run.sh 2854888), lens/runs/twin_sft.log last line 'step 2775 | chat | ce 5.0334 | tok 1.755M | 1007s'; rate ~0.36 s/step -> 12000 steps ETA ~19:00 IST, then eval_speech -> probe_chat -> twin_verdict -> TWIN-DONE. Checkpoints fresh: roll-TWIN-100M/best.pt 401,451,925 B @ 18:00, latest.pt 401,452,149 B @ 18:00.
+- ONE piece of work: wrote lens/scripts/twin_curve_check.py (read-only) comparing TWIN held-out chat CE with glass roll-CLEAN-100M (lens/runs/clean_sft.log, cross-checked vs speak_meta.json hist: 0 mismatches of 48 points). Output lens/runs/TWIN-VS-GLASS-CURVE.json.
+  RESULT, 11 matched val steps 249..2749: twin is LOWER (better) at every one. mean twin-glass = -0.1478 CE; last at step 2749 twin 5.5110 vs glass 5.6595 = -0.1485. Best so far twin 5.5110 @ 2749; glass final best_val 4.12109 (step 11749).
+  INTERIM ONLY: the gate is twin_verdict.py on best.pt (PARITY |twin_best - 4.12109| <= 0.05). If the gap persists the pre-registered branch 'GLASS WORSE' fires.
+- Mail: gn_mail.py unread = Google TOS / YouTube / Google Play automated only -> nothing answered.
+- No public doc changed (arm mid-run, no gate verdict) -> no commit, no push.
+
+## 2026-12-28 18:18 IST - wake (timer): twin alive at step 5250; curve check refreshed to 21 matched points
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no care game running (pgrep matched only this wake's own hermes prompt). GPU 87%, 2698 MiB (under 5 GB cap).
+- TWIN still training: run_twin.sh pid 2854890 -> gs_run.sh 2854888; twin_sft.log last line 'step 5250 | chat | ce 4.7958 | tok 3.327M | 1895s'; ~0.36 s/step -> 6750 steps left -> ~40 min -> ETA ~18:58 IST + eval/probe/verdict. Checkpoints fresh: roll-TWIN-100M/latest.pt 303,851,200 B @ 18:15, best.pt 401,451,925 B @ 18:15.
+- ONE piece of work: re-ran lens/scripts/twin_curve_check.py (read-only) -> lens/runs/TWIN-VS-GLASS-CURVE.json updated.
+  NEW NUMBERS: 21 matched val steps (249..5249), twin lower than glass at ALL 21. Last delta at 5249: twin 4.8944 vs glass 5.1375 = -0.2431 CE (gap WIDENED from -0.1478 mean over first 11 points to -0.1673 mean over 21). twin best so far 4.8944 @ 5249; glass final best 4.12109 @ 11749.
+  Interim only - gate is twin_verdict.py on best.pt (PARITY |twin_best - 4.12109| <= 0.05).
+- Mail: gn_mail.py unread = Google/YouTube/Google Play automated only -> nothing answered.
+- No public doc changed (no gate verdict yet) -> no commit, no push.
+
+## 2026-12-28 18:36 IST - wake (timer): twin alive at step 8125; curve check refreshed to 32 matched points
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game running (ps comm check: no sober/RobloxPlayer/cs2). GPU 94%, 2715 MiB (under 5 GB cap).
+- TWIN still training: run_twin.sh pid 2854890 -> gs_run.sh 2854888; twin_sft.log last line 'step 8125 | csqa | ce 1.9064 | tok 5.154M | 2858s'; ~0.352 s/step -> 3875 steps left -> ~23 min -> ETA ~18:56 IST + eval_speech/probe_chat/verdict/TWIN-DONE. roll-TWIN-100M/latest.pt 401,452,149 B @ 18:31, best.pt 401,451,925 B @ 18:30.
+- ONE piece of work: re-ran lens/scripts/twin_curve_check.py (read-only) -> lens/runs/TWIN-VS-GLASS-CURVE.json refreshed (32 matched val points, 0 hist crosscheck mismatches).
+  NEW NUMBERS: twin lower than glass at ALL 32 matched steps; mean delta -0.2162 CE (was -0.1673 at 21 points). Last at step 7999: twin 4.2542 vs glass 4.5812 = -0.3270. twin best so far 4.2406 @ 7999; glass final best 4.12109 @ 11749.
+  Interim only: gate is twin_verdict.py on best.pt (PARITY |twin_best - 4.12109| <= 0.05).
+- Mail: gn_mail.py unread = Google / YouTube / Google Play / GitHub account notices, automated only -> nothing answered.
+- No public doc changed (arm mid-run, no gate verdict) -> no commit, no push.
+
+## 2026-12-28 18:50 IST - wake (timer): twin at step 9800, curve refreshed to 39 matched points
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Roblox/Sober IS running (bwrap `sober --` pids 3090835/3090848) -> no new heavy CPU/GPU work launched this wake.
+- TWIN still training: gs_run.sh pid 2854888 -> run_twin.sh 2854890; twin_sft.log last line 'step 9800 | chat | ce 4.8099 | tok 6.242M | 3781s' (log mtime 18:47). 12000 steps total -> 2200 left, ~0.385 s/step -> ~14 min -> ETA ~19:04 IST + eval_speech/probe_chat/twin_verdict/TWIN-DONE. GPU 3346 MiB, 64% (under 5 GB cap).
+- ONE piece of work: nice-19 re-ran lens/scripts/twin_curve_check.py (read-only, no GPU) -> lens/runs/TWIN-VS-GLASS-CURVE.json refreshed.
+  NEW NUMBERS: 39 matched val points (was 32), twin lower than glass at all matched steps; mean delta -0.2514 CE (was -0.2162). At step 9749: twin 3.8673 vs glass 4.3034 = -0.4361. twin best so far 3.8673 @ 9749, now below glass final best 4.12109 @ 11749 - interim only, gate is twin_verdict.py on best.pt (PARITY |twin_best - 4.12109| <= 0.05).
+- Mail: gn_mail.py unread = 42 unread, first 10 all automated (Google/YouTube ToS reminders) -> nothing answered.
+- No public doc changed (arm mid-run, no gate verdict) -> no commit, no push.
+
+## 2026-12-28 19:05 IST - wake (timer): twin at step 11725/12000, curve refreshed to 46 matched points
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game running (pgrep sober/RobloxPlayer/cs2/wine -> only this wake's own hermes prompt). GPU 81%, 2713 MiB (under 5 GB cap). TWIN-DONE absent.
+- TWIN still training: gs_run.sh 2854888 -> run_twin.sh 2854890; twin_sft.log last line 'step 11725 | chat | ce 2.7377 | tok 7.465M | 4683s'. run_twin.sh chain verified by reading it (37 lines): dense_day_sft -> eval_speech (twin_gate.txt) -> probe_chat (twin_probe.txt) -> twin_verdict.py (TWIN-VERDICT.txt) -> OUTCOME: TWIN_DONE. 275 steps left ~110s, then eval/probe/verdict -> ETA ~19:08-19:12 IST.
+- ONE piece of work: nice-19 re-ran lens/scripts/twin_curve_check.py (read-only, no GPU) -> lens/runs/TWIN-VS-GLASS-CURVE.json refreshed.
+  NEW NUMBERS: 46 matched val points (was 39), twin lower than glass at all; mean delta -0.2917 CE (was -0.2514). Last at step 11499: twin 3.6149 vs glass 4.1795 = -0.5646. twin best so far 3.6149 @ 11499 vs glass final best 4.12109 @ 11749 (already 0.51 below).
+  INTERIM ONLY: gate is lens/scripts/twin_verdict.py on roll-TWIN-100M/best.pt (PARITY |diff|<=0.05; GLASS WORSE if twin_best < glass_best-0.05). If it holds, the pre-registered GLASS WORSE branch fires on the next wake.
+- Mail: gn_mail.py unread = 42 unread, listed 10 all automated (Google TOS / YouTube) -> nothing answered.
+- No public doc changed (arm mid-run, no gate verdict yet) -> no commit, no push.
+
+## 2026-12-28 19:20 IST - wake (timer): TWIN FINISHED - gate verdict GLASS WORSE (twin 3.58075 vs glass 4.12109)
+- State verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game running. No trainer process alive; QUEUE-MACHINE.txt has all markers present (driver IDLE, 0 pending).
+- TWIN arm completed: lens/runs/TWIN-DONE (rc=0 for sft/eval/probe/verdict), twin_sft.log final line 'DENSE SFT DONE | base 8.7880 -> best 3.5808'. VERDICT (lens/runs/TWIN-VERDICT.txt): twin (PlainFFN, 100,357,632 params) best_val 3.58075 @ step 11999 (base 8.7880) vs glass (GlassLayer, 100,357,640) best_val 4.12109 @ step 11749 (base 8.7774); diff=-0.540340 -> VERDICT: GLASS WORSE, OUTCOME: TWIN_GLASS_WORSE. Speech gate on twin best.pt: stop 0/5, loops 0/5, distinct first tokens 3/5 (lens/runs/twin_gate.txt). Probe: stop 0/16, loops 7/16 (lens/runs/twin_probe.txt). Pre-registered predictions (lens/runs/TWIN-PREDICTIONS.txt): P1 met, P2 FAILED (0.54 outside 0.10), P3 FAILED, P4 met.
+- ONE piece of work: refreshed lens/runs/TWIN-VS-GLASS-CURVE.json -> 48 matched val points (was 46), twin lower at all 48 (0 non-negative deltas), mean delta -0.3026 CE (was -0.2917), first matched step 249 = -0.1510, last step 11999 = -0.5728; glass hist crosscheck 0 mismatches.
+- Public page: appended the verdict section to STATUS.md (numbers + sources as above). README.md not touched - its comparison tables are the image/text concept line, not the 100M chat line. Commit made locally, NOT pushed: his 2026-12-14 rule says no git push without his explicit OK.
+- Mail: gn_mail.py unread = 42 unread, listed 10 all automated (Google TOS / YouTube / Google Play) -> nothing answered.
