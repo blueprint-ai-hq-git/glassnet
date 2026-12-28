@@ -17937,3 +17937,19 @@ min 3.2277 @ 31499, latest 3.3024 @ 43749; trainer best field still 3.1878 (pre-
 t=3.77, mean 3.316. Drift is still significant and has NOT turned down; resumed arm is ~0.06-0.12 above its own pre-resume best.
 Nothing launched (queue head bigpool2 is the running job, DONE marker correctly absent). No public doc changed -> no commit.
 Next wake: keep watching for the slope to flatten; the lr/optimizer-restore question stays a decision for Yahya.
+
+## 2026-12-28 10:36 - BIGPOOL2 resume ROOT CAUSE FOUND: data stream replays from seed
+State: trainer ALIVE (big_pool2_sft.log step 50225, tok 25.958M, 10:32), GPU 67 pct / 3547 MiB, no game.
+Val trend (lens/scripts/big_val_trend.py -> lens/runs/BIG2-VAL-TREND-RESUME.json): 78 val pts, steps 30749->49999,
+slope +0.003421/1000 steps, t=5.304 (window since 32749: +0.002242, t=3.043); latest CE 3.3578 @49999,
+3.3149 @50249 (log line 1109); best 3.1878 (pre-resume), min in log 3.2277 @31499. Drift still upward.
+ROOT CAUSE of the resumed arm being an effective repeat: train_pool.py seeded torch/numpy RNG from POOL_SEED
+(default 31) at start and NEVER checkpointed the RNG state. On resume (step 30500) the sampler restarted from
+step 0 of the seeded stream. Verified: index-aligned track labels of big_pool_sft.log (arm1, from step 12250)
+vs big_pool2_sft.log (arm2, from step 30500) agree 120/120. So arm2 steps 30500+ re-see arm1's earlier rows,
+not fresh pool rows. (AdamW moments WERE restored correctly - log line 5 - so the 12-27 fix held; LR is constant
+1e-4, no decay.) This is the likely driver of the flat/rising val: the arm is re-memorising data it already trained on.
+FIX (train_pool.py, compiles clean): checkpoint now stores rng state (torch, cuda, numpy bit_generator) and resume
+restores it; if absent it prints "NO saved RNG state -> data stream REPLAYS from seed" instead of silently replaying.
+Not affecting the running process (already imported); takes effect on the next resume after a checkpoint written
+by this code. Local commit only (no push per standing rule).

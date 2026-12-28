@@ -155,7 +155,22 @@ def run():
         else:
             print("[pool-sft] NO saved AdamW moments in checkpoint -> m,v start at zero",
                   flush=True)
-        del ckr, _m, _v, _o
+        # 2026-12-28: restore the RNG stream too. Before this the data sampler was re-seeded
+        # (SEED default 31) on every resume, so steps 30500+ of bigpool2 replayed arm 1's data
+        # row-for-row (verified: 120/120 index-aligned track agreement in big_pool_sft.log).
+        _rs = ckr.get("rng")
+        if _rs:
+            try:
+                torch.set_rng_state(_rs["torch"].to(torch.uint8))
+                if torch.cuda.is_available() and _rs.get("cuda"):
+                    torch.cuda.set_rng_state_all([s.to(torch.uint8).to("cuda") for s in _rs["cuda"]])
+                rng.bit_generator.state = _rs["numpy"]
+                print("[pool-sft] restored RNG stream from step %d" % (ckr["step"] + 1), flush=True)
+            except Exception as _e:
+                print("[pool-sft] RNG restore failed: %r -> sampler restarts at seed" % (_e,), flush=True)
+        else:
+            print("[pool-sft] NO saved RNG state in checkpoint -> data stream REPLAYS from seed", flush=True)
+        del ckr, _m, _v, _o, _rs
         print("[pool-sft] RESUMED from step %d | best %.4f" % (START, best_val), flush=True)
 
     def val():
@@ -308,6 +323,10 @@ def run():
                    "opt": {"t": opt.t,
                            "m": [x.detach().to(torch.bfloat16).cpu() for x in opt.m],
                            "v": [x.detach().to(torch.bfloat16).cpu() for x in opt.v]},
+                   "rng": {"torch": torch.get_rng_state().cpu(),
+                           "cuda": ([s.cpu() for s in torch.cuda.get_rng_state_all()]
+                                    if torch.cuda.is_available() else []),
+                           "numpy": rng.bit_generator.state},
                    "step": step, "best_val": best_val, "tok_seen": tok_seen},
                   os.path.join(OUT_DIR, "latest.pt"))
     _save({"state_dict": m.state_dict(), "step": STEPS, "best_val": best_val},
