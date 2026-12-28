@@ -33,7 +33,8 @@ echo "=== BIG POOL arm: 156M-token pool, 60000 steps, lr 3e-5, fp32 step ==="
 POOL_SEED=1 POOL_SIZE=100M POOL_STEPS=60000 POOL_LR=3e-5 \
 POOL_SRC=lens/runs/roll-SHORTBASE-FIX-100M/best.pt \
 POOL_OUT=lens/runs/roll-BIG-100M \
-  nice -n 19 ionice -c 3 $PY -u train_pool.py > lens/runs/big_pool_sft.log 2>&1
+  nice -n 19 ionice -c 3 $PY -u train_pool.py >> lens/runs/big_pool_sft.log 2>&1
+# 2026-12-28: was `>` - a restart of this chain truncated the log twice (reboot 12-27 11:33, 12-28 07:50).
 echo "big pool sft rc=$?"
 
 nice -n 19 ionice -c 3 $PY -u eval_speech.py lens/runs/roll-BIG-100M/best.pt > lens/runs/big_pool_gate.txt 2>&1
