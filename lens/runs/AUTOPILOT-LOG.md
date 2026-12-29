@@ -18561,3 +18561,10 @@ Arm keeps running to 90000; twin remains queued behind BIGPOOL2-DONE. No public 
 - ONE piece of work: appended the finished-arm entry to STATUS.md (public front page) and committed locally with the 3 arm scripts (run_anscovk2048.sh, anscovk2048_gate.py, k2048_curve_refresh.py). No push (standing rule 2026-12-14: push needs his explicit OK). README unchanged (matches how the k=2048/ansCOV entries were handled).
 - Mail: 42 unread, sampled earlier -> automated (Google/YouTube) only, nothing answered.
 - Next: queue is EMPTY; no next arm pre-registered yet. Next wake can propose/queue the next step (e.g. held-out generalisation is still 3/10).
+
+## 2026-12-29 18:06 IST - wake (timer): queue empty after PASS; seed-2 replication pre-registered (not launched - Sober running)
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. GAME RUNNING: bwrap --args 76 -- sober -- (PID 2666197/2666216), so NO GPU work this turn; GPU 984 MiB idle otherwise. Queue empty (QUEUE-STATUS 18:01 IDLE, pending 0), no trainer running. ANSCOVK2048 gate already reported + committed at 17:50 (VERDICT PASS, best_val 3.11020).
+- ONE piece of work (CPU-only, no GPU): pre-registered the SEED-2 replication of the PASSING combined arm, since STATUS.md flags it as one seed only. Wrote lens/runs/ANSCOVK2048-S2-PREDICTIONS.txt (P1 best_val 3.05..3.17 vs seed-1 3.11020; P2 same gate PASS; P3 probe 5..8/16, table >=9/14, heldout 2..4/10; P4 speech 5/5 stop 0/5 loops), lens/scripts/run_anscovk2048_s2.sh (byte-identical recipe to run_anscovk2048.sh except POOL_SEED=2, POOL_OUT roll-ANSCOVK2048-S2-100M) and lens/scripts/anscovk2048_s2_gate.py (same A/B/C clauses, S2 paths only). bash -n and ast.parse PASS.
+- Conservative default taken: did NOT add it to QUEUE-MACHINE.txt yet, because Sober is running and rule 2 forbids GPU work during a game; gn-gameguard only throttles niceness, it does not gate launches. Next wake with no game adds the queue line and launches.
+- Committed locally (no push, standing rule 2026-12-14). No public-doc change: STATUS.md/README.md untouched.
+- Mail: 42 unread sampled earlier -> automated (Google/YouTube) only, nothing answered.
