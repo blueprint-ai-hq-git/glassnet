@@ -62,7 +62,7 @@ for gname, QS in (("table", TABLE), ("heldout", HELDOUT)):
         hit += ok
         rows.append({"q": q, "want": want, "got": got, "ans": a[:60], "ok": bool(ok)})
         print("%-24s want %3d got %-6s %s   %r" % (q, want, got, "OK" if ok else "  ", a[:50]))
-    out["groups"][gname] = {"n": len(QS), "exact": hit}
+    out["groups"][gname] = {"n": len(QS), "exact": hit, "rows": rows}
     print("== %s: exact %d/%d" % (gname, hit, len(QS)))
 
 out["table"] = {"n": len(TABLE), "exact": out["groups"]["table"]["exact"]}

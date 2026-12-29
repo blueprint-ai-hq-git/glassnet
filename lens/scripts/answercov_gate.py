@@ -83,6 +83,19 @@ sp = parse_speech(SPEECH)
 pr = parse_probe(PROBE)
 ar = json.load(open(ARITH)) if os.path.exists(ARITH) else None
 
+# A missing/empty input means the arm has not produced its evidence yet: never
+# emit PASS/FAIL on absent data (a dry-run used to write a false FAIL here).
+missing = [p for p in (SPEECH, PROBE, ARITH) if not os.path.exists(p)]
+if missing or sp is None or pr is None or ar is None:
+    out = {"arm": "ANSCOV (roll-ANSCOV-100M)", "verdict": "INCOMPLETE",
+           "missing_files": missing,
+           "missing_parses": [n for n, v in (("speech", sp), ("probe", pr), ("arith", ar)) if v is None]}
+    json.dump(out, open(OUT, "w"), indent=1)
+    print("ANSWER-COVERAGE ARM GATE: INCOMPLETE - inputs missing, verdict not issued")
+    print("  missing files :", missing)
+    print("  missing parses:", out["missing_parses"])
+    raise SystemExit(2)
+
 clauses = {
     "A_speech": bool(sp and sp["stop_by_eos"] >= 4 and sp["loops"] <= 1),
     "B_probe_exact": bool(pr and pr["exact_count"] >= 5),
@@ -105,5 +118,14 @@ if ar:
           % (ar["groups"]["table"]["exact"], ar["groups"]["table"]["n"],
              ar["groups"]["heldout"]["exact"], ar["groups"]["heldout"]["n"],
              clauses["C_heldout_arith"]))
+    # Leak caveat (lens/runs/ANSCOV-HELDOUT-LEAK-NOTE.txt): "What is 17 + 5?" has an
+    # exact-phrasing row in poolBIG, so 1 of the 10 heldout items is contaminated.
+    # Report the clean-9 count alongside; the pre-registered clause C on all 10
+    # decides PASS/FAIL and is NOT changed.
+    rows = ar["groups"]["heldout"].get("rows")
+    if rows:
+        clean = [r for r in rows if r["q"] != "What is 17 + 5?"]
+        print("     clean-9 (17+5 excluded): %d/%d  [C_all10 stays the gate]"
+              % (sum(bool(r.get("ok")) for r in clean), len(clean)))
 print("VERDICT:", verdict)
 print("OUTCOME: ANSCOV_%s" % verdict)

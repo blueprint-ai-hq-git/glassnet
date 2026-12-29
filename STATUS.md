@@ -11649,3 +11649,28 @@ the gap) was wrong on the optimistic side: the weights learned to use the wider 
 Caveats: one seed, chat stage 1 (answer coverage), 12,000 steps - not a multi-seed claim. The speech gate is
 still weak on this arm: stop_by_eos 0/5, loops 2/5 (`lens/runs/k2048_gate.txt`), so the answer-coverage arm
 runs next to test whether stopping and short direct answers are a data-coverage effect.
+
+### Follow-up: answer-coverage training rows fix both stopping and short answers - gate PASS (2026-12-29)
+
+The k=2048 arm above left speech weak (stop 0/5). The next arm tested whether that is a data-coverage
+problem: `build_answer_cov.py` added **2,875** short direct-answer rows to `data/poolBIG/pool.jsonl`
+(add/mul/sub tables 1..12, square roots, missing facts -> 4,430 short-direct rows in total, +37,870 tokens;
+pool now 295,391 rows). `lens/scripts/run_answercov.sh` trained from `roll-BIG2-100M/best.pt`
+(best_val 3.14813, `lens/runs/roll-BIG2-100M/pool_meta.json`) for 18,000 steps, lr 1e-5, seed 1,
+`POOL_SHORT_P 0.8` (so 80% of chat steps draw short-direct rows). Gate pre-registered before the run
+(`lens/runs/ANSCOV-PREDICTIONS.txt`):
+
+- held-out chat CE best **3.09463** at step 17749 (`lens/runs/roll-ANSCOV-100M/pool_meta.json`),
+  -0.0535 below its parent arm
+- **A speech**: stop_by_eos **5/5**, loops **0/5** (`lens/runs/answercov_gate.txt`) -> pass
+  (the k=2048 arm scored stop 0/5 on the same five questions)
+- **B probe**: exact **6 of 16** questions (6 of the 11 the probe can grade: 2+2=4, 7+8=15, 12x12=144,
+  sky=blue, Romeo and Juliet=Shakespeare, bees=honey), parent arm 0/16 -> pass (bar >= 5/11)
+- **C held-out arithmetic** (numbers 13..20, never in the added table): **3/10** = 13+9, 20+3, 14x2
+  (`lens/runs/ANSCOV-ARITH.json`) -> pass (bar >= 2/10)
+- table arithmetic (1..12, in the added rows): **13/14**, the one miss is 6x7 answered 54
+
+Verdict **PASS** (`lens/runs/ANSCOV-VERDICT.txt`, `lens/runs/ANSCOV-GATE.json`). Honest read: the
+table result is largely memorised rows, and generalisation is thin (3/10 held-out); one seed only; the
+answer-coverage change moves stopping and direct short answers, not arithmetic skill. Also the pre-registered
+prediction P5 (held-out chat CE would rise) was wrong - it fell - and P1-P4 were right.
