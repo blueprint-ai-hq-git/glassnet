@@ -18328,3 +18328,110 @@ Arm keeps running to 90000; twin remains queued behind BIGPOOL2-DONE. No public 
 ## 2026-12-28 21:16 IST - wake (timer): standing by, Roblox running
 - Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Sober alive -> no heavy CPU/GPU work per game-check. Queue empty, no trainer, GPU ~35% / 841 MiB (his game).
 - Mail: 42 unread, sample automated (Google/YouTube) -> nothing answered. No new numbers.
+
+## 2026-12-29 09:04 IST - wake (timer): k2048 arm healthy, no launch needed
+- STOP-NIGHT absent, no WAKETEST/ACTIVE, no game (pgrep sober/RobloxPlayer/cs2 empty).
+- k2048 arm (pid 85600, dense_day_sft, 08:52 start) verified running: child env GLASSNET_TOPK=2048 confirmed via /proc/85600/environ; log lens/runs/k2048_sft.log at ~step 1000/12000, val CE 7.1460 (step 249) -> 6.7245 (499) -> 6.5456 (749), 0.48M tok by step 775; best.pt + latest.pt in roll-K2048-100M (401 MB each, 08:59); GPU 2.3 GiB / 6 GiB.
+- Nothing to launch (queue head is the running arm); no new finished number, so STATUS.md/README.md unchanged.
+- Mail: 42 unread, sample automated (Google/YouTube) -> none answered.
+
+
+## 2026-12-29 09:16 IST - wake (timer): k2048 interim val curve vs k=1024 baseline (read-only)
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process (pgrep hits were the wake prompt itself).
+- k2048 SFT still running (run_k2048.sh, pid 85597/85599): step 2650/12000 at 1398 s, best.pt/latest.pt 401 MB each in lens/runs/roll-K2048-100M (09:14), GPU 63% / 2393 MiB.
+- Interim check (matched VAL steps, NOT the gate): k2048 val CE below k1024 at 10/10 matched steps; latest step 2499 = 5.6370 vs 5.7103 (diff +0.0733); range +0.0095..+0.1948. Saved lens/runs/K2048-INTERIM-CURVE.json. Gate is still final best_val vs 3.63075/4.07109/4.12109 (K2048-PREDICTIONS.txt) -> no public-page change.
+- Mail: 42 unread, sampled senders all automated (Google/YouTube/GitHub/HF) -> none answered.
+- No launch: queue head (k2048) is the running arm; next item is answercov.
+
+
+## 2026-12-29 09:41 IST - wake (timer): k2048 arm alive at step 3550 and ahead of k=1024 on every matched val
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Sober/Roblox running (bwrap pids 215662/215682) -> no GPU work launched, no heavy CPU; only a read-only analysis.
+- State: k2048 arm alive (pid 85600 dense_day_sft.py, started 08:52, 39 min in), step 3550/12000, 2.236M tok, best val CE 5.3118 at step 3499 (lens/runs/k2048_sft.log). GPU 23% / 2721 MiB shared with his game.
+- ONE piece of work: extended lens/runs/K2048-INTERIM-CURVE.json by parsing VAL lines from clean_sft.log (k=1024) and k2048_sft.log -> 14 matched val steps, k2048 lower at 14/14, latest step 3499: 5.3118 vs 5.4618 (diff 0.15). Still interim only; gate is best_val at step 12000.
+- Pace note: 0.66 s/step actual vs P1's 0.42 s/step guess -> ETA ~10:55 IST, not 1.4 h. Not a gate item.
+- Mail: 42 unread, sampled senders automated only -> nothing answered.
+- No new pre-registered decision needed; queue head k2048 in progress, answercov still pending behind it.
+
+
+## 2026-12-29 09:47 IST - wake (timer): fixed a false FAIL in the not-yet-run answercov gate
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Sober alive (bwrap pids 215662/215682) -> no GPU launch, no heavy CPU; read-only/light work only.
+- State: k2048 arm alive (pid 3256 run_k2048.sh, trainer step 4350/12000, 2.754M tok, best val CE 5.1716 at step 4249 in lens/runs/k2048_sft.log). GPU 31% / 2715 MiB shared with his game. Queue head k2048 running, answercov pending behind it.
+- BUG FOUND + FIXED: lens/runs/ANSCOV-GATE.json (08:58, before the arm ever started) held verdict FAIL with all clauses false and speech/probe/arith null - a dry-run of lens/scripts/answercov_gate.py on absent inputs had written a real-looking FAIL. Patched the gate so missing/unparseable inputs write verdict INCOMPLETE with missing_files list and exit 2, never PASS/FAIL. Re-ran it: RC=2, file now reads verdict INCOMPLETE, missing_files = answercov_gate.txt, answercov_probe.txt, ANSCOV-ARITH.json. Gate's PASS/FAIL path unchanged for when the arm finishes.
+- Mail: 42 unread, sampled senders automated (Google/YouTube/Play) -> nothing answered.
+- No public doc changed (no new number), so no commit/push.
+
+
+## 2026-12-29 10:02 IST - wake (timer): answercov pre-flight audit clean while k2048 runs
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Sober alive (bwrap pids 215662/215682) -> no GPU launch, no heavy CPU; light read-only work only.
+- State: k2048 arm alive (pid 85599 run_k2048.sh, trainer step 4999/12000 at 4065 s, 3.15M tok, best val CE 4.8715 in lens/runs/k2048_sft.log; best.pt 188,939,968 B + latest.pt 401,454,485 B in lens/runs/roll-K2048-100M, 10:01). GPU 21% / 2808 MiB shared with his game. Queue head k2048 in progress, answercov next.
+- ONE piece of work: pre-flight audit of the queued answercov arm (lens/scripts/run_answercov.sh + lens/scripts/answercov_gate.py) before it launches, since a bad script there costs a 18000-step run. Checked with real reads/counts: start ckpt lens/runs/roll-BIG2-100M/best.pt present (401,458,733 B); data/poolBIG/pool.jsonl = 295,391 rows with 4,430 src=short-direct (WC + python count; 3 rows contain "What is 2 + 2?"); train_pool.py reads POOL_SHORT_P and selects short-direct rows by src (lines 83-94, 205-206); probe binaries exist in root (eval_speech.py, probe_chat.py, probe_arith.py) and their arg orders match the script; gate paths align (answercov_gate.txt / answercov_probe.txt / ANSCOV-ARITH.json written by probe_arith.py itself) and gate JSON keys (groups.table.exact, groups.heldout.exact) match probe_arith output. No defect found; nothing changed.
+- Mail: 42 unread, sample automated (Google TOS / YouTube / Play) -> nothing answered.
+- No new finished number -> STATUS.md/README.md unchanged, no commit.
+
+
+## 2026-12-29 10:18 IST - wake (timer): refreshed the k2048 vs k1024 interim val curve
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Sober alive (bwrap pids 215662/215682) -> no GPU launch, no heavy CPU; light CPU-only work only (nice 19 ionice 3).
+- State: k2048 arm alive (pid 85597/85599 gs_run.sh + run_k2048.sh). Trainer at step 5725/12000, 3.634M tok, 5022 s; best held-out chat CE 4.6950 at VAL step 5499 (lens/runs/k2048_sft.log:310). GPU 48% / 2732 MiB shared with his game. Queue: k2048 running, answercov pending behind it (QUEUE-MACHINE.txt:34,37).
+- ONE piece of work: lens/runs/K2048-INTERIM-CURVE.json was stale at step 3499 (14 rows). Parsed VAL lines from clean_sft.log (k1024 baseline) and k2048_sft.log for every matched step, appended 8 rows (3749..5499), sorted, 22 rows total. k2048 is lower CE at every matched step so far: step 5499 k1024 5.0070 vs k2048 4.6950 (diff +0.3120), 0 rows where k2048 is worse. INTERIM ONLY - pre-registered gate stays final best_val at step 12000 (K2048-PREDICTIONS.txt).
+- Mail: 42 unread, sample automated (Google/YouTube/Play) -> nothing answered.
+- No public doc changed (arm not finished), no commit/push.
+
+
+## 2026-12-29 10:33 IST - wake (timer): interim curve refreshed with the new k2048 val steps
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Sober alive (bwrap pids 215662/215682) -> no GPU launch, no heavy CPU; read-only/light work only.
+- State: k2048 arm alive (pid 5916 bash lens/scripts/run_k2048.sh, 10:17 ws K2048-INTERIM-CURVE.json; trainer step 6450/12000, 4.095M tok, 5943 s in, best val CE 4.4979 at step 6249 in lens/runs/k2048_sft.log). best.pt 401,454,245 B (lens/runs/roll-K2048-100M/best.pt, 10:28). GPU 46% / 2730 MiB shared with his game.
+- ONE piece of work: wrote lens/scripts/k2048_curve_refresh.py (parses VAL lines from clean_sft.log + k2048_sft.log, matched steps only) and ran it nice 19 ionice 3 -> lens/runs/K2048-INTERIM-CURVE.json now has 25 matched steps, k2048 lower at 25/25, latest step 6249: 4.4979 vs k1024 4.8649 (diff 0.367). Interim only; gate is final best_val at step 12000.
+- Mail: 42 unread, sampled senders automated (Google/YouTube/Play) -> nothing answered.
+- No public doc changed (interim number, not a gate result) -> no commit/push.
+
+
+## 2026-12-29 10:47 IST - wake (timer): interim curve refreshed to step 6999 + verdict script audited
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Sober alive (bwrap pids 215662/215682) -> no GPU launch, no heavy CPU; light CPU-only work only (nice 19 ionice 3).
+- State: k2048 arm alive (pid 85597/85599 gs_run.sh + run_k2048.sh; driver pid 3131 glassnet_driver.sh alive 2h11m, QUEUE-STATUS says RUNNING k2048, pending 23). Trainer at step 7150/12000, 4.550M tok, 6858 s; best held-out chat CE 4.2846 at VAL step 6999 (lens/runs/k2048_sft.log). GPU 33%% / 3452 MiB shared with his game. No DONE markers yet (K2048-DONE, ANSCOV-DONE absent).
+- ONE piece of work: ran lens/scripts/k2048_curve_refresh.py (nice 19 ionice 3) -> lens/runs/K2048-INTERIM-CURVE.json now 28 matched VAL steps, k2048 lower CE at 28/28, latest step 6999: k2048 4.2846 vs k1024 4.7363 (diff 0.4517). INTERIM ONLY; gate stays final best_val at step 12000 (K2048-PREDICTIONS.txt).
+- Pre-flight audit of lens/scripts/k2048_verdict.py (the gate that fires when the arm ends): reads speak_meta.json best_val from roll-CLEAN-100M (4.121092), roll-TWIN-100M (3.580752), roll-K2048-100M - dense_day_sft.py:200 writes speak_meta.json into SPEAK_OUT (verified format matches the two reference files: top-level "best_val" float); thresholds in k2048_verdict.py match K2048-PREDICTIONS.txt exactly (3.63075 / 4.07109 / 4.17109), run_k2048.sh invokes it after eval_speech. No defect found, nothing changed. Next queued arm run_answercov.sh will auto-launch when the driver sees K2048-DONE.
+- Mail: 42 unread, all sampled automated (Google TOS / YouTube / Play) -> nothing answered.
+- No finished number -> STATUS.md/README.md unchanged, no commit, no push.
+
+## 2026-12-29 11:03 IST - wake (timer): interim curve refreshed to step 7749 (31/31)
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Sober alive (bwrap pids 215662/215682) -> no GPU launch, no heavy CPU; light CPU-only work only (nice 19 ionice 3).
+- State: k2048 arm alive (trainer pid 85600, 2316 MiB VRAM), step 7850/12000, 4.986M tok, at 11:01; best held-out chat CE 4.1167 at VAL step 7749 (lens/runs/k2048_sft.log). GPU 38% / 3.0 GiB shared with his game. No DONE markers yet.
+- ONE piece of work: ran lens/scripts/k2048_curve_refresh.py (nice 19 ionice 3) -> lens/runs/K2048-INTERIM-CURVE.json now 31 matched VAL steps, k2048 lower CE at 31/31, latest step 7749: k1024 4.6002 vs k2048 4.1167 (diff 0.4835). INTERIM ONLY; gate stays final best_val at step 12000 (K2048-PREDICTIONS.txt).
+- Mail: 42 unread, sampled automated (Google TOS / YouTube / Play) -> nothing answered.
+- No finished gate number -> STATUS.md/README.md unchanged, no commit, no push.
+
+## 2026-12-29 11:18 IST - wake (timer): audited answercov arithmetic labels; k2048 interim val dropped under 4.0
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Sober alive (bwrap pids 215662/215682) -> no GPU launch, no heavy CPU; light CPU-only work only (nice -n 19 ionice -c 3).
+- State: k2048 arm alive (run_k2048.sh pid 8602), trainer at step 8500/12000, 5.402M tok, 8626 s; best held-out chat CE 3.9840 at VAL step 8499 (lens/runs/k2048_sft.log:478), roll-K2048-100M/best.pt 401,454,245 B at 11:16. GPU 15% / 3025 MiB shared with his game. Queue: k2048 running, answercov pending (QUEUE-MACHINE.txt).
+- ONE piece of work: data audit of the 4,430 short-direct rows added to data/poolBIG/pool.jsonl for the queued answercov arm: parsed every "What is A op B?" row (1,079 rows) and compared the integer in the answer against A op B -> 0 mismatches, 1,079/1,079 correct (scratch script /home/yahya/.hermes/cache/scratch/audit_sd.py). No label errors in the arithmetic table rows.
+- Mail: 42 unread, still only automated mail (Google TOS / YouTube / Play) -> nothing answered.
+- Not finished: k2048 running -> STATUS.md/README.md unchanged, no commit, no push.
+
+
+## 2026-12-29 11:35 IST - wake (timer): interim curve refreshed to step 8999 (36/36)
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Sober alive (bwrap pids 215662/215682) -> no GPU launch, no heavy CPU; light CPU-only work only (nice 19 ionice 3).
+- State: k2048 arm alive (gs_run.sh pid 85597, run_k2048.sh pid 85599), trainer at step 9225/12000, 5.867M tok, 9514 s; best held-out chat CE 3.9163 at VAL step 8999 (lens/runs/k2048_sft.log:506); roll-K2048-100M/best.pt 401,454,245 B at 11:27. GPU 41% / 3075 MiB shared with his game. K2048-DONE absent, ANSCOV-DONE absent.
+- ONE piece of work: ran lens/scripts/k2048_curve_refresh.py (nice 19 ionice 3) -> lens/runs/K2048-INTERIM-CURVE.json now 36 matched VAL steps, k2048 lower CE at 36/36, latest step 8999: k1024 4.427 vs k2048 3.9163 (diff 0.5107). INTERIM ONLY; gate is final best_val at step 12000 (K2048-PREDICTIONS.txt).
+- Mail: 42 unread, sampled automated (Google TOS / YouTube / Play) -> nothing answered.
+- No finished gate number -> STATUS.md/README.md unchanged, no commit, no push.
+
+## 2026-12-29 11:47 IST - wake (timer): interim curve refreshed to step 9749 (39/39)
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Sober alive (bwrap pids 215662/215682) -> no GPU launch, no heavy CPU; light CPU-only work only (nice 19 ionice 3).
+- State: k2048 arm alive (gs_run.sh pid 85597, run_k2048.sh pid 85599, trainer pid 85600, 2316 MiB VRAM, 5.3 GB RSS), step 9900/12000, 6.307M tok, 10409 s; best held-out chat CE 3.7407 at VAL step 9749 (lens/runs/k2048_sft.log:548); lens/runs/roll-K2048-100M/best.pt 401,454,245 B at 11:43. GPU 33% / 3107 MiB shared with his game. Driver pid 3131 alive. K2048-DONE absent, ANSCOV-DONE absent (answercov still queued).
+- ONE piece of work: ran lens/scripts/k2048_curve_refresh.py (nice 19 ionice 3) -> lens/runs/K2048-INTERIM-CURVE.json now 39 matched VAL steps, k2048 lower CE at 39/39, latest step 9749: k1024 4.3034 vs k2048 3.7407 (diff 0.5627). INTERIM ONLY; gate stays final best_val at step 12000 (K2048-PREDICTIONS.txt).
+- Mail: 42 unread, sampled senders all automated (Google TOS / YouTube / Play / GitHub / HF) -> nothing answered.
+- No finished gate number -> STATUS.md/README.md unchanged, no commit, no push.
+
+## 2026-12-29 12:02 IST - wake (timer): transition passed, k2048 interim val 3.5972 at step 10999
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. No game process running (pgrep sober/RobloxPlayer/cs2 -> nothing) so the GPU is clear; k2048 trainer still running (pid 85600, 5.31 GB RSS, 2560 MiB VRAM) so nothing new launched.
+- State: k2048 arm alive (gs_run.sh pid 85597, run_k2048.sh pid 85599), step 11100/12000, 7.062M tok, 11358 s; best held-out chat CE 3.5972 at VAL step 10999 (lens/runs/k2048_sft.log:618); roll-K2048-100M/best.pt 401,454,245 B at 12:00. K2048-DONE and ANSCOV-DONE absent. ~900 steps (~14 min) to go; answercov is next in QUEUE-MACHINE.txt and the driver (pid 3131) picks it up.
+- ONE piece of work: ran lens/scripts/k2048_curve_refresh.py (nice 19 ionice 3) -> lens/runs/K2048-INTERIM-CURVE.json now 44 matched VAL steps, k2048 lower CE at 44/44, latest step 10999: k1024 4.2199 vs k2048 3.5972 (diff 0.6227). INTERIM ONLY: the gate is final best_val at step 12000 (K2048-PREDICTIONS.txt), CAP FIXED needs <= 3.63075.
+- Mail: 42 unread, sampled automated (Google TOS / YouTube / Play / GitHub / HF) -> nothing answered.
+- No finished gate number -> STATUS.md/README.md unchanged, no commit, no push.
+
+## 2026-12-29 12:20 IST - wake (timer): k=2048 arm finished CAP FIXED; public STATUS updated
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. No game process running (pgrep sober/RobloxPlayer/cs2 -> only the wake's own command line matched; ps shows none). answercov trainer alive (pid 1038027 train_pool.py, 3044 MiB VRAM) -> no new launch.
+- NEW NUMBER: roll-K2048-100M/speak_meta.json best_val 3.49369 (step 11999, base 8.8243) against glass k=1024 4.12109 (roll-CLEAN-100M/speak_meta.json) and plain twin 3.58075 (roll-TWIN-100M/speak_meta.json). Recovered 116.1% of the 0.54034 gap -> 0.087 CE BELOW the twin. Gate verdict CAP FIXED (bar <= 3.63075), lens/runs/K2048-VERDICT.json + K2048-VERDICT.txt + K2048-DONE (rc=0, eval_speech rc=0). Speech weak: stop_by_eos 0/5, loops 2/5 (lens/runs/k2048_gate.txt). Verified the three speak_meta files directly with python.
+- State: answercov arm running from roll-BIG2-100M/best.pt (gs_run.sh + run_answercov.sh, started 12:11); lens/runs/answercov_sft.log step 800/18000, 330 s in, VAL step 749 CE 3.1598; roll-ANSCOV-100M/best.pt 401,458,733 B at 12:15; ANSCOV-DONE absent. QUEUE-STATUS: RUNNING answercov, 24 pending. GPU 29% / 3282 MiB.
+- ONE piece of work: appended the k=2048 retrain section to STATUS.md (numbers + all three source files + caveats + weak speech gate) and committed locally. No push (standing rule: no push without his explicit OK).
+- Mail: 42 unread, only automated (Google TOS / YouTube / Play) -> nothing answered.

@@ -11629,3 +11629,23 @@ same held-out batch) separates magnitude from extra features: GlassLayer has no 
 so widening k also increases `|u|`. Rescaling `u` per token to the L2 norm of its own top-1024 subset
 recovers only **+0.153 CE of the 0.636 lost at k=2048** (4.4719 vs raw 4.6250; k=1536: 4.1003 vs
 4.1303). The other ~76% is the added features themselves. Raw k=1024 reproduces the 3.9888 sanity check.
+
+### Follow-up: retraining at top-k=2048 closes the twin gap - the readable chat model now beats the plain control (2026-12-29)
+
+The k-sweep above showed the cap was baked into the weights, so the fix had to be a retrain. One arm ran
+`GLASSNET_TOPK=2048` (per-token top-k 1024 -> 2048, same 100,357,640 params, verified: all 8 blocks
+`ffn.k=2048`, `lens/scripts/verify_k2048.py`), same recipe as the k=1024 glass line (`dense_day_sft.py`,
+12,000 steps, lr 1e-4, fresh init), with the gate pre-registered before the run (`lens/runs/K2048-PREDICTIONS.txt`):
+
+- glass k=1024: best held-out chat CE **4.12109** (`lens/runs/roll-CLEAN-100M/speak_meta.json`)
+- plain twin:   best **3.58075** (`lens/runs/roll-TWIN-100M/speak_meta.json`)
+- glass k=2048: best **3.49369** at step 11999, base 8.8243 (`lens/runs/roll-K2048-100M/speak_meta.json`)
+
+That recovers **116.1% of the 0.54034 CE gap** - the k=2048 GlassLayer is now **0.087 CE below the plain
+dense twin** (3.49369 vs 3.58075) at the same parameter count. Gate verdict **CAP FIXED** (bar <= 3.63075;
+`lens/runs/K2048-VERDICT.json`, `lens/runs/K2048-DONE`). The pre-registered prediction P3 (PARTIAL, 30-100% of
+the gap) was wrong on the optimistic side: the weights learned to use the wider selection within 12,000 steps.
+
+Caveats: one seed, chat stage 1 (answer coverage), 12,000 steps - not a multi-seed claim. The speech gate is
+still weak on this arm: stop_by_eos 0/5, loops 2/5 (`lens/runs/k2048_gate.txt`), so the answer-coverage arm
+runs next to test whether stopping and short direct answers are a data-coverage effect.
