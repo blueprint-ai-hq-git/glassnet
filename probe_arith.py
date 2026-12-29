@@ -66,5 +66,6 @@ for gname, QS in (("table", TABLE), ("heldout", HELDOUT)):
     print("== %s: exact %d/%d" % (gname, hit, len(QS)))
 
 out["table"] = {"n": len(TABLE), "exact": out["groups"]["table"]["exact"]}
-json.dump(out, open("lens/runs/ANSCOV-ARITH.json", "w"), indent=1)
-print("saved lens/runs/ANSCOV-ARITH.json")
+ARITH_OUT = os.environ.get("PROBE_ARITH_OUT", "lens/runs/ANSCOV-ARITH.json")
+json.dump(out, open(ARITH_OUT, "w"), indent=1)
+print("saved %s" % ARITH_OUT)
