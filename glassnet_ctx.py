@@ -267,7 +267,11 @@ def _ctx_blk_fwd(blk, h, lat0, want_xray):
 class GlassNetCtx(nn.Module):
     def __init__(self, vocab, size="1M"):
         super().__init__()
-        cfg = CONFIGS[size]
+        cfg = dict(CONFIGS[size])
+        _kov = os.environ.get("GLASSNET_TOPK")            # 2026-12-29: top-k width override (k=2048 glass arm)
+        if _kov:
+            cfg["k"] = int(_kov)
+            print("[GLASSNET_TOPK] top-k override %s -> %d (only the feature cap changes)" % (_kov, cfg["k"]))
         self.size, self.d = size, cfg["d"]
         self.n_layers, self.n_local = cfg["n_layers"], cfg["n_local"]
         self.emb = nn.Embedding(vocab, cfg["d"])
