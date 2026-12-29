@@ -18568,3 +18568,22 @@ Arm keeps running to 90000; twin remains queued behind BIGPOOL2-DONE. No public 
 - Conservative default taken: did NOT add it to QUEUE-MACHINE.txt yet, because Sober is running and rule 2 forbids GPU work during a game; gn-gameguard only throttles niceness, it does not gate launches. Next wake with no game adds the queue line and launches.
 - Committed locally (no push, standing rule 2026-12-14). No public-doc change: STATUS.md/README.md untouched.
 - Mail: 42 unread sampled earlier -> automated (Google/YouTube) only, nothing answered.
+
+## 2026-12-29 18:16 IST - wake (timer): S2 gate pre-flight PASS on seed-1 outputs; still no launch (Sober running)
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. GAME RUNNING: bwrap --args 76 -- sober -- (PID 2666197/2666216), GPU 1002 MiB. Queue empty (QUEUE-STATUS 18:01 IDLE, pending 0), no trainer running. ANSCOVK2048 gate already reported + committed (VERDICT PASS, best_val 3.11020).
+- ONE piece of work (CPU-only, pure python, nothing written under lens/runs): pre-flight tested lens/scripts/anscovk2048_s2_gate.py before any S2 run exists. Copied the gate to scratch (/home/yahya/.hermes/cache/scratch/s2preflight/gate_preflight.py) with its 3 input paths + OUT pointed at the seed-1 real outputs (lens/runs/anscovk2048_gate.txt, anscovk2048_probe.txt, ANSCOVK2048-ARITH.json) -> prints speech 5/5 stop 0/5 loops, probe 7/11 checkable (7/16), table 11/14, heldout 3/10, clean-9 3/9, VERDICT PASS, rc=0; clauses/speech/probe count/arith IDENTICAL to lens/runs/ANSCOVK2048-GATE.json (checked field-by-field in python: all True).
+- diff run_anscovk2048.sh vs run_anscovk2048_s2.sh: only POOL_SEED 1->2, output paths, labels, OUTCOME tag differ; recipe byte-identical otherwise.
+- Conservative default kept: did NOT add run_anscovk2048_s2.sh to QUEUE-MACHINE.txt because Sober is running and the driver would launch it onto the GPU mid-game; launch on the first game-free wake.
+- Mail: 42 unread sampled -> automated only (Google TOS / YouTube / Google Play), nothing answered. No public-doc change -> STATUS.md/README.md untouched, no commit, no push.
+
+## 2026-12-29 18:33 IST - wake (timer): S2 pre-launch readiness checks all pass; still no launch (Sober running 41 min)
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. GAME RUNNING: bwrap --args 76 -- sober -- (PID 2666197/2666216, started 17:50:01), GPU 718 MiB / 19%. Queue empty (QUEUE-STATUS 18:31:12 IDLE, pending 0), no trainer running.
+- ONE piece of work (CPU-only, read-only, nice 19 ionice 3): pre-launch readiness audit for lens/scripts/run_anscovk2048_s2.sh. All checks PASS:
+  * POOL_SRC lens/runs/roll-BIG2-100M/best.pt 401,458,733 B; data/poolBIG/pool.jsonl 563,202,889 B, `wc -l` = 295,391 rows (matches pre-registration), mtime Dec 29 08:57 (before seed-1 run 15:20); data/valBIG/val.jsonl 25,858 B.
+  * disk free on HARD DISK 4: 60,607,082,496 B (60.6 GB); seed-1 run dir roll-ANSCOVK2048-100M was 1.5 GB -> room for S2.
+  * lens/runs/roll-ANSCOVK2048-S2-100M does not exist yet (no clobber).
+  * `diff run_anscovk2048.sh run_anscovk2048_s2.sh`: only header comments, POOL_SEED 1->2, and output paths differ; recipe vars identical (GLASSNET_TOPK=2048, POOL_SHORT_P 0.8, 18000 steps, lr 1e-5, CHUNKS 4, EOS_W 1.0, weights .45/.15/.20/.20).
+  * gate input paths (anscovk2048_s2_gate.txt, anscovk2048_s2_probe.txt, ANSCOVK2048-S2-ARITH.json) == exact paths the run script writes; bash -n ok, ast.parse ok.
+  * gate thresholds == pre-registered: A stop>=4/5 & loops<=1/5, B probe>=5 of 11 checkable, C heldout>=2/10.
+- Conservative default kept: did NOT add run_anscovk2048_s2.sh to QUEUE-MACHINE.txt because Sober is running and the driver would launch it immediately onto the GPU mid-game; add + launch on first game-free wake.
+- Mail: 42 unread, no new human mail -> nothing answered. No public-doc change -> STATUS.md/README.md untouched.
