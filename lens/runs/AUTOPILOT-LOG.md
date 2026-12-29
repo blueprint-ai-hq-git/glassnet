@@ -18587,3 +18587,95 @@ Arm keeps running to 90000; twin remains queued behind BIGPOOL2-DONE. No public 
   * gate thresholds == pre-registered: A stop>=4/5 & loops<=1/5, B probe>=5 of 11 checkable, C heldout>=2/10.
 - Conservative default kept: did NOT add run_anscovk2048_s2.sh to QUEUE-MACHINE.txt because Sober is running and the driver would launch it immediately onto the GPU mid-game; add + launch on first game-free wake.
 - Mail: 42 unread, no new human mail -> nothing answered. No public-doc change -> STATUS.md/README.md untouched.
+
+## 2026-12-29 18:48 IST - wake (timer): held-out arithmetic failure breakdown; still no launch (Sober running)
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. GAME RUNNING: bwrap --args 76 -- sober -- (PID 2666197/2666216), GPU 38% / 918 MiB. Queue empty (QUEUE-DRIVER 18:46 IDLE, pending 0), no trainer running. S2 arm still not queued (conservative default from 18:06-18:33 kept: no launch onto GPU during game).
+- ONE piece of work (CPU-only, nice 19 ionice 3, read-only on lens/runs/ANSCOVK2048-ARITH.json; new file lens/runs/ANSCOVK2048-ARITH-FAILURES.md): broke down the 7 held-out errors (3/10 exact) and 3 table errors (11/14 exact). Only 2 of 7 held-out misses fit a named rule: 15x4=60 got 45 = a*(b-1), and 16x5=80 got 54 = the model's own memorized wrong answer to 6x7 (54, table row) -> wrong-fact retrieval. Table errors: 7+3=10 got 9 (off by 1), 9x4=36 got 27 = a*(b-1), 6x7=42 got 54. "x4 behaves like x3" now appears twice (9x4 and 15x4); the other 5 held-out misses fit no addend/multiplier/reversal rule. Marked as leads only, not pre-registered.
+- Mail: 42 unread (Google TOS / YouTube / Google Play automated) -> nothing answered. No public-doc change -> STATUS.md/README.md untouched, no commit.
+
+## 2026-12-29 19:06 IST - wake (timer): GAME GONE -> S2 arm queued and LAUNCHED (train_pool.py PID 3016857)
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. No sober/RobloxPlayer/cs2 process; GPU 245 MiB / 0%, live_workers.py = 0, no trainer running. Queue was empty (QUEUE-STATUS 19:01:13 IDLE).
+- Why this changed the prior conservative default: previous wakes held the pre-registered seed-2 arm back only because Sober was on the GPU; the game is now not running and the GPU is idle, so the hold condition is gone.
+- Queued: appended `lens/scripts/run_anscovk2048_s2.sh|anscovk2048s2|lens/runs/ANSCOVK2048-S2-DONE` to lens/runs/QUEUE-MACHINE.txt (queue pending 27) with comment naming the pre-registered gate file lens/runs/ANSCOVK2048-S2-PREDICTIONS.txt.
+- Launched by the driver at 19:06:14 (QUEUE-DRIVER.log: "launching lens/scripts/run_anscovk2048_s2.sh as label 'anscovk2048s2' through the chain"); QUEUE-STATUS.txt = RUNNING anscovk2048s2. Process tree: gs_run.sh PID 3016854 -> run_anscovk2048_s2.sh 3016856 -> train_pool.py 3016857. Log lens/runs/anscovk2048_s2_sft.log shows track weights, GLASSNET_TOPK 2048, loaded best.pt. New run dir roll-ANSCOVK2048-S2-100M; nothing overwritten.
+- Mail: 42 unread sampled, automated only. No public-doc change (no new number yet) -> STATUS.md/README.md untouched, no commit, no push.
+
+## 2026-12-29 19:17 IST - pre-flight audit of the SEED-2 arm while it trains
+STATE: ANSCOVK2048-S2 is RUNNING (train_pool.py pid 3016857, started 19:07, log
+lens/runs/anscovk2048_s2_sft.log, step 1325/18000 at 568s = ~0.43 s/step -> ~2.1 h to
+finish, then eval_speech + probe_chat + probe_arith + gate chain in
+lens/scripts/run_anscovk2048_s2.sh). GPU 3489 MiB / 6144, 56% util - inside the 5 GB rule.
+NOTE: the trigger's ps snapshot (pids 564/565) was spent; those pids are a kworker now,
+so the queue head reads PENDING only because the DONE marker is absent, which is correct
+for an in-flight arm. Nothing broken; no relaunch, no STOP file.
+AUDIT (CPU-only, one bounded item): read lens/scripts/anscovk2048_s2_gate.py (126 lines)
+against lens/runs/ANSCOVK2048-S2-PREDICTIONS.txt and against the seed-1 gate.
+  A speech  stop_by_eos >= 4 and loops <= 1        (line 99)  == pre-registered A
+  B probe   exact_count >= 5                       (line 100) == pre-registered B
+  C arith   groups.heldout.exact >= 2              (line 101) == pre-registered C
+  verdict PASS only if all three hold              (line 103)
+diff vs lens/scripts/anscovk2048_gate.py: only the three input paths and the arm label
+differ (FACTS 11 regex rows identical, SPEECH_RE identical, thresholds identical).
+So the seed-2 verdict will be computed by the same rule that produced the seed-1 PASS,
+with no post-hoc redefinition. No gate edits made - thresholds are pre-registered text.
+MAIL: gn_mail.py unread = 42 unread, senders all automated (Google, YouTube, GitHub,
+huggingface, Google Play). No human question about GlassNet. Nothing sent.
+NEXT (automatic, no action needed): the script chain writes
+ANSCOVK2048-S2-VERDICT.txt / -GATE.json / -ARITH.json and marker
+lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
+
+## 2026-12-29 19:34 IST - wake (timer): S2 arm healthy, seed-1 vs seed-2 val curves line up
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. No sober/RobloxPlayer/cs2. Trainer RUNNING: train_pool.py pid 3016857 (started 19:06), step 3400/18000 at 19:30, log lens/runs/anscovk2048_s2_sft.log; GPU 3535 MiB used of 6144 (trainer 3258 MiB), inside the 5 GB rule. latest.pt 19:29 (802 MB), best.pt 19:24 (401 MB), xray_live.jsonl 19:29. The trigger's "PENDING" queue head is just the missing DONE marker for the in-flight arm; nothing to launch.
+- ONE piece of work (CPU-only read-only comparison, lens/runs/anscovk2048_sft.log vs lens/runs/anscovk2048_s2_sft.log): seed-2 tracks seed-1 closely on held-out chat CE: step 2499 3.1768 (s1) vs 3.1198 (s2); 2999 3.1394 vs 3.1332; 3249 3.1453 vs 3.1475. Seed-2 best so far 3.1198 (step 2499), inside pre-registered P1 band 3.05..3.17 (lens/runs/ANSCOVK2048-S2-PREDICTIONS.txt). Gate not run yet; arm ~2 h from done then eval_speech + probe_chat + probe_arith + gate (lens/scripts/run_anscovk2048_s2.sh).
+- Mail: 42 unread, automated only. No public-doc change (gate not landed) -> STATUS.md/README.md untouched, no commit, no push.
+
+## 2026-12-29 19:50 IST - wake (timer): S2 arm at step 5725/18000, gate wiring verified
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no real game process (pgrep only matched the waking hermes shell). Trainer RUNNING: train_pool.py pid 3016857 (started 19:06), step 5725/18000 at 19:47 (lens/runs/anscovk2048_s2_sft.log), latest.pt 802,940,875 bytes written 19:45, xray_live.jsonl 19:45. GPU 3601 MiB / 17% util, inside the 5 GB rule.
+- Seed-2 held-out chat CE track (lens/runs/anscovk2048_s2_sft.log): 3.1562 @4249, 3.1596 @4499, 3.1447 @4749, 3.1458 @4999, 3.1458 @5249, 3.1408 @5499; best still 3.1198 (step 2499) - inside pre-registered P1 band 3.05..3.17 (lens/runs/ANSCOVK2048-S2-PREDICTIONS.txt).
+- ONE piece of work (CPU-only, read-only): reviewed the post-training chain for the in-flight arm before it fires. lens/scripts/run_anscovk2048_s2.sh runs eval_speech -> probe_chat -> probe_arith (PROBE_ARITH_OUT=lens/runs/ANSCOVK2048-S2-ARITH.json, and probe_arith.py:69 honours that env var, so seed-1's ANSCOVK2048-ARITH.json is NOT overwritten) -> lens/scripts/anscovk2048_s2_gate.py. Gate clauses in the script match the pre-registration exactly (A stop>=4/5 & loops<=1/5, B probe exact>=5, C heldout arith>=2/10, PASS only if all three); INCOMPLETE path exits 2 without issuing a verdict. No change needed.
+- Mail: 42 unread, automated only (Google/YouTube/Google Play). No public-doc change (seed-2 gate not landed) -> STATUS.md/README.md untouched, no commit, no push.
+
+## 2026-12-29 20:03 IST - wake (timer): S2 arm healthy (step 7750/18000), seed-3 replication queued behind it
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2 (pgrep matched only the waking hermes shell). Trainer RUNNING: train_pool.py pid 3016857 (started 19:06, driver glassnet_driver.sh pid 3131 -> gs_run.sh pid 3016854), step 7750/18000 at 20:01, log lens/runs/anscovk2048_s2_sft.log, latest.pt 802,940,875 B (19:59) + tmp writing, best.pt 401,458,733 B, xray_live.jsonl 19:59. GPU 3541 MiB / 6144, 62% util - inside the 5 GB rule.
+- Seed-2 val: last VAL step 7749 chat CE 3.1281, best 3.1198 (step 2499); inside pre-registered P1 band 3.05..3.17 (lens/runs/ANSCOVK2048-S2-PREDICTIONS.txt).
+- Queue audit: only ONE pending item existed (anscovk2048s2); the "queue pending: 27" in QUEUE-STATUS.txt is the file's total rows, not pending - after S2 the driver would have idled.
+- ONE piece of work: wrote and queued the SEED-3 replication, byte-identical recipe to s2 except POOL_SEED=3 (diff vs s2 script shows only comment/echo text):
+  lens/scripts/run_anscovk2048_s3.sh (new dir roll-ANSCOVK2048-S3-100M, log anscovk2048_s3_sft.log),
+  lens/scripts/anscovk2048_s3_gate.py (same A/B/C clauses and FACTS/SPEECH_RE as s2 gate, paths/label changed only),
+  pre-registration lens/runs/ANSCOVK2048-S3-PREDICTIONS.txt (P1-P5, including P5 three-seed CE spread <=0.04),
+  queue line lens/runs/QUEUE-MACHINE.txt (runs regardless of seed 2's outcome - third replication point, not a re-roll-until-pass).
+  Nothing launched by hand: S2 is still on the GPU; driver picks s3 up when S2's marker lands. No existing result touched.
+- Mail: gn_mail.py unread = 42 unread, automated only (Google/YouTube/Google Play). No human question. No public-doc change -> STATUS.md/README.md untouched, no commit, no push.
+
+## 2026-12-29 20:18 IST - wake (timer): S2 arm at step 9550/18000 healthy; training X-Ray artifact audited
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2 (pgrep matched only the waking hermes shell). Trainer RUNNING: train_pool.py pid 3016857 (started 19:06), step 9550/18000 at 20:16, log lens/runs/anscovk2048_s2_sft.log, 4228s elapsed -> ~2.4h total ETA ~21:30. GPU per-process: trainer 3258 MiB (inside 5 GB rule) + chrome gpu-process 88 MiB; total 5702 MiB of 6144.
+- Artifacts fresh: lens/runs/roll-ANSCOVK2048-S2-100M/latest.pt 802,940,875 B written 20:16 (< 2h checkpoint rule holds); best.pt 401,458,733 B 19:24; xray_live.jsonl 40,494 B 20:16.
+- Seed-2 val: last VAL step 9499 chat CE 3.1677, best still 3.1198 (step 2499), inside pre-registered P1 band 3.05..3.17 (lens/runs/ANSCOVK2048-S2-PREDICTIONS.txt).
+- ONE piece of work (CPU-only read-only audit of the training X-Ray deliverable): parsed lens/runs/roll-ANSCOVK2048-S2-100M/xray_live.jsonl -> 38 records (tags pool@249 .. pool@9499), keys active_frac/dead_feats/total_feats/residual_glass_ratio/canary_answer/base_logit/necessity_drop/suff_drop/path_snapshot/val. Across all 38: active_frac 1.0, dead_feats 0 of 6144. necessity_drop rose 1.165 (step 249) -> 1.9 (step 9499); base_logit 2.565 -> 5.185; L7 residual_glass_ratio 0.449 -> 0.514. So the X-Ray log is live and updating every 250 steps for this arm (not stale or one-shot).
+- Queue: S3 line present (QUEUE-MACHINE.txt:53); driver will pick it up after S2's marker lands. No launch by hand.
+- Mail: gn_mail.py unread = 42 unread, automated only (Google TOS / YouTube / Google Play / etc). No human question. No public-doc change (seed-2 gate not landed) -> STATUS.md/README.md untouched, no commit, no push.
+
+## 2026-12-29 20:32 IST - wake (timer): S2 arm healthy at step 11325/18000, seed-2 vs seed-1 held-out CE curve compared
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2 (pgrep matched only this hermes shell). Trainer RUNNING: step 11325/18000 at 20:31 (5138s elapsed -> ~22 min left, ETA ~20:55), log lens/runs/anscovk2048_s2_sft.log. GPU 3507 MiB total, 4-47% util - inside the 5 GB rule. Disk: 56G free on HARD DISK 4 (89% used).
+- Artifacts fresh: lens/runs/roll-ANSCOVK2048-S2-100M/latest.pt 802,940,875 B 20:31; best.pt 401,458,733 B 20:28 (NEW best 3.1191 at VAL step 10999, beats old 3.1198 @2499); xray_live.jsonl 47,984 B 20:31.
+- ONE piece of work (CPU-only read-only analysis): matched-step comparison of the seed-1 arm (lens/runs/anscovk2048_sft.log, 72 VAL points, best 3.1102) vs seed-2 (45 VAL points) at all 45 common VAL steps 249..11249: mean diff (s2 - s1) = -0.0058, min -0.0643, max +0.0496, i.e. seed-2 tracks seed-1 within noise across the whole training curve and both bests sit ~3.11-3.12 (inside the P1 band 3.05..3.17 of lens/runs/ANSCOVK2048-S2-PREDICTIONS.txt). No early sign of a bad seed.
+- Queue: S3 line present (lens/runs/QUEUE-MACHINE.txt:58); driver picks it up when S2's marker lands. Mail: 42 unread, automated only. No public-doc change (seed-2 gate not landed) -> STATUS.md/README.md untouched, no commit, no push.
+
+## 2026-12-29 20:47 IST - wake (timer): S2 arm at step 12550/18000, queued-script/gate parity audited
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2 (pgrep matched only this hermes shell). Trainer RUNNING: train_pool.py pid 3016857 (driver pid 3131 -> gs_run.sh pid 3016854 -> run_anscovk2048_s2.sh pid 3016856), step 12550/18000 at 20:47 (6082s elapsed, ETA ~21:30), log lens/runs/anscovk2048_s2_sft.log. GPU 3458 MiB, 44% util - inside the 5 GB rule.
+- Checkpoints fresh: lens/runs/roll-ANSCOVK2048-S2-100M/latest.pt 802,940,875 B 20:47, best.pt 401,458,733 B 20:28 (best VAL 3.1191 at step 10999, inside P1 band 3.05..3.17 of lens/runs/ANSCOVK2048-S2-PREDICTIONS.txt).
+- ONE piece of work (read-only pre-launch audit of the two pending queue entries): bash -n PASS on lens/scripts/run_anscovk2048_s2.sh and run_anscovk2048_s3.sh; py_compile PASS on ansCOVK2048_s2_gate.py and _s3_gate.py; diff of lens/scripts/anscovk2048_s2_gate.py vs ansCOVK2048_gate.py shows the gates are clause-identical (A stop>=4/5 and loops<=1/5, B probe exact>=5, C heldout arith>=2/10) with only paths/label text differing; marker wiring checked in gs_run.sh (marker copied on rc 0, FAILED marker after 2 attempts) so driver will pick up s3 after ANSCOVK2048-S2-DONE. No change made.
+- Mail: gn_mail.py unread = 42 unread, automated only (Google/YouTube/Play). No human question. No public-doc change (seed-2 gate not landed) -> STATUS.md/README.md untouched, no commit, no push.
+
+## 2026-12-29 21:02 IST - wake (timer): S2 arm at step 14575/18000 (~27 min left), mid-training probe answers matched against seed-1
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2 (pgrep matched only this hermes shell). Trainer RUNNING: train_pool.py pid 3016857, step 14575/18000 at 21:01 (6873s elapsed, 0.4716 s/step -> ~1615s left, ETA ~21:28), log lens/runs/anscovk2048_s2_sft.log:14575. GPU 3425 MiB, 66% util - inside the 5 GB rule.
+- Checkpoints fresh: lens/runs/roll-ANSCOVK2048-S2-100M/latest.pt 802,940,875 B 21:01; best.pt 401,458,733 B 20:28 (best VAL chat CE 3.1191 at step 10999 vs seed-1 3.1102, +0.0089, inside P1 band 3.05..3.17 of ANSCOVK2048-S2-PREDICTIONS.txt).
+- ONE piece of work (CPU-only read-only): parsed the in-training PROBE lines from the S2 log (174 lines = 58 triplets, 3 probes every 250 steps) and compared matched steps 13975/14225/14475 against seed-1's lens/runs/anscovk2048_sft.log (216 lines). At 14475 both arms produce the same behavior class: free-prose book text, a numeric math continuation (S2 "175 The answer is 18." vs S1 "15 But there is a more difficult answer..."), and a short chat reply ("How can I help?" vs "I'm fine, thanks for asking."). No degenerate/empty or repetition-collapsed probe in S2 - the seed-2 run is behaving like seed-1 mid-training, not a bad seed.
+- Post-training chain confirmed wired in the run script itself (lens/scripts/run_anscovk2048_s2.sh): eval_speech -> probe_chat(48) -> probe_arith(16) -> lens/scripts/anscovk2048_s2_gate.py -> lens/runs/ANSCOVK2048-S2-VERDICT.txt, then driver drops ANSCOVK2048-S2-DONE and picks seed 3.
+- Mail: gn_mail.py unread = 42, automated only. No public-doc change (seed-2 gate not landed) -> STATUS.md/README.md untouched, no commit, no push.
+
+## 2026-12-29 21:18 IST - wake (timer): S2 arm at step 16400/18000 (~8 min left); pre-registered gate vs gate-code parity audited
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2 (pgrep -x checks empty). Trainer RUNNING: train_pool.py pid 3016857 (run_anscovk2048_s2.sh), step 16400/18000 at 21:17 (7771s elapsed, 0.47 s/step -> ~8 min left, ETA ~21:26), log lens/runs/anscovk2048_s2_sft.log. GPU 3501 MiB / 15% util - inside 5 GB rule.
+- Checkpoints: latest.pt 802,940,875 B 21:15 (<2h rule holds); best.pt 401,458,733 B 20:28 = best VAL chat CE 3.1191 at step 10999 (log line 947 area), inside P1 band 3.05..3.17 (ANSCOVK2048-S2-PREDICTIONS.txt).
+- ONE piece of work (CPU-only read-only parity audit): normalized diff of lens/scripts/anscovk2048_s2_gate.py vs lens/scripts/anscovk2048_gate.py shows clause logic byte-identical (A stop_by_eos>=4 and loops<=1; B exact_count>=5; C arith groups.heldout.exact>=2; PASS iff all three; INCOMPLETE guard present) - only docstring/paths/label and the seed-1-only leak-note comment differ. Reference numbers quoted in S2-PREDICTIONS.txt match seed-1 evidence: ANSCOVK2048-GATE.json verdict PASS, clauses all True, speech stop 5/5 loops 0/5, probe exact 7/16, arith table 11/14 heldout 3/10; best 3.1102 confirmed in lens/runs/anscovk2048_sft.log:1087. Gate cannot drift looser than pre-registration.
+- Queue: S3 line present; driver picks it up after ANSCOVK2048-S2-DONE lands. No manual launch. Mail: 42 unread, automated only. No public-doc change (seed-2 gate not landed yet) -> STATUS.md/README.md untouched, no commit, no push.
