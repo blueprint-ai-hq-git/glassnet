@@ -11687,3 +11687,20 @@ read-only on `lens/runs/roll-K2048-100M/best.pt` (`lens/scripts/run_k2048_probes
 
 So the lower chat CE does not translate into answering or stopping behaviour at all; the answer-coverage
 rows, not the GlassLayer width, are what moved those. One seed each, eval-only, no training.
+
+### Follow-up: the answer-coverage fix holds at top-k=2048 - same gate PASS (2026-12-29)
+
+The combined arm (`lens/scripts/run_anscovk2048.sh`) ran the answer-coverage recipe with `GLASSNET_TOPK=2048`
+on the same pool (295,391 rows), `POOL_SHORT_P 0.8`, 18,000 steps, lr 1e-5 from `roll-BIG2-100M/best.pt`;
+gate pre-registered (`lens/runs/ANSCOVK2048-PREDICTIONS.txt`):
+
+- best held-out chat CE **3.11020** at step 17749 (`lens/runs/roll-ANSCOVK2048-100M/pool_meta.json`),
+  +0.0156 above the k=1024 coverage arm's 3.09463 and inside the pre-registered 0.06 band
+- **A speech**: stop_by_eos **5/5**, loops **0/5** (`lens/runs/anscovk2048_gate.txt`)
+- **B probe**: exact **7 of 16** questions, 7 of the 11 checkable (1 more than the k=1024 arm: adds "How many days are in a week?")
+- **C held-out arithmetic** (numbers 13..20): **3/10** (`lens/runs/ANSCOVK2048-ARITH.json`); table 11/14
+
+Verdict **PASS** (`lens/runs/ANSCOVK2048-VERDICT.txt`, `lens/runs/ANSCOVK2048-GATE.json`,
+`lens/runs/ANSCOVK2048-DONE`). All four pre-registered predictions held. One seed; same honest read as
+the parent: table arithmetic is memorised rows and held-out generalisation stays thin (3/10), but the
+coverage rows fix stopping and short answers at either top-k.
