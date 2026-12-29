@@ -11674,3 +11674,16 @@ Verdict **PASS** (`lens/runs/ANSCOV-VERDICT.txt`, `lens/runs/ANSCOV-GATE.json`).
 table result is largely memorised rows, and generalisation is thin (3/10 held-out); one seed only; the
 answer-coverage change moves stopping and direct short answers, not arithmetic skill. Also the pre-registered
 prediction P5 (held-out chat CE would rise) was wrong - it fell - and P1-P4 were right.
+
+### Follow-up: the lower-CE k=2048 model still cannot stop or answer short questions (2026-12-29)
+
+The k=2048 arm's 3.49369 CE was never tested on the answer instruments the coverage arm passed. Run
+read-only on `lens/runs/roll-K2048-100M/best.pt` (`lens/scripts/run_k2048_probes.sh`,
+`lens/runs/K2048-PROBE.txt`, `lens/runs/K2048-ARITH.json`):
+
+- speech probe: stop_by_eos **0/16**, loops **8/16** (coverage arm: 5/5 stop, 0/5 loops)
+- probe_chat exact: **0/16** (coverage arm: 6/16)
+- arithmetic table (1..12): **0/14**; held-out (13..20): **0/10** (coverage arm: 13/14, 3/10)
+
+So the lower chat CE does not translate into answering or stopping behaviour at all; the answer-coverage
+rows, not the GlassLayer width, are what moved those. One seed each, eval-only, no training.
