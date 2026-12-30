@@ -11801,3 +11801,6 @@ three seeds and its probe clause would pass - but seed 3's final step goes the o
 seeds 2 and 3 at both checkpoints and 1/10 for seed 1's final (the one hit, 3 + 13 -> 16, is one of the leaked
 drill pairs) against the pre-registered bar of 2/10. Pre-registered gate verdicts are unchanged (FAIL 0/3,
 scored on best.pt); the interpolation failure is not a checkpoint-selection artefact and stands on all three seeds.
+Across all five checkpoints the interp answers are near-random in value and unshared: exact 0-1/10, 7-9 distinct
+outputs out of 10, at most 4/10 the same answer between any two runs and 0/10 both correct for every pair
+(`lens/runs/ANSCOV-INTERP-FAILUREMODES.json`; seed 1 final is 5/10 within +-2 but still only 1/10 exact).

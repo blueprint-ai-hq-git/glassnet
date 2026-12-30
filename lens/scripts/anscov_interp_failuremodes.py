@@ -22,6 +22,8 @@ FILES = [
     ("anscov2_s1", "lens/runs/anscov2_arith.txt"),
     ("anscov2_s2", "lens/runs/anscov2_s2_arith.txt"),
     ("anscov2_s3", "lens/runs/anscov2_s3_arith.txt"),
+    ("anscov2_s1final", "lens/runs/anscov2_s1final_arith.txt"),
+    ("anscov2_s3final", "lens/runs/anscov2_s3final_arith.txt"),
 ]
 
 
