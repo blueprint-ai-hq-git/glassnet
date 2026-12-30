@@ -11808,3 +11808,10 @@ scored on best.pt); the interpolation failure is not a checkpoint-selection arte
 Across all five checkpoints the interp answers are near-random in value and unshared: exact 0-1/10, 7-9 distinct
 outputs out of 10, at most 4/10 the same answer between any two runs and 0/10 both correct for every pair
 (`lens/runs/ANSCOV-INTERP-FAILUREMODES.json`; seed 1 final is 5/10 within +-2 but still only 1/10 exact).
+
+Item-level check across the same five checkpoints (`lens/scripts/anscov2_item_consistency.py`,
+`lens/runs/ANSCOV2-ITEM-CONSISTENCY.json`): no single item is answered correctly by all five. Probe: 0/11
+always right, 9/11 flip with seed/checkpoint, 2/11 never right (capital of France, boiling point of water).
+Table20: 0/14 always right, 4/14 never right, 10/14 flip. Interp: 1/10 right in any arm (3 + 13 on seed 1
+final only), 9/10 never right. Moving best -> final within one seed flips 6/11 probe items on seed 1 (5 gained,
+1 lost) and 3/11 on seed 3, and 7/14 table20 items on seed 1 (all gained) vs 4/14 on seed 3 (all lost).
