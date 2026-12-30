@@ -11775,21 +11775,29 @@ Withheld-pair interpolation is 0/10 on every seed, and a follow-up probe
 is 0/10 in a drill phrasing too, so the failure is not a prompt-template artefact. Table arithmetic
 is seed-fragile (1-7 of 14). The wide arm is closed as a negative result.
 
-### Follow-up (diagnostic, not a gate change): seed 1's gate ran on an early checkpoint - its final step-18000 weights score 8/14 on table20 and 1/10 on interpolation (2026-12-30)
+### Follow-up (diagnostic, not a gate change): the gate's checkpoint selection, checked on final.pt for all three seeds - interpolation 0/10 or 1/10 either way (2026-12-30)
 
-The seed-1 gate read `roll-ANSCOV2K2048-100M/best.pt`, which was selected on best val CE at **step 5249**
-(`lens/runs/ANSCOV2-ARITH.json`: `"step": 5249`), while seeds 2 and 3 were scored at steps 17999 and 16499.
-Seed 1 had trained the full 18,000 steps. Re-running the same three gate evals (same parsers, `GLASSNET_TOPK=2048`,
-eval only) on `roll-ANSCOV2K2048-100M/final.pt` (step 18000):
+The gate reads `best.pt`, which is selected on best val CE; the selection step differed across seeds
+(seed 1 step 5249, seed 2 step 17999, seed 3 step 16499, `ANSCOV2-ARITH.json`, `ANSCOV2-S2-ARITH.json`,
+`ANSCOV2-S3-ARITH.json`) while every run trained the full 18,000 steps. Re-running the same three gate evals
+(same parsers, `GLASSNET_TOPK=2048`, eval only) on each seed's `final.pt` (step 18000):
 
-| checkpoint | A speech | B probe | table20 | interp | extrap |
-|---|---|---|---|---|---|
-| best.pt step 5249 | 5/5, 0 loops | 1/11 | 1/14 | 0/10 | 0/10 |
-| final.pt step 18000 | 5/5, 0 loops | 5/11 | 8/14 | 1/10 | 2/10 |
+| seed | checkpoint | A speech | B probe | table20 | interp | extrap |
+|---|---|---|---|---|---|---|
+| 1 | best.pt step 5249 | 5/5, 0 loops | 1/11 | 1/14 | 0/10 | 0/10 |
+| 1 | final.pt step 18000 | 5/5, 0 loops | 5/11 | 8/14 | 1/10 | 2/10 |
+| 2 | best.pt step 17999 | 5/5, 0 loops | 5/11 | 6/14 | 0/10 | 1/10 |
+| 3 | best.pt step 16499 | 5/5, 0 loops | 7/11 | 7/14 | 0/10 | 1/10 |
+| 3 | final.pt step 18000 | 5/5, 0 loops | 6/11 | 3/14 | 0/10 | 1/10 |
 
-Sources: `lens/runs/ANSCOV2-S1FINAL-ARITH.json`, `anscov2_s1final_probe.txt`, `anscov2_s1final_gate.txt`,
-`ANSCOV2-S1FINAL-COMPARE.txt`, script `lens/scripts/run_anscov2_s1_final_eval.sh`. So the "seed-fragile table"
+Sources: seed 1 `lens/runs/ANSCOV2-S1FINAL-ARITH.json`, `anscov2_s1final_probe.txt`, `anscov2_s1final_gate.txt`,
+`ANSCOV2-S1FINAL-COMPARE.txt`, script `lens/scripts/run_anscov2_s1_final_eval.sh`; seed 2 `ANSCOV2-S2-GATE.json`
+(best.pt is step 17999, one step before the final 18000, so its gate is effectively at the final checkpoint);
+seed 3 `lens/runs/ANSCOV2-S3FINAL-ARITH.json`, `anscov2_s3final_probe.txt`, `anscov2_s3final_gate.txt`,
+`ANSCOV2-S3FINAL-COMPARE.txt`, script `lens/scripts/run_anscov2_s3_final_eval.sh`. So the "seed-fragile table"
 reading was largely checkpoint selection: at its final step seed 1's table arithmetic (8/14) is the best of the
-three seeds and its probe clause would pass, but interpolation is still 1/10 (the one hit, 3 + 13 -> 16, is one of
-the leaked drill pairs) against the pre-registered bar of 2/10. Pre-registered gate verdicts are unchanged
-(FAIL 0/3, scored on best.pt); the interpolation failure stands on all three seeds.
+three seeds and its probe clause would pass - but seed 3's final step goes the other way (7/14 -> 3/14, probe
+7/11 -> 6/11), so the table arithmetic is checkpoint-unstable in both directions. Interpolation is still 0/10 on
+seeds 2 and 3 at both checkpoints and 1/10 for seed 1's final (the one hit, 3 + 13 -> 16, is one of the leaked
+drill pairs) against the pre-registered bar of 2/10. Pre-registered gate verdicts are unchanged (FAIL 0/3,
+scored on best.pt); the interpolation failure is not a checkpoint-selection artefact and stands on all three seeds.
