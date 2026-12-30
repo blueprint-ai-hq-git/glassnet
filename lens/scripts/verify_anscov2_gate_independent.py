@@ -1,27 +1,39 @@
 #!/usr/bin/env python3
-"""verify_anscov2_gate_independent.py - read-only re-derivation of seed-1's WIDE (1..20) gate.
+"""verify_anscov2_gate_independent.py - read-only re-derivation of a WIDE (1..20) seed's gate.
+
+Usage: verify_anscov2_gate_independent.py [seed]   (seed = 1, 2 or 3; default 1)
 
 Does NOT import anscov2_gate.py. Recomputes every clause from the RAW eval artifacts
-(lens/runs/anscov2_gate.txt, anscov2_probe.txt, anscov2_arith.txt, ANSWER-COV2-HELDOUT.json)
-and prints the recomputed value beside the recorded value in lens/runs/ANSCOV2-GATE.json.
+(seed 1: anscov2_gate.txt / anscov2_probe.txt / anscov2_arith.txt / ANSCOV2-GATE.json;
+ seed N: anscov2_sN_gate.txt / anscov2_sN_probe.txt / anscov2_sN_arith.txt / ANSCOV2-SN-GATE.json)
+and prints the recomputed value beside the recorded value in that seed's gate JSON.
 
-Purpose: all three seeds are scored by the same gate script; a mis-parse in it would
-poison every seed's verdict, so the seed-1 verdict is re-derived from primary text here.
-No model, no GPU, no writes outside lens/runs/ANSCOV2-GATE-RECHECK.json.
+Purpose: all three seeds are scored by the same gate code; a mis-parse in it would
+poison every seed's verdict, so each seed's verdict is re-derived from primary text here.
+No model, no GPU, no writes outside lens/runs/ANSCOV2[-SN]-GATE-RECHECK.json.
 """
 import json
 import os
 import re
+import sys
 
 ROOT = "/run/media/yahya/HARD DISK 4/GlassNet"
 os.chdir(ROOT)
 
-GATE_TXT = "lens/runs/anscov2_gate.txt"
-PROBE_TXT = "lens/runs/anscov2_probe.txt"
-ARITH_TXT = "lens/runs/anscov2_arith.txt"
-GATE_JSON = "lens/runs/ANSCOV2-GATE.json"
+SEED = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+if SEED == 1:
+    GATE_TXT = "lens/runs/anscov2_gate.txt"
+    PROBE_TXT = "lens/runs/anscov2_probe.txt"
+    ARITH_TXT = "lens/runs/anscov2_arith.txt"
+    GATE_JSON = "lens/runs/ANSCOV2-GATE.json"
+    OUT = "lens/runs/ANSCOV2-GATE-RECHECK.json"
+else:
+    GATE_TXT = "lens/runs/anscov2_s%d_gate.txt" % SEED
+    PROBE_TXT = "lens/runs/anscov2_s%d_probe.txt" % SEED
+    ARITH_TXT = "lens/runs/anscov2_s%d_arith.txt" % SEED
+    GATE_JSON = "lens/runs/ANSCOV2-S%d-GATE.json" % SEED
+    OUT = "lens/runs/ANSCOV2-S%d-GATE-RECHECK.json" % SEED
 HELDOUT = "lens/runs/ANSWER-COV2-HELDOUT.json"
-OUT = "lens/runs/ANSCOV2-GATE-RECHECK.json"
 
 # The 11 factual probe questions and the accepted answer tokens, taken from the
 # pre-registered predictions file lens/runs/ANSCOV2-PREDICTIONS.txt (B clause).
@@ -141,7 +153,7 @@ def main():
            "compared_recorded_vs_recomputed": {k: list(v) for k, v in checks.items()},
            "mismatches": mismatches, "all_match": not mismatches}
 
-    print("INDEPENDENT RE-DERIVATION of seed-1 WIDE (1..20) gate (recorded vs recomputed)")
+    print("INDEPENDENT RE-DERIVATION of seed-%d WIDE (1..20) gate (recorded vs recomputed)" % SEED)
     for k, (rec, rec2) in checks.items():
         print("  %-18s recorded=%-10s recomputed=%-10s %s"
               % (k, rec, rec2, "MATCH" if rec == rec2 else "MISMATCH"))
