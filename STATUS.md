@@ -11751,3 +11751,26 @@ Re-derived independently from the raw eval text (`lens/scripts/verify_anscov2_ga
 `lens/runs/ANSCOV2-S2-GATE-RECHECK.json`): all checks match after fixing the re-checker's arithmetic
 group parser - `probe_arith2.py` prints its `== <group>` summary line AFTER each block, and the
 re-checker had been reading it as a header (seed 1 only matched by luck because its extrap count was 0).
+
+
+### Wide (1..20) answer-coverage arm, three seeds: gate FAIL 0/3, interpolation 0/10 every seed (2026-12-30)
+
+Seed 3 closed the wide arm (`lens/scripts/run_anscov2_s3.sh`, `lens/runs/ANSCOV2-S3-VERDICT.txt`,
+`ANSCOV2-S3-GATE.json`); the 3-seed table is `lens/runs/ANSCOV2-3SEED-SUMMARY.txt`, read from the
+three per-seed GATE files. Same pre-registered gate for all three: A speech stop>=4/5 & loops<=1/5,
+B probe exact >=5/11 checkable, C interpolation (withheld pairs inside 1..20) >=2/10.
+
+| seed | A speech | A loops | B probe | C interp | D table20 | D extrap | step | verdict |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 5/5 | 0 | 1 | 0/10 | 1/14 | 0/10 | 5249 | FAIL |
+| 2 | 5/5 | 0 | 5 | 0/10 | 6/14 | 1/10 | 17999 | FAIL |
+| 3 | 5/5 | 0 | 7 | 0/10 | 7/14 | 1/10 | 16499 | FAIL |
+
+3-seed mean +- population std: A_stop 5.000 +- 0.000, A_loops 0.000 +- 0.000, B_probe 4.333 +- 2.494
+(values 1, 5, 7), C_interp 0.000 +- 0.000, D_table20 4.667 +- 2.625, D_extrap 0.667 +- 0.471. PASS 0/3.
+
+Read honestly: the coverage rows fix stopping (5/5, 0 loops on all three seeds) and nothing else.
+Withheld-pair interpolation is 0/10 on every seed, and a follow-up probe
+(`lens/runs/ANSCOV2-TEMPLATE-PROBE.json`, `ANSCOV2-S2-TEMPLATE-PROBE.json`, `lens/scripts/anscov_template_probe.py`)
+is 0/10 in a drill phrasing too, so the failure is not a prompt-template artefact. Table arithmetic
+is seed-fragile (1-7 of 14). The wide arm is closed as a negative result.
