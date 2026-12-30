@@ -18925,3 +18925,22 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Conclusion: table20 moves with checkpoint selection in BOTH directions (seed 1 1->8/14, seed 3 7->3/14); interpolation is 0/10 at both checkpoints on seeds 2 and 3 and 1/10 at seed 1 final (a leaked drill pair). Clause-C failure is not a checkpoint-selection artefact; gate verdicts unchanged FAIL 0/3.
 - Public page: rewrote the diagnostic subsection at STATUS.md (three-seed best-vs-final table, sources cited). Local commit only, no push (rule 2026-12-14).
 - Nothing launched this wake: queue empty and the wide arm is closed as a negative result; next direction is a decision for Yahya (no new pre-registered arm exists).
+
+## 2026-12-30 19:20 IST - wake (timer): interp failure-mode table extended to both final checkpoints - seed-1 final is 5/10 within +-2
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, sober IS RUNNING (pgrep -x sober = 3065566/3065738; bwrap sober, GPU 426 MiB via /proc/self/exe) -> NO GPU work, CPU-only item only. Queue machine EMPTY (all markers present), no trainer running, queue driver alive (QUEUE-DRIVER.log heartbeat 19:13).
+- ONE piece of work (CPU-only, nice 19 ionice c3, read-only): lens/scripts/anscov_interp_failuremodes.py FILES was missing the two final-checkpoint raw logs, so the failure-mode table covered only best.pt arms. Added anscov2_s1final_arith.txt and anscov2_s3final_arith.txt and re-ran -> lens/runs/ANSCOV-INTERP-FAILUREMODES.json.
+  interp: anscov2_s1 0/10 exact, 7 distinct, mode 17 x3, within+-2 1; anscov2_s1final 1/10, 8 distinct, mode 16 x2, within+-2 5; anscov2_s2 0/10, 9 distinct, mode 15 x2, within+-2 4; anscov2_s3 0/10, 9 distinct, mode 28 x2, within+-2 3; anscov2_s3final 0/10, 9 distinct, mode 21 x2, within+-2 3.
+  Agreement over the 10 interp questions: every pair same-answer 0-4/10, both_correct 0 for all 10 pairs; seed 1 best~final same=0/10 (moving the checkpoint changed every interp answer). So closer-by-value on seed-1 final does not mean shared answers: still no seed pair agrees on a correct interp answer.
+- Public page: added one sentence + source to the interpolate diagnostic in STATUS.md. Local commit only, no push (standing rule 2026-12-14). No new arm launched: queue empty, next direction needs Yahya's decision, no answer yet -> conservative default = no training while Roblox runs.
+
+## 2026-12-30 19:35 IST - wake (timer): 5 broken public citations fixed, check_public_cites now 64/64 rows resolved, 0 problems
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, sober IS RUNNING (pgrep -x sober 3065566/3065738, bwrap sober; nvidia-smi 25 %, 691 MiB) -> NO GPU work, CPU-only item only. Queue machine EMPTY, no trainer running. Mail: gn_mail.py unread = 42, automated only (Google ToS, YouTube, Google Play); no human question.
+- Finding: lens/scripts/check_public_cites.py reported 64 rows checked / 59 resolved / 5 problems on STATUS.md: the cited line did not contain the quoted percentage in 5 rows (2706, 2714, 2724, 2736, 6638).
+- ONE piece of work (CPU-only, nice 19 ionice c3, docs only, no model/weights touched): verified each of the 5 by hand against the source logs and repaired the citation, not the number:
+  2706 mean 26.00% -> cite docs/history/NOGATE-4M-OPT05-SEEDS-RESULT.md:9 (holds "mean 26.00%"); old text pointed at docs/EVIDENCE.md, which is an index and holds no numbers.
+  2714 mean 23.97% -> docs/history/NOGATE-4M-SEEDS-RESULT.md:9 ("three-seed mean 23.97%").
+  2724 4M 23.74->26.06, 8M 24.51->26.63, 16M 24.58->26.76: the 0.5-side values had only docs/EVIDENCE.md; added lens/runs/DATASCALE-4M-OPT05.txt:154, DATASCALE-8M-OPT05.txt:70, DATASCALE-16M-OURS05.txt:142 (each verified to contain the number), kept the 1.0 twins.
+  2736 35.72% by position -> docs/history/STATE.md:146 ("35.7220 by position").
+  6638 re-warm 26.95% / 27.25% -> added :69 to lens/runs/LR-REWARM.txt and lens/runs/LR-REWARM-S1-NEWSHUFFLE.txt (lines hold 26.95% and 27.25%).
+- Re-run: check_public_cites.py -> cited rows checked: 64, fully resolved: 64, problems: 0 (exit 0). Every number on STATUS.md/README.md that carries a path:line citation now resolves to a line containing it.
+- Public page: STATUS.md citation fixes only (no number changed). Local commit, no push (standing rule 2026-12-14: no push without his OK). No training launched: queue empty, next arm direction still needs Yahya's decision, Roblox on GPU.
