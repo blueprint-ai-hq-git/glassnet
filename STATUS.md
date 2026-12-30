@@ -11790,6 +11790,10 @@ The gate reads `best.pt`, which is selected on best val CE; the selection step d
 | 3 | best.pt step 16499 | 5/5, 0 loops | 7/11 | 7/14 | 0/10 | 1/10 |
 | 3 | final.pt step 18000 | 5/5, 0 loops | 6/11 | 3/14 | 0/10 | 1/10 |
 
+Every cell of the table above was re-graded from the raw eval logs (not the JSON summaries) by
+`lens/scripts/verify_anscov2_table.py`: 5/5 arms match on all five columns and on the checkpoint step,
+0 problems (`lens/runs/ANSCOV2-TABLE-CHECK.json`).
+
 Sources: seed 1 `lens/runs/ANSCOV2-S1FINAL-ARITH.json`, `anscov2_s1final_probe.txt`, `anscov2_s1final_gate.txt`,
 `ANSCOV2-S1FINAL-COMPARE.txt`, script `lens/scripts/run_anscov2_s1_final_eval.sh`; seed 2 `ANSCOV2-S2-GATE.json`
 (best.pt is step 17999, one step before the final 18000, so its gate is effectively at the final checkpoint);
