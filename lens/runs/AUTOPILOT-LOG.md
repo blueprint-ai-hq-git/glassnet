@@ -18786,3 +18786,10 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
   wrote lens/scripts/run_anscov2_s3.sh (chmod +x, bash -n OK; code diff vs s2 after normalising seed literal = identical, only POOL_SEED=3 and s3 paths differ), lens/scripts/anscov2_s3_gate.py (py_compile OK, same clauses A speech >=4/5 & loops <=1/5, B probe >=5/11, C interp >=2/10), lens/runs/ANSCOV2-S3-PREDICTIONS.txt (written before the run), 4-line entry appended to lens/runs/QUEUE-MACHINE.txt (run_anscov2_s3.sh|anscov2s3|lens/runs/ANSCOV2-S3-DONE).
   Default taken: queued seed 3 before seed-1 verdict lands - same pre-registered bars, revertible (queue line removable before launch; nothing overwritten, new run dir roll-ANSCOV2-S3-100M only).
 - Mail: gn_mail.py unread = 42, automated only (Google ToS, YouTube, Play, GitHub notifications). No human question. Public STATUS.md/README.md untouched (no new finished+verified number) -> no commit, no push.
+
+## 2026-12-30 13:04 IST - wake (timer): ANSCOV2 finished, gate FAIL on the wide (1..20) arm; seed 2 auto-launched
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no sober/RobloxPlayer/cs2. anscov2 chain returned rc=0 at 13:03:10; driver launched lens/scripts/run_anscov2_s2.sh at 13:03:15 (gs_run pid 1230884, train_pool.py pid 1230887).
+- ANSCOV2 verdict (lens/runs/ANSCOV2-VERDICT.txt, ANSCOV2-DONE written 13:02): A speech PASS stop_by_eos 5/5 loops 0/5; B probe exact 1/11 checkable (only 'How many days are in a week?'); C interp 0/10 -> VERDICT FAIL. D (not clauses): table20 1/14, extrap 0/10 (lens/runs/ANSCOV2-ARITH.json, ckpt step 5249). Best val chat CE 3.11898 (roll-ANSCOV2K2048-100M/pool_meta.json). The wider trained 1..20 table did NOT improve over the 1..12 recipe and probe dropped to 1/11.
+- Public STATUS.md updated with this finished+verified arm (new section at end); committed locally only (no git push per standing rule).
+- Mail: gn_mail.py unread = 42, automated only; no human question.
+- Next: seed 2 (anscov2s2) running now (~2.2 h); seed 3 queued behind it.

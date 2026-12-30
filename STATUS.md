@@ -11724,3 +11724,15 @@ validation CE is stable within 0.014 across seeds (already tuned on the same poo
 result does **not** replicate - 3/10 on seed 1, 0/10 on seeds 2 and 3; table accuracy swings 2-11/14, so
 even the memorised rows are seed-fragile. The PASS should be read as "coverage rows fix stopping", not as
 evidence of arithmetic generalisation from this recipe.
+
+
+### Wide (1..20) answer-coverage arm, seed 1: wider trained table made probe/arithmetic worse, gate FAIL (2026-12-30)
+
+Built `build_answer_cov2.py` (+1,846 short rows to 6,276, trained 1..20 tables, 48 pairs withheld =
+`lens/runs/ANSWER-COV2-HELDOUT.json`), ran `lens/scripts/run_anscov2.sh` (same k=2048 recipe, 18,000
+steps, seed 1). Pre-registered gate `lens/runs/ANSCOV2-PREDICTIONS.txt`: A speech stop>=4/5 & loops<=1/5,
+B probe exact >=5/11, C interpolation (withheld pairs inside 1..20) >=2/10.
+Result (`lens/runs/ANSCOV2-VERDICT.txt`): **A PASS (5/5, 0 loops), B 1/11, C 0/10 -> VERDICT FAIL**.
+Not-clauses reported: table20 (13..20) 1/14, extrap (21..30) 0/10 (`lens/runs/ANSCOV2-ARITH.json`,
+step 5249, best val chat CE 3.11898 in `roll-ANSCOV2K2048-100M/pool_meta.json`). Widening the trained
+table did not buy generalisation; seeds 2 and 3 queued with identical pre-registered bars.
