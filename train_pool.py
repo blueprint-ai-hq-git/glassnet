@@ -163,11 +163,16 @@ def run():
             try:
                 torch.set_rng_state(_rs["torch"].to(torch.uint8))
                 if torch.cuda.is_available() and _rs.get("cuda"):
-                    torch.cuda.set_rng_state_all([s.to(torch.uint8).to("cuda") for s in _rs["cuda"]])
+                    # 2026-12-30: torch 2.12 set_rng_state_all rejects a CUDA-resident state tensor
+                    # (TypeError: RNG state must be a torch.ByteTensor) and accepts the CPU uint8
+                    # tensor - same call that failed every resume since 2026-12-28. Keep state on CPU.
+                    torch.cuda.set_rng_state_all([s.to(torch.uint8) for s in _rs["cuda"]])
                 rng.bit_generator.state = _rs["numpy"]
                 print("[pool-sft] restored RNG stream from step %d" % (ckr["step"] + 1), flush=True)
             except Exception as _e:
-                print("[pool-sft] RNG restore failed: %r -> sampler restarts at seed" % (_e,), flush=True)
+                # sampler row for step S is a pure function of (SEED, S) since 2026-12-28, so data
+                # order never depended on this; only dropout/model RNG is lost.
+                print("[pool-sft] RNG restore failed: %r (data order unaffected: pure (SEED,S))" % (_e,), flush=True)
         else:
             print("[pool-sft] NO saved RNG state in checkpoint -> data stream REPLAYS from seed", flush=True)
         del ckr, _m, _v, _o, _rs
