@@ -2634,7 +2634,7 @@ from both logs), so the extra data cannot have come from resizing the scored set
 | `datascale_500k_s0` | 0 | **500,000** | **20.81%** | **21.82%** | **171.47** | `lens/runs/DATASCALE-500K.txt:392` |
 | `datascale_2m_s0` | 0 | **2,000,000** | **21.29%** | **22.60%** | **149.14** | `lens/runs/DATASCALE-2M.txt:1142`; best checkpoint ep2 ASST **22.82%** at `lens/runs/DATASCALE-2M.txt:817` |
 | `datascale_500k_nogate_s0` (**gates OFF** control) | 0 | 500,000 | **22.05%** | **23.22%** | **140.27** | `lens/runs/DATASCALE-500K-NOGATE.txt:69` |
-| `sgd_500k_s0` (**plain SGD**, gates OFF) | 0 | 500,000 | 19.81% | 20.38% | 221.78 | `lens/runs/SGD-500K.txt:66` (concepts 31/36) |
+| `sgd_500k_s0` (**plain SGD**, gates OFF) | 0 | 500,000 | 19.81% | 20.38% | 221.78 | `lens/runs/SGD-500K.txt:66`; concepts 31/36 at `:143` |
 | `datascale_2m_nogate_s0` (**gates OFF**, 2M) | 0 | 2,000,000 | **23.12%** | **24.96%** | **104.71** | `lens/runs/DATASCALE-2M-NOGATE.txt:69` |
 | `datascale_4m_nogate_s0` (**gates OFF**, 4M) | 0 | 4,000,000 | **23.74%** | **25.71%** | **95.99** | `lens/runs/DATASCALE-4M-NOGATE.txt:69` |
 | `datascale_4m_nogate_ep6_s0` (**gates OFF**, 4M, 6 epochs) | 0 | 4,000,000 | **23.92%** | **25.92%** | **93.72** | `lens/runs/DATASCALE-4M-NOGATE-EP6.txt:73` |
@@ -2691,7 +2691,7 @@ configuration - the 3.07 pp seed spread at 200k is larger than either delta, so 
 effect size is not.
 
 **And it is still paying at 4M.** 4,000,000 windows, gates off: **23.74% VAL / 25.71% ASST / ppl 95.99**, concepts
-36/36, 484-490 s per epoch (`lens/runs/DATASCALE-4M-NOGATE.txt:69`). Paired to the 2M ungated arm that is **+0.62 pp
+36/36 (`lens/runs/DATASCALE-4M-NOGATE.txt:154`), 484-490 s per epoch (`lens/runs/DATASCALE-4M-NOGATE.txt:69`). Paired to the 2M ungated arm that is **+0.62 pp
 for 2x data = 0.62 pp/doubling**, against 0.54 pp/doubling for the 500k->2M step: the ungated rate has not decayed,
 which is the opposite of what the gated ladder reported. All five pre-registered checks passed (V1 > 23.12, V2 inside
 23.4-24.6, V3 ppl < 104.71, V4 mechanical, V5 concepts), and the one generic check that failed is C4 - **epoch 3
@@ -2717,7 +2717,7 @@ the 3.07 pp spread at 200k dwarfs the +0.62 pp. Write-up: `docs/EVIDENCE.md`.
 
 **And halving the step is our rule's trick, not a general one.** The same idea applied to the winning rule - plain SGD at 16M with `lr 0.2 -> 0.1` - gives **27.90% / ppl 91.17** (`lens/runs/DATASCALE-16M-SGD-LR02.txt:151`) against the default lr's (`lens/runs/DATASCALE-16M-NOGATE.txt:136`) 28.30% / 80.15: 0.40 pp down on accuracy (inside one seed, so 'buys nothing' rather than 'hurts') and **11.02 ppl worse**, which is not inside anything. So the +2.2 pp from smaller steps belongs to `--method ours` and must not be stated as a property of the architecture.
 
-**Halving the step recovers 2.18 pp - and leaves the rule 1.54 pp behind SGD.** 16M windows, gates off, seed 0, our rule at `--opt-lr 0.5`: **26.76% VAL / ASST 28.85% / ppl 71.69**, concepts 36/36 (`lens/runs/DATASCALE-16M-OURS05.txt:225`). Against the same arm at `1.0` (24.58%, `lens/runs/DATASCALE-16M-OURS.txt:226`) that is **+2.18 pp**, Z1's PASS, and it confirms the overshoot mechanism written down before the arm ran: the 1.0 unit step was too large for 187,500 updates. Against plain SGD (28.30%, `lens/runs/DATASCALE-16M-NOGATE.txt:213`) the shortfall shrinks from 3.72 to **1.54 pp** - roughly 2.2 of the 3.7 was a fixable configuration error and the rest is the rule itself. The same signature reappears one level up: accuracy 26.74 -> 26.85 -> 26.76 while perplexity fell to 71.69, which is why C4 (ep3 >= ep2) failed. Because every ladder rung ran at 1.0, its absolute levels are probably depressed by about this much - deltas stand, ceilings do not.
+**Halving the step recovers 2.18 pp - and leaves the rule 1.54 pp behind SGD.** 16M windows, gates off, seed 0, our rule at `--opt-lr 0.5`: **26.76% VAL / ASST 28.85% / ppl 71.69** (`lens/runs/DATASCALE-16M-OURS05.txt:225`), concepts 36/36 (`lens/runs/DATASCALE-16M-OURS05.txt:226`). Against the same arm at `1.0` (24.58%, `lens/runs/DATASCALE-16M-OURS.txt:226`) that is **+2.18 pp**, Z1's PASS, and it confirms the overshoot mechanism written down before the arm ran: the 1.0 unit step was too large for 187,500 updates. Against plain SGD (28.30%, `lens/runs/DATASCALE-16M-NOGATE.txt:213`) the shortfall shrinks from 3.72 to **1.54 pp** - roughly 2.2 of the 3.7 was a fixable configuration error and the rest is the rule itself. The same signature reappears one level up: accuracy 26.74 -> 26.85 -> 26.76 while perplexity fell to 71.69, which is why C4 (ep3 >= ep2) failed. Because every ladder rung ran at 1.0, its absolute levels are probably depressed by about this much - deltas stand, ceilings do not.
 
 **The step has a plateau below 0.5, not a peak.** At 4M, `--opt-lr 0.25` gives **26.78% / ppl 88.18** (`lens/runs/DATASCALE-4M-OPT025.txt:155`) against `0.5`'s 26.06% (`lens/runs/DATASCALE-4M-OPT05.txt:154`). The 0.72 pp gap is well inside this rule's **1.89 pp** seed spread, so the two settings are indistinguishable here and neither can be called the optimum. What is not in doubt is the gap to `1.0`: 23.74% (`lens/runs/DATASCALE-4M-NOGATE.txt:69`), about 3 pp below either. Practical reading: 0.5 is a safe setting, there is no demonstrated reason to halve it again, and every claim about *which* small step is best needs seeds this project does not yet have. My V1 predicted 0.25 would land below 0.5; it failed.
 
@@ -2750,7 +2750,7 @@ method vs the old loop" has never been measured at a matched rung - that is the 
 ratio. Write-up: `docs/EVIDENCE.md`.
 
 **And the step rule is worth more than the gates.** Adding the third configuration - plain SGD, gates off, same
-rung and seed - gives **19.81% / 20.38% ASST / ppl 221.78**, concepts only **31/36** (`lens/runs/SGD-500K.txt:66`).
+rung and seed - gives **19.81% / 20.38% ASST / ppl 221.78**, concepts only **31/36** (`lens/runs/SGD-500K.txt:66`; concepts at `:143`).
 The matched three-way at 500k is therefore **relgrad ungated 22.05 > relgrad gated 20.81 > plain SGD 19.81**: our
 step rule is worth **+2.24 pp** over the loop this project used before **at this rung** (at 16M windows the ordering reverses - see the paragraph above), the gates cost **1.24 pp**, and plain SGD
 is 2.3x cheaper per epoch while learning the least. That is awkward for the headline: **37.37% was produced by
