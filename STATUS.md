@@ -11736,3 +11736,18 @@ Result (`lens/runs/ANSCOV2-VERDICT.txt`): **A PASS (5/5, 0 loops), B 1/11, C 0/1
 Not-clauses reported: table20 (13..20) 1/14, extrap (21..30) 0/10 (`lens/runs/ANSCOV2-ARITH.json`,
 step 5249, best val chat CE 3.11898 in `roll-ANSCOV2K2048-100M/pool_meta.json`). Widening the trained
 table did not buy generalisation; seeds 2 and 3 queued with identical pre-registered bars.
+
+### Wide (1..20) answer-coverage arm, seed 2: same FAIL, probe clause passes, interpolation still 0/10 (2026-12-30)
+
+Byte-identical recipe to seed 1 except `POOL_SEED=2`, new run dir `roll-ANSCOV2-S2-100M`
+(`lens/scripts/run_anscov2_s2.sh`, 18,000 steps, lr 1e-5, POOL_SHORT_P 0.8, GLASSNET_TOPK 2048).
+Result (`lens/runs/ANSCOV2-S2-VERDICT.txt`, `ANSCOV2-S2-GATE.json`): **A PASS (5/5, 0 loops),
+B PASS 5/11, C FAIL 0/10 -> VERDICT FAIL**. Not-clauses: table20 (13..20) 6/14, extrap (21..30) 1/10
+(`lens/runs/ANSCOV2-S2-ARITH.json`, step 17999, best val chat CE 3.10281 in
+`roll-ANSCOV2-S2-100M/pool_meta.json`). Seed 2 passes the probe clause that seed 1 missed (5/11 vs 1/11)
+but interpolation is 0/10 again, so the withheld-pair generalisation claim stays refuted; seed 3 is
+running with the same pre-registered bars.
+Re-derived independently from the raw eval text (`lens/scripts/verify_anscov2_gate_independent.py 2`,
+`lens/runs/ANSCOV2-S2-GATE-RECHECK.json`): all checks match after fixing the re-checker's arithmetic
+group parser - `probe_arith2.py` prints its `== <group>` summary line AFTER each block, and the
+re-checker had been reading it as a header (seed 1 only matched by luck because its extrap count was 0).

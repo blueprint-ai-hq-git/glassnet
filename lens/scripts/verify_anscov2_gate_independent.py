@@ -93,25 +93,31 @@ def score_arith(path):
     """Re-score every arithmetic answer from the raw 'want X got Y' lines.
 
     exact = the integer printed after 'got ' equals the integer after 'want '.
-    Group order in the file: table20, then interp, then extrap.
+    RAW FILE LAYOUT (probe_arith2.py): the summary line '== <tag>: exact X/Y' is a
+    TRAILER printed AFTER its own block of rows, not a header -- so rows are
+    buffered and flushed into the group named by the next trailer. The printed
+    X/Y is also cross-checked against the re-scored buffer (printed_ok).
     """
     lines = open(path, errors="replace").read().splitlines()
     groups = {"table20": [0, 0], "interp": [0, 0], "extrap": [0, 0]}
-    order = ["table20", "interp", "extrap"]
-    gi = 0
+    printed_ok = {}
+    buf = []
     for ln in lines:
-        if ln.startswith("==") and ":" in ln:
-            tag = ln.strip("= ").split(":")[0].strip()
-            if tag in groups:
-                gi = order.index(tag)
-            continue
-        m = re.match(r"What is .*?want\s+(-?\d+)\s+got\s+(-?\d+)", ln)
+        m = re.match(r"^==\s*(\w+)\s*:\s*exact\s+(\d+)\s*/\s*(\d+)", ln.strip())
         if m:
-            want, got = int(m.group(1)), int(m.group(2))
-            groups[order[gi]][1] += 1
-            if want == got:
-                groups[order[gi]][0] += 1
-    return groups
+            tag, px, pn = m.group(1), int(m.group(2)), int(m.group(3))
+            if tag in groups:
+                ex = sum(1 for w, g in buf if w == g)
+                groups[tag] = [ex, len(buf)]
+                printed_ok[tag] = bool(ex == px and len(buf) == pn)
+            buf = []
+            continue
+        mm = re.match(r"What is .*?want\s+(-?\d+)\s+got\s+(-?\d+)", ln)
+        if mm:
+            buf.append((int(mm.group(1)), int(mm.group(2))))
+    if buf:
+        groups["tail_unflushed"] = [sum(1 for w, g in buf if w == g), len(buf)]
+    return groups, printed_ok
 
 
 def main():
@@ -119,7 +125,7 @@ def main():
     pairs = read_probe_answers(PROBE_TXT)
     probe_hits, probe_list = score_probe(pairs)
     sp = score_speech(GATE_TXT)
-    ar = score_arith(ARITH_TXT)
+    ar, ar_printed_ok = score_arith(ARITH_TXT)
 
     rec_speech = recorded["speech"]
     rec_probe = recorded["probe"]["exact_count"]
@@ -147,6 +153,8 @@ def main():
         "D_extrap_exact": (rec_ar["extrap"]["exact"], ar["extrap"][0]),
         "verdict": (recorded["verdict"], recomp["verdict"]),
     }
+    for tag, ok in ar_printed_ok.items():
+        checks["printed_%s" % tag] = (True, ok)
     mismatches = {k: v for k, v in checks.items() if v[0] != v[1]}
 
     out = {"source_gate": GATE_JSON, "recomputed": recomp,
