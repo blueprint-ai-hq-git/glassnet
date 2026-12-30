@@ -11704,3 +11704,23 @@ Verdict **PASS** (`lens/runs/ANSCOVK2048-VERDICT.txt`, `lens/runs/ANSCOVK2048-GA
 `lens/runs/ANSCOVK2048-DONE`). All four pre-registered predictions held. One seed; same honest read as
 the parent: table arithmetic is memorised rows and held-out generalisation stays thin (3/10), but the
 coverage rows fix stopping and short answers at either top-k.
+
+### Seed replication of the k=2048 + answer-coverage arm: speech and probe replicate, held-out arithmetic does not (2026-12-30)
+
+Two more seeds of the same recipe, same gate (bar: speech stop_by_eos >= 4/5 and loops <= 1/5, probe exact
+>= 5/11 checkable, held-out arithmetic >= 2/10). Nothing about the gate was changed.
+
+| seed | best val chat CE | A speech | B probe (checkable) | C table | C held-out | verdict |
+|---|---|---|---|---|---|---|
+| 1 | 3.11020 (step 17749) | 5/5, 0 loops | 7/11 | 11/14 | 3/10 | PASS |
+| 2 | 3.11914 (step 10999) | 5/5, 0 loops | 6/11 | 5/14 | 0/10 | FAIL |
+| 3 | 3.10565 (step 6999) | 5/5, 0 loops | 5/11 | 2/14 | 0/10 | FAIL |
+
+Sources: `lens/runs/ANSCOVK2048-VERDICT.txt`, `ANSCOVK2048-S2-VERDICT.txt`, `ANSCOVK2048-S3-VERDICT.txt`;
+`ANSCOVK2048-ARITH.json`, `-S2-ARITH.json`, `-S3-ARITH.json`; `roll-ANSCOVK2048{,-S2,-S3}-100M/pool_meta.json`.
+
+Read honestly: the stopping/short-answer effect (A 3/3 seeds, B 3/3 seeds within the bar) replicates, and
+validation CE is stable within 0.014 across seeds (already tuned on the same pool). The held-out arithmetic
+result does **not** replicate - 3/10 on seed 1, 0/10 on seeds 2 and 3; table accuracy swings 2-11/14, so
+even the memorised rows are seed-fragile. The PASS should be read as "coverage rows fix stopping", not as
+evidence of arithmetic generalisation from this recipe.
