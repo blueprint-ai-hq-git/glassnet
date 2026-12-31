@@ -43,13 +43,17 @@ S1 checkpoint (3.26 vs 3.11) — the drill narrows the chat distribution slightl
 Falsifier note: DIST2's pre-registered falsifier clause (best chat CE > 3.2363 start) FIRED;
 all seven ability bets passed. Both numbers are reported (`lens/runs/DIST2-VERDICT.txt`).
 
-## Context: 1,024 bytes per token, measured
+## Context: 1,024 bytes per token, measured — but recall at distance is NOT there
 
 `bench_ctx_memory.py` on this checkpoint (CPU, `lens/runs/ctx-memory-bench.txt`):
 latent bank = tokens × 1,024 B exactly (2,048 tokens → 2.10 MB; 1M tokens → 1.024 GB,
 3M → 3.072 GB), RSS flat after the `ingest()` `torch.no_grad()` fix (commit `65a4dea`).
-Long-range recall at 2.9M tokens on this checkpoint is **not yet re-measured** — the Dec 14–15
-suite ran on earlier checkpoints.
+
+**Recall measured 2026-12-31 on this checkpoint: 100,000-token haystack, 5 needles × 3 depths →
+0/10 hits** (`lens/runs/DIST2-RECALL100K.txt`, ingest 1,317 tok/s). The bank stores history at
+1 KB/token; the model was trained on ~1,024-token contexts and does not use the far context.
+The 2.9M-token run was abandoned for time (O(N²) attention over the bank: 800k tokens = 67 min
+→ ~14 h) and remains a queued, resumable job.
 
 ## Names
 

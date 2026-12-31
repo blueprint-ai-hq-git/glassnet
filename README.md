@@ -873,6 +873,17 @@ Two things that are load-bearing for anyone trying it:
 X-ray panel (active features, dead features, Necessity / Sufficiency), `/stats` the bank report
 (1,024 B/token), `/save` the transcript.
 
+**Long context - what is measured and what is not (2026-12-31).** The stream stores the whole
+history at **1,024 bytes per token** (512-d fp16 latent; measured exactly: 2,048 tokens = 2.10 MB,
+1M tokens = 1.024 GB, 3M = 3.072 GB - `bench_ctx_memory.py`, `lens/runs/ctx-memory-bench.txt`).
+The streaming `ingest()` had no `torch.no_grad()`, so RSS grew ~1 MB per 512-token chunk
+(+1,050 MB for 2,048 tokens); fixed in commit `65a4dea`, RSS now flat. **Recall at distance is
+not there**: on the shipped DIST2 checkpoint, a 100,000-token haystack with 5 needles x 3 depths
+gives **0/10 hits** (`lens/runs/DIST2-RECALL100K.txt`, ingest 1,317 tok/s). The bank keeps the
+history in 1 KB per token; the model was trained on ~1,024-token contexts and does not use the
+far context. The 2.9M-token run was abandoned for time (O(N^2) attention: 800k tokens took 67 min
+-> ~14 h) and is queued as a resumable job.
+
 Test suite (all pass, run from the repo root with `numpy`, `torch` installed):
 `python tests/test_gradcheck.py` (Gate 1 PASS), `python tests/test_ckpt_guard.py` (4/4),
 `python tests/test_library.py` (7/7), `python tests/test_regressions.py` (4/4),

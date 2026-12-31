@@ -48,7 +48,8 @@ def main():
     m.load_state_dict(ck["state_dict"])
     m.eval()
 
-    cap = MAX_CTX                 # 3M window: 2.9M haystack + 100k headroom, same as eval_ctx.load_stream
+    cap = min(MAX_CTX, a.tokens + 100_000)   # 2026-12-31: pin only what the haystack needs
+    # (MAX_CTX = 3M pinned 3.07 GB RAM and, with a second eval running, got OOM-killed rc=137)
     s = GlassNetStream(m, capacity=cap)
     t0 = time.time()
     s.ingest(flat.tolist())

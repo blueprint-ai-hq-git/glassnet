@@ -11874,3 +11874,13 @@ candidates checked; 17.0 % were at chance). `explain_chat.py` loads only the ver
 tokens, 1.024 GB per 1M). After the fix RSS is flat (1,363 MB at every milestone).
 `bench_ctx_memory.py`, commit `65a4dea`. Long-range recall at 2.9M tokens has NOT been
 re-measured on this checkpoint (Dec 14-15 suite ran on earlier checkpoints).
+
+### 2026-12-31 15:40 — recall at distance measured: 0/10 (honest limit, shipped as stated)
+
+100,000-token haystack, 5 needles x 3 depths, direct + paraphrase = 10 queries, shipped
+roll-DIST2-100M/final.pt: **0/10 hits** (lens/runs/DIST2-RECALL100K.{json,txt}); ingest 100,000
+tokens in 75.9 s = 1,317 tok/s; stream capacity pinned at tokens+100k (0.2 GB RAM).
+The memory law holds (1,024 B/token) but the model does not use the far context - it was trained
+on ~1,024-token windows and answers with generic text. The 2.9M-token run was killed for time
+(O(N^2) attention: 800k tokens took 67 min -> ~14 h) and marked DONE in the machine queue with a
+note (resumable with --tokens 2900000). Written into README + the HF model card.
