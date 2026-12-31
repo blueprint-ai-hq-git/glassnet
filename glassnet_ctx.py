@@ -567,7 +567,11 @@ def stream_train_step(model, stream, chunk_ids, targets, loss_mask, opt=None,
     h = m.emb(x)
     for li in range(m.n_local):
         blk = m.blocks[li]
-        q, k, v = blk.qkv(h).chunk(3, dim=-1)
+        # 2026-12-31 FIX (same bug class as GlassNetStream._run_local): the local block was run as
+        # qkv(h) with NO n1 RMSNorm and NO FFN - it must match CtxBlock.forward exactly:
+        # n1 -> attention -> residual -> n2 -> ffn -> residual.
+        hn1_, _ = blk.n1(h, want_info=True)
+        q, k, v = blk.qkv(hn1_).chunk(3, dim=-1)
         c, s = cs(pos0, T, m.d, BASE, dev)
         q = _rope(q, c, s)
         k = _rope(k, c, s)
@@ -584,7 +588,11 @@ def stream_train_step(model, stream, chunk_ids, targets, loss_mask, opt=None,
             sc[:, :, :, hide_t] = float("-inf")
             sc[:, :, hide_t, hide_t] = 0.0     # hidden keys still see THEMSELVES (no all-inf rows)
         att = torch.softmax(sc, -1) @ v
-        h = h + blk.proj(att.transpose(1, 2).reshape(1, T, m.d))
+        a = blk.proj(att.transpose(1, 2).reshape(1, T, m.d))
+        x1 = h + a
+        h2_, _ = blk.n2(x1, want_info=True)
+        f_, _ = blk.ffn(h2_, None)
+        h = x1 + f_
     lat_new = m.w_lat(m.w_lat_norm(h)).to(torch.float16)          # (1,T,512) WITH grad
     lat2d = lat_new[0]                                            # (T,512)
     stream._write_lat(pos0, lat2d.detach())
