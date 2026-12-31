@@ -1,0 +1,51 @@
+DIST2 teacher-forced probe on roll-DIST2-100M/final.pt
+metric: mean log P(gold value tokens | context + query), 5 needles x 2 query types
+
+[correct] mean logp_gold = -5.1887
+  zephyr-7             direct     logp_gold= -4.606
+  zephyr-7             paraphrase logp_gold= -5.097
+  marigold bakery      direct     logp_gold= -6.121
+  marigold bakery      paraphrase logp_gold= -5.459
+  17 camels            direct     logp_gold= -6.140
+  17 camels            paraphrase logp_gold= -5.341
+  cache_size = 512     direct     logp_gold= -3.585
+  cache_size = 512     paraphrase logp_gold= -3.367
+  quicksilver orthosis direct     logp_gold= -6.494
+  quicksilver orthosis paraphrase logp_gold= -5.676
+
+[counterfactual] mean logp_gold = -5.2326
+    mean logp of the value actually in the slot = -5.7860 ; cf>gold on 4/10 rows
+  zephyr-7             direct     logp_gold= -5.275  logp_cf= -5.620
+  zephyr-7             paraphrase logp_gold= -6.425  logp_cf= -5.907
+  marigold bakery      direct     logp_gold= -5.627  logp_cf= -8.331
+  marigold bakery      paraphrase logp_gold= -5.191  logp_cf= -7.088
+  17 camels            direct     logp_gold= -5.350  logp_cf= -4.411
+  17 camels            paraphrase logp_gold= -5.506  logp_cf= -3.214
+  cache_size = 512     direct     logp_gold= -3.157  logp_cf= -6.369
+  cache_size = 512     paraphrase logp_gold= -4.579  logp_cf= -6.193
+  quicksilver orthosis direct     logp_gold= -5.799  logp_cf= -6.272
+  quicksilver orthosis paraphrase logp_gold= -5.418  logp_cf= -4.454
+
+[absent] mean logp_gold = -6.6079
+  zephyr-7             direct     logp_gold= -7.949
+  zephyr-7             paraphrase logp_gold= -7.505
+  marigold bakery      direct     logp_gold= -6.498
+  marigold bakery      paraphrase logp_gold= -6.455
+  17 camels            direct     logp_gold= -7.513
+  17 camels            paraphrase logp_gold= -6.278
+  cache_size = 512     direct     logp_gold= -5.330
+  cache_size = 512     paraphrase logp_gold= -4.331
+  quicksilver orthosis direct     logp_gold= -7.710
+  quicksilver orthosis paraphrase logp_gold= -6.509
+
+[inline] mean logp_gold = -4.0419
+  zephyr-7             direct     logp_gold= -5.320
+  zephyr-7             paraphrase logp_gold= -5.093
+  marigold bakery      direct     logp_gold= -4.472
+  marigold bakery      paraphrase logp_gold= -4.578
+  17 camels            direct     logp_gold= -2.125
+  17 camels            paraphrase logp_gold= -2.684
+  cache_size = 512     direct     logp_gold= -2.643
+  cache_size = 512     paraphrase logp_gold= -2.843
+  quicksilver orthosis direct     logp_gold= -5.497
+  quicksilver orthosis paraphrase logp_gold= -5.162
