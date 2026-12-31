@@ -34,8 +34,10 @@ from glassnet_ctx import GlassNetCtx
 
 EOS, USER, ASSIST = 2, 3, 4
 QS_DEFAULT = ["What is 2 + 2?", "What is the capital of France?", "hi, how are you today?"]
-NAMES_PATH = "lens/runs/CTX-FEATURE-NAMES-MERGED.json"   # 2026-12-31: 19,768 of 49,152 named
-if not os.path.exists(NAMES_PATH):                        # (top-64 + top-2048 lift, 256k tokens)
+NAMES_PATH = "lens/runs/CTX-FEATURE-NAMES-VERIFIED.json"  # 2026-12-31: 26,293 of 49,152 (53.5%)
+if not os.path.exists(NAMES_PATH):                        # names that SURVIVED fresh text
+    NAMES_PATH = "lens/runs/CTX-FEATURE-NAMES-MERGED.json"  # candidates (42,636), unverified
+if not os.path.exists(NAMES_PATH):
     NAMES_PATH = "lens/runs/CTX-FEATURE-LIFT.json"        # old 5,165-name table (BIG2 ckpt)
 CTX_NAMES_PATH = "lens/runs/CTX-FEATURE-CONTEXT.json"
 
@@ -64,7 +66,12 @@ def load_ctx_names(path=CTX_NAMES_PATH):
 def name_of(names, li, fid, ctx=None):
     r = (names.get(li) or {}).get(int(fid))
     if r:
-        return "fires mostly on token %r (lift %.1fx, held-out share %.2f)" % (
+        # shift: 0 = the token itself, -1 = the token just before it, +1 = just after (2026-12-31)
+        sh = int(r.get("shift", 0) or 0)
+        where = ("fires mostly on token %r" if sh == 0 else
+                 ("fires mostly on the token just BEFORE %r" if sh < 0 else
+                  "fires mostly on the token just AFTER %r"))
+        return (where + " (lift %.1fx, held-out share %.2f)") % (
             r["token_str"], r["lift"], r["check_share"])
     c = (ctx or {}).get(li, {}).get(int(fid))
     if c and c.get("stable"):

@@ -16,12 +16,15 @@ import json
 import os
 
 ROOT = "lens/runs/"
-SOURCES = [("top8", "CTX-FEATURE-NAMES-BIG8.json"),
-           ("top16", "CTX-FEATURE-NAMES-BIG16.json"),
-           ("top64", "CTX-FEATURE-NAMES-BIG64.json"),
-           ("top2048", "CTX-FEATURE-NAMES-BIG.json")]
+SOURCES = [("top8", "CTX-FEATURE-NAMES-BIG8.json", 0),
+           ("top16", "CTX-FEATURE-NAMES-BIG16.json", 0),
+           ("top64", "CTX-FEATURE-NAMES-BIG64.json", 0),
+           ("top8-prev", "CTX-FEATURE-NAMES-BIG8-PREV.json", -1),
+           ("top8-next", "CTX-FEATURE-NAMES-BIG8-NEXT.json", 1),
+           ("top2048", "CTX-FEATURE-NAMES-BIG.json", 0)]
+SHIFT_OF = {tag: sh for tag, _, sh in SOURCES}
 tables = []
-for tag, fn in SOURCES:
+for tag, fn, sh in SOURCES:
     p = ROOT + fn
     if os.path.exists(p):
         tables.append((tag, json.load(open(p))))
@@ -36,7 +39,7 @@ for li in map(str, range(8)):
     m = {}
     for tag, tab in reversed(tables):          # weakest first, sharpest overwrites
         for r in tab.get(li, []):
-            m[int(r["feature"])] = dict(r, which=tag)
+            m[int(r["feature"])] = dict(r, which=tag, shift=SHIFT_OF[tag])
     rows = sorted(m.values(), key=lambda r: (-r["lift"], r["feature"]))
     out["per_layer"][li] = rows
     per[li] = {"named": len(rows)}

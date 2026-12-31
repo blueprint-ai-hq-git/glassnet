@@ -58,6 +58,9 @@ def main():
     ap.add_argument("--chunk", type=int, default=16)
     ap.add_argument("--pretop", type=int, default=0,
                     help="keep only the top-N features per token (0 = use the model's k)")
+    ap.add_argument("--shift", type=int, default=0, choices=[-1, 0, 1],
+                    help="name the feature by the token at position+shift (-1 prev, +1 next)")
+    ap.add_argument("--tag", default="", help="suffix for the output file names")
     ap.add_argument("--out", default="lens/runs/CTX-FEATURE-LIFT-BIG.json")
     ap.add_argument("--out_all", default="lens/runs/CTX-FEATURE-NAMES-BIG.json")
     a = ap.parse_args()
@@ -140,9 +143,22 @@ def main():
             for li in range(L):
                 arr = c[li]
                 rows = lut[li][arr.reshape(-1)]
+                if a.shift != 0:
+                    kk = arr.shape[1]
+                    if a.shift < 0:
+                        rows[:kk] = -1          # position 0 has no previous token
+                    else:
+                        rows[-kk:] = -1         # last position has no next token
                 sel = rows >= 0
                 if sel.any():
-                    toks = np.repeat(w[:arr.shape[0]], arr.shape[1])
+                    tt = arr.shape[0]
+                    kk = arr.shape[1]
+                    if a.shift == 0:
+                        toks = np.repeat(w[:tt], kk)
+                    elif a.shift < 0:
+                        toks = np.repeat(np.concatenate(([w[0]], w[:tt - 1])), kk)
+                    else:
+                        toks = np.repeat(np.concatenate((w[1:tt], [w[tt - 1]])), kk)
                     buf[li].append(rows[sel].astype(np.int64) * V + toks[sel])
             if (j + 1) % a.chunk == 0:
                 flush(buf, M)

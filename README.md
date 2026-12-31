@@ -32,7 +32,10 @@ Built from scratch in NumPy - own tensors, own backward pass, own optimiser, own
   - read it only among the **top-64 strongest** of the token: **19,692 named, 18,853 stable (40.1 %)**
   - among the **top-16 strongest**: **30,222 named, 25,507 stable (61.5 %)**
   - among the **top-8 strongest**: **32,675 named, 25,251 stable (66.5 %)**
-  - merged table `explain()` loads (`CTX-FEATURE-NAMES-MERGED.json`, sharpest name wins): **37,536 of 49,152 (76.4 %) named**; the rest print `unnamed`.
+  - merged candidate table (`CTX-FEATURE-NAMES-MERGED.json`, sharpest name wins): **42,636 of 49,152 candidates (86.7 %)** (top-64 + top-8/16/64 + prev/next names at top-8 rank + top-2048)
+  - **fresh-text verification of every candidate** (`verify_names_level.py`, 51,200 tokens from rows not in the naming corpus, each name checked at its own reading level): 42,407 fired, **26,293 survived** (fresh share >= half the claimed share) -> **26,293 of 49,152 = 53.5 % VERIFIED names**; 7,202 (17.0 %) were at chance level
+    per level: top-8 62.1 % survived, top-16 54.1 %, top-64 67.1 %, prev 66.6 %, next 63.4 %
+  - `explain()` loads ONLY the verified table `CTX-FEATURE-NAMES-VERIFIED.json`; the other 22,859 features print `unnamed`.
   - control: 80 windows / minfires 30 on the same checkpoint gives 903 named -> the gap is the checkpoint + top-k setting, not the code. Evidence: `lens/runs/NAMES-COVERAGE-20261231.md`.
 
 ## Latest measured results (2026-12-30)
