@@ -1,0 +1,183 @@
+{
+ "ckpt": "/run/media/yahya/HARD DISK 4/GlassNet/lens/runs/roll-DIST2-100M/final.pt",
+ "arms": {
+  "adjacent": {
+   "prefix_tokens": 984,
+   "ingest_s": 0.63,
+   "hits": 0,
+   "total": 10,
+   "recall_acc": 0.0,
+   "rows": [
+    {
+     "needle": "zephyr-7",
+     "qtype": "direct",
+     "hit": false,
+     "resp": "<assistant>: the best thing to do you to be a good food for you, and some good food. \n<assistant>: i can help you you wa",
+     "prefix_tokens": 984,
+     "gap_tokens": 0
+    },
+    {
+     "needle": "zephyr-7",
+     "qtype": "paraphrase",
+     "hit": false,
+     "resp": "<assistant>: swet a great fun for you to be a great for your dinner.",
+     "prefix_tokens": 984,
+     "gap_tokens": 0
+    },
+    {
+     "needle": "marigold bakery",
+     "qtype": "direct",
+     "hit": false,
+     "resp": "<assistant>: swet a great for a sourit to a delicious \n<assistant>: i can help you with a good food and drink around",
+     "prefix_tokens": 984,
+     "gap_tokens": 0
+    },
+    {
+     "needle": "marigold bakery",
+     "qtype": "paraphrase",
+     "hit": false,
+     "resp": "<assistant>: i can help you with a recipe for your dinner. \n<assistant>: i can help you with a recipe for dinner.",
+     "prefix_tokens": 984,
+     "gap_tokens": 0
+    },
+    {
+     "needle": "17 camels",
+     "qtype": "direct",
+     "hit": false,
+     "resp": "<assistant>: swet a great ideato for dinner. \n<assistant>: i can help you with a dinner for dinner.",
+     "prefix_tokens": 984,
+     "gap_tokens": 0
+    },
+    {
+     "needle": "17 camels",
+     "qtype": "paraphrase",
+     "hit": false,
+     "resp": "<assistant>: \n<assistant>: i can help you with a dinner for dinner.",
+     "prefix_tokens": 984,
+     "gap_tokens": 0
+    },
+    {
+     "needle": "cache_size = 512",
+     "qtype": "direct",
+     "hit": false,
+     "resp": "<assistant>: i can help you with a dinner for dinner.",
+     "prefix_tokens": 984,
+     "gap_tokens": 0
+    },
+    {
+     "needle": "cache_size = 512",
+     "qtype": "paraphrase",
+     "hit": false,
+     "resp": "<assistant>: i can help you with a dinner for dinner.",
+     "prefix_tokens": 984,
+     "gap_tokens": 0
+    },
+    {
+     "needle": "quicksilver orthosis",
+     "qtype": "direct",
+     "hit": false,
+     "resp": "<assistant>: the issssssssssssssss",
+     "prefix_tokens": 984,
+     "gap_tokens": 0
+    },
+    {
+     "needle": "quicksilver orthosis",
+     "qtype": "paraphrase",
+     "hit": false,
+     "resp": "",
+     "prefix_tokens": 984,
+     "gap_tokens": 0
+    }
+   ]
+  },
+  "800-away": {
+   "prefix_tokens": 1784,
+   "ingest_s": 0.35,
+   "hits": 0,
+   "total": 10,
+   "recall_acc": 0.0,
+   "rows": [
+    {
+     "needle": "zephyr-7",
+     "qtype": "direct",
+     "hit": false,
+     "resp": "<assistant>: i can recommend that you try some good time to get a great place to get a great place to be a good place \n<",
+     "prefix_tokens": 1784,
+     "gap_tokens": 800
+    },
+    {
+     "needle": "zephyr-7",
+     "qtype": "paraphrase",
+     "hit": false,
+     "resp": "<assistant>: i do some good sleep on the other you do the best to be music on a music on a music on a music that is a gr",
+     "prefix_tokens": 1784,
+     "gap_tokens": 800
+    },
+    {
+     "needle": "marigold bakery",
+     "qtype": "direct",
+     "hit": false,
+     "resp": "<assistant>: i can recommend a music on a music on a music on a music on a music on a a picnic. \n<assistant>: i can reco",
+     "prefix_tokens": 1784,
+     "gap_tokens": 800
+    },
+    {
+     "needle": "marigold bakery",
+     "qtype": "paraphrase",
+     "hit": false,
+     "resp": "",
+     "prefix_tokens": 1784,
+     "gap_tokens": 800
+    },
+    {
+     "needle": "17 camels",
+     "qtype": "direct",
+     "hit": false,
+     "resp": "<assistant>: i do a great online to \n<assistant>: i can recommend a restaurant that has a great place to get a great pla",
+     "prefix_tokens": 1784,
+     "gap_tokens": 800
+    },
+    {
+     "needle": "17 camels",
+     "qtype": "paraphrase",
+     "hit": false,
+     "resp": "<assistant>: yes, i can help you you to find a good place to get a great place to get a great place to make your perfect",
+     "prefix_tokens": 1784,
+     "gap_tokens": 800
+    },
+    {
+     "needle": "cache_size = 512",
+     "qtype": "direct",
+     "hit": false,
+     "resp": "",
+     "prefix_tokens": 1784,
+     "gap_tokens": 800
+    },
+    {
+     "needle": "cache_size = 512",
+     "qtype": "paraphrase",
+     "hit": false,
+     "resp": "<assistant>: the best way to make a great place to be your best for your shopping steak and enjoy the dinner.",
+     "prefix_tokens": 1784,
+     "gap_tokens": 800
+    },
+    {
+     "needle": "quicksilver orthosis",
+     "qtype": "direct",
+     "hit": false,
+     "resp": "<assistant>: the good walmarina",
+     "prefix_tokens": 1784,
+     "gap_tokens": 800
+    },
+    {
+     "needle": "quicksilver orthosis",
+     "qtype": "paraphrase",
+     "hit": false,
+     "resp": "<assistant>: absolo is a great fun for a restaurant that has a great place to enjoy the dinner. \n<assistant>: the good w",
+     "prefix_tokens": 1784,
+     "gap_tokens": 800
+    }
+   ]
+  }
+ }
+}

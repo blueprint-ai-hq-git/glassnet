@@ -35,13 +35,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", default=os.path.join(PROJ, "lens/runs/roll-DIST2-100M/final.pt"))
     ap.add_argument("--tokens", type=int, default=2900000)  # full 2.9M haystack (CAP), 100k headroom left
+    ap.add_argument("--haystack", choices=["2900k", "100k", "32k"], default=None,
+                    help="2026-12-31: explicit haystack pick (same 5 needles x 3 depths); overrides --tokens file choice")
     ap.add_argument("--out", default=os.path.join(PROJ, "lens/runs/DIST2-RECALL2900K"))
     a = ap.parse_args()
 
     tk = BPETokenizer.load(os.path.join(PROJ, "data/chat/tokenizer.json"))
-    src = "haystack_ids.npy" if a.tokens > 500000 else "haystack_ids_100k.npy"
+    tag = a.haystack or ("2900k" if a.tokens > 500000 else "100k")
+    src, mfile = {"2900k": ("haystack_ids.npy", "haystack-meta.json"),
+                  "100k": ("haystack_ids_100k.npy", "haystack-meta_100k.json"),
+                  "32k": ("haystack_ids_32k.npy", "haystack-meta_32k.json")}[tag]
     flat = np.load(os.path.join(EV, src))[:a.tokens]
-    meta = json.load(open(os.path.join(EV, "haystack-meta.json" if a.tokens > 500000 else "haystack-meta_100k.json")))
+    meta = json.load(open(os.path.join(EV, mfile)))
 
     ck = torch.load(a.ckpt, map_location="cuda", weights_only=False)
     m = GlassNetCtx(5656, "100M").cuda()

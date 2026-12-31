@@ -11884,3 +11884,19 @@ The memory law holds (1,024 B/token) but the model does not use the far context 
 on ~1,024-token windows and answers with generic text. The 2.9M-token run was killed for time
 (O(N^2) attention: 800k tokens took 67 min -> ~14 h) and marked DONE in the machine queue with a
 note (resumable with --tokens 2900000). Written into README + the HF model card.
+
+### 2026-12-31 16:10 — the 0/10 is at the floor of the instrument: 0/10 with the needle 0 tokens away
+
+Same protocol (same 5 needles, same needle turns, same queries, `max_new=30`), two smaller haystacks
+and one control, all on shipped `roll-DIST2-100M/final.pt`:
+- **32,000-token haystack: 0/10 hits** (`lens/runs/DIST2-RECALL32K.{json,txt}`), ingest 709 tok/s (45.1 s).
+  With the 100k result this makes recall 0/10 at every distance measured (32k, 100k).
+- **Short-context control: 0/10 when the needle is directly before the question** (prefix 984 tokens,
+  filler + 5 needle turns, gap 0 tokens) and **0/10 with the needle 800 tokens back** (prefix 1,784 tokens)
+  - `lens/runs/DIST2-SHORTCTL.{json,txt}`, script `lens/scripts/eval_dist2_shortctl.py`. Answers are
+  generic ("i can help you with a dinner for dinner.").
+
+So the haystack numbers cannot be read as a distance effect: the checkpoint does not answer these
+needle questions in this format even when the needle is immediately available, and the instrument is
+at floor. What still stands from the haystack runs is the ingest rate (1,317 tok/s at 100k, 709 tok/s
+at 32k), the 1,024 B/token memory law, and the O(N^2) ingest cost.

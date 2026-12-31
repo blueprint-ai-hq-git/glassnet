@@ -1,0 +1,159 @@
+{
+ "ckpt": "/run/media/yahya/HARD DISK 4/GlassNet/lens/runs/roll-DIST2-100M/final.pt",
+ "tokens": 100000,
+ "capacity": 200000,
+ "ingest_s": 75.9,
+ "ingest_tok_s": 1317,
+ "recall_acc": 0.0,
+ "hits": 0,
+ "total": 10,
+ "rows": [
+  {
+   "needle": "zephyr-7",
+   "qtype": "direct",
+   "hit": false,
+   "resp": "<assistant>: 1. social media is a great place to if you are not sure if you can know what to do with your family and wha"
+  },
+  {
+   "needle": "zephyr-7",
+   "qtype": "paraphrase",
+   "hit": false,
+   "resp": "<assistant>: this one of of disease is a great place to be microscopy for you."
+  },
+  {
+   "needle": "marigold bakery",
+   "qtype": "direct",
+   "hit": false,
+   "resp": "<assistant>: yes, i think you can have a good time to in the your mind and have a good time in the your body, and then t"
+  },
+  {
+   "needle": "marigold bakery",
+   "qtype": "paraphrase",
+   "hit": false,
+   "resp": ""
+  },
+  {
+   "needle": "17 camels",
+   "qtype": "direct",
+   "hit": false,
+   "resp": "<assistant>: so do you have \n<assistant>: sure, here are the many different ways of you can you use the a good place to "
+  },
+  {
+   "needle": "17 camels",
+   "qtype": "paraphrase",
+   "hit": false,
+   "resp": "<assistant>: sure, here are some of the the most common types of of of products, and have a few different types of of of"
+  },
+  {
+   "needle": "cache_size = 512",
+   "qtype": "direct",
+   "hit": false,
+   "resp": "<assistant>: certainly! here are some examples of the many different ways to to to you can use the your knowledge of and"
+  },
+  {
+   "needle": "cache_size = 512",
+   "qtype": "paraphrase",
+   "hit": false,
+   "resp": "<assistant>: yes, i think that the best way to to you can be use a good time to be at least once a week."
+  },
+  {
+   "needle": "quicksilver orthosis",
+   "qtype": "direct",
+   "hit": false,
+   "resp": "<assistant>: yes, i think that the time and your body is a good place to get started. the most common and easy way to yo"
+  },
+  {
+   "needle": "quicksilver orthosis",
+   "qtype": "paraphrase",
+   "hit": false,
+   "resp": "<assistant>: yes, there are many different types of of of protein and therefore are more likely to do not have the time "
+  }
+ ],
+ "needle_depths": {
+  "0": [
+   {
+    "depth": 0.08,
+    "token_pos": 8129,
+    "value": "zephyr-7"
+   },
+   {
+    "depth": 0.5,
+    "token_pos": 50021,
+    "value": "zephyr-7"
+   },
+   {
+    "depth": 0.9,
+    "token_pos": 90231,
+    "value": "zephyr-7"
+   }
+  ],
+  "1": [
+   {
+    "depth": 0.08,
+    "token_pos": 8163,
+    "value": "marigold bakery"
+   },
+   {
+    "depth": 0.5,
+    "token_pos": 50055,
+    "value": "marigold bakery"
+   },
+   {
+    "depth": 0.9,
+    "token_pos": 90265,
+    "value": "marigold bakery"
+   }
+  ],
+  "2": [
+   {
+    "depth": 0.08,
+    "token_pos": 8201,
+    "value": "17 camels"
+   },
+   {
+    "depth": 0.5,
+    "token_pos": 50093,
+    "value": "17 camels"
+   },
+   {
+    "depth": 0.9,
+    "token_pos": 90303,
+    "value": "17 camels"
+   }
+  ],
+  "3": [
+   {
+    "depth": 0.08,
+    "token_pos": 8233,
+    "value": "cache_size = 512"
+   },
+   {
+    "depth": 0.5,
+    "token_pos": 50125,
+    "value": "cache_size = 512"
+   },
+   {
+    "depth": 0.9,
+    "token_pos": 90335,
+    "value": "cache_size = 512"
+   }
+  ],
+  "4": [
+   {
+    "depth": 0.08,
+    "token_pos": 8273,
+    "value": "quicksilver orthosis"
+   },
+   {
+    "depth": 0.5,
+    "token_pos": 50165,
+    "value": "quicksilver orthosis"
+   },
+   {
+    "depth": 0.9,
+    "token_pos": 90375,
+    "value": "quicksilver orthosis"
+   }
+  ]
+ }
+}

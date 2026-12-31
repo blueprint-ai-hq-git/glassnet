@@ -1,0 +1,31 @@
+DIST2 short-context control [adjacent]: 0/10 = 0.0% (prefix 984 tok)
+  zephyr-7             direct     hit=False | <assistant>: the best thing to do you to be a good food for you, and some good food. 
+<assistant>: i can help you you wa
+  zephyr-7             paraphrase hit=False | <assistant>: swet a great fun for you to be a great for your dinner.
+  marigold bakery      direct     hit=False | <assistant>: swet a great for a sourit to a delicious 
+<assistant>: i can help you with a good food and drink around
+  marigold bakery      paraphrase hit=False | <assistant>: i can help you with a recipe for your dinner. 
+<assistant>: i can help you with a recipe for dinner.
+  17 camels            direct     hit=False | <assistant>: swet a great ideato for dinner. 
+<assistant>: i can help you with a dinner for dinner.
+  17 camels            paraphrase hit=False | <assistant>: 
+<assistant>: i can help you with a dinner for dinner.
+  cache_size = 512     direct     hit=False | <assistant>: i can help you with a dinner for dinner.
+  cache_size = 512     paraphrase hit=False | <assistant>: i can help you with a dinner for dinner.
+  quicksilver orthosis direct     hit=False | <assistant>: the issssssssssssssss
+  quicksilver orthosis paraphrase hit=False | 
+DIST2 short-context control [800-away]: 0/10 = 0.0% (prefix 1784 tok)
+  zephyr-7             direct     hit=False | <assistant>: i can recommend that you try some good time to get a great place to get a great place to be a good place 
+<
+  zephyr-7             paraphrase hit=False | <assistant>: i do some good sleep on the other you do the best to be music on a music on a music on a music that is a gr
+  marigold bakery      direct     hit=False | <assistant>: i can recommend a music on a music on a music on a music on a music on a a picnic. 
+<assistant>: i can reco
+  marigold bakery      paraphrase hit=False | 
+  17 camels            direct     hit=False | <assistant>: i do a great online to 
+<assistant>: i can recommend a restaurant that has a great place to get a great pla
+  17 camels            paraphrase hit=False | <assistant>: yes, i can help you you to find a good place to get a great place to get a great place to make your perfect
+  cache_size = 512     direct     hit=False | 
+  cache_size = 512     paraphrase hit=False | <assistant>: the best way to make a great place to be your best for your shopping steak and enjoy the dinner.
+  quicksilver orthosis direct     hit=False | <assistant>: the good walmarina
+  quicksilver orthosis paraphrase hit=False | <assistant>: absolo is a great fun for a restaurant that has a great place to enjoy the dinner. 
+<assistant>: the good w

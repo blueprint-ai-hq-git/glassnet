@@ -49,9 +49,14 @@ all seven ability bets passed. Both numbers are reported (`lens/runs/DIST2-VERDI
 latent bank = tokens × 1,024 B exactly (2,048 tokens → 2.10 MB; 1M tokens → 1.024 GB,
 3M → 3.072 GB), RSS flat after the `ingest()` `torch.no_grad()` fix (commit `65a4dea`).
 
-**Recall measured 2026-12-31 on this checkpoint: 100,000-token haystack, 5 needles × 3 depths →
-0/10 hits** (`lens/runs/DIST2-RECALL100K.txt`, ingest 1,317 tok/s). The bank stores history at
-1 KB/token; the model was trained on ~1,024-token contexts and does not use the far context.
+**Recall measured 2026-12-31 on this checkpoint: 100,000-token haystack → 0/10 hits, and
+32,000-token haystack → 0/10 hits** (`lens/runs/DIST2-RECALL100K.txt`, ingest 1,317 tok/s;
+`lens/runs/DIST2-RECALL32K.txt`, 709 tok/s). The control: with the needle *directly before the
+question* (gap 0 tokens, 984-token stream) the model still scores **0/10**, and **0/10** with the
+needle 800 tokens back (`lens/runs/DIST2-SHORTCTL.txt`) — it does not answer these needle
+questions in this format even with the needle at hand, so these runs are not a distance effect.
+The bank stores history at 1 KB/token; the model was trained on ~1,024-token contexts and
+answers with generic text.
 The 2.9M-token run was abandoned for time (O(N²) attention over the bank: 800k tokens = 67 min
 → ~14 h) and remains a queued, resumable job.
 

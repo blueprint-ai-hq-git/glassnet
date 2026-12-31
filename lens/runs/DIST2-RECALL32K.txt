@@ -1,0 +1,14 @@
+DIST2 haystack recall @ 32000 tokens: 0/10 = 0.0%
+ckpt /run/media/yahya/HARD DISK 4/GlassNet/lens/runs/roll-DIST2-100M/final.pt | ingest 709 tok/s (45.1 s)
+  zephyr-7             direct     hit=False | <assistant>: sure, a great sands!
+  zephyr-7             paraphrase hit=False | <assistant>: spicts!
+  marigold bakery      direct     hit=False | <assistant>: 
+<assistant>: absolar is a great sands!
+  marigold bakery      paraphrase hit=False | <assistant>: chot hot hard!
+  17 camels            direct     hit=False | <assistant>: 
+<assistant>: absolar souries ss!
+  17 camels            paraphrase hit=False | <assistant>: spicy wall stars: highlights bloggings!
+  cache_size = 512     direct     hit=False | <assistant>: absolar souries sloadskin souries and drink souries and blogging
+  cache_size = 512     paraphrase hit=False | <assistant>: absolar souries smoksands!
+  quicksilver orthosis direct     hit=False | <assistant>: spicy carbits!
+  quicksilver orthosis paraphrase hit=False | the art and can make it as a good sandboards, souries, and can drink your own and drink and drink

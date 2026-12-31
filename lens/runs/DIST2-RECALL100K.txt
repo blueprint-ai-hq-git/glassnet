@@ -1,0 +1,13 @@
+DIST2 haystack recall @ 100000 tokens: 0/10 = 0.0%
+ckpt /run/media/yahya/HARD DISK 4/GlassNet/lens/runs/roll-DIST2-100M/final.pt | ingest 1317 tok/s (75.9 s)
+  zephyr-7             direct     hit=False | <assistant>: 1. social media is a great place to if you are not sure if you can know what to do with your family and wha
+  zephyr-7             paraphrase hit=False | <assistant>: this one of of disease is a great place to be microscopy for you.
+  marigold bakery      direct     hit=False | <assistant>: yes, i think you can have a good time to in the your mind and have a good time in the your body, and then t
+  marigold bakery      paraphrase hit=False | 
+  17 camels            direct     hit=False | <assistant>: so do you have 
+<assistant>: sure, here are the many different ways of you can you use the a good place to 
+  17 camels            paraphrase hit=False | <assistant>: sure, here are some of the the most common types of of of products, and have a few different types of of of
+  cache_size = 512     direct     hit=False | <assistant>: certainly! here are some examples of the many different ways to to to you can use the your knowledge of and
+  cache_size = 512     paraphrase hit=False | <assistant>: yes, i think that the best way to to you can be use a good time to be at least once a week.
+  quicksilver orthosis direct     hit=False | <assistant>: yes, i think that the time and your body is a good place to get started. the most common and easy way to yo
+  quicksilver orthosis paraphrase hit=False | <assistant>: yes, there are many different types of of of protein and therefore are more likely to do not have the time 

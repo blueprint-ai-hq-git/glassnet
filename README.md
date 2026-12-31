@@ -879,9 +879,14 @@ history at **1,024 bytes per token** (512-d fp16 latent; measured exactly: 2,048
 The streaming `ingest()` had no `torch.no_grad()`, so RSS grew ~1 MB per 512-token chunk
 (+1,050 MB for 2,048 tokens); fixed in commit `65a4dea`, RSS now flat. **Recall at distance is
 not there**: on the shipped DIST2 checkpoint, a 100,000-token haystack with 5 needles x 3 depths
-gives **0/10 hits** (`lens/runs/DIST2-RECALL100K.txt`, ingest 1,317 tok/s). The bank keeps the
-history in 1 KB per token; the model was trained on ~1,024-token contexts and does not use the
-far context. The 2.9M-token run was abandoned for time (O(N^2) attention: 800k tokens took 67 min
+gives **0/10 hits** (`lens/runs/DIST2-RECALL100K.txt`, ingest 1,317 tok/s) and a 32,000-token
+haystack also gives **0/10** (`lens/runs/DIST2-RECALL32K.txt`, 709 tok/s). The control says what
+that means: with the needle *directly before the question* (gap 0 tokens, 984-token stream) the
+model still scores **0/10**, and **0/10** with the needle 800 tokens back
+(`lens/runs/DIST2-SHORTCTL.txt`) - it does not answer these needle questions in this format even
+with the needle at hand, so the haystack runs cannot be read as a distance effect. The bank keeps
+the history in 1 KB per token; the model was trained on ~1,024-token contexts and answers with
+generic text. The 2.9M-token run was abandoned for time (O(N^2) attention: 800k tokens took 67 min
 -> ~14 h) and is queued as a resumable job.
 
 Test suite (all pass, run from the repo root with `numpy`, `torch` installed):

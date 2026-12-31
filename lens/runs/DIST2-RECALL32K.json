@@ -1,0 +1,159 @@
+{
+ "ckpt": "/run/media/yahya/HARD DISK 4/GlassNet/lens/runs/roll-DIST2-100M/final.pt",
+ "tokens": 32000,
+ "capacity": 132000,
+ "ingest_s": 45.1,
+ "ingest_tok_s": 709,
+ "recall_acc": 0.0,
+ "hits": 0,
+ "total": 10,
+ "rows": [
+  {
+   "needle": "zephyr-7",
+   "qtype": "direct",
+   "hit": false,
+   "resp": "<assistant>: sure, a great sands!"
+  },
+  {
+   "needle": "zephyr-7",
+   "qtype": "paraphrase",
+   "hit": false,
+   "resp": "<assistant>: spicts!"
+  },
+  {
+   "needle": "marigold bakery",
+   "qtype": "direct",
+   "hit": false,
+   "resp": "<assistant>: \n<assistant>: absolar is a great sands!"
+  },
+  {
+   "needle": "marigold bakery",
+   "qtype": "paraphrase",
+   "hit": false,
+   "resp": "<assistant>: chot hot hard!"
+  },
+  {
+   "needle": "17 camels",
+   "qtype": "direct",
+   "hit": false,
+   "resp": "<assistant>: \n<assistant>: absolar souries ss!"
+  },
+  {
+   "needle": "17 camels",
+   "qtype": "paraphrase",
+   "hit": false,
+   "resp": "<assistant>: spicy wall stars: highlights bloggings!"
+  },
+  {
+   "needle": "cache_size = 512",
+   "qtype": "direct",
+   "hit": false,
+   "resp": "<assistant>: absolar souries sloadskin souries and drink souries and blogging"
+  },
+  {
+   "needle": "cache_size = 512",
+   "qtype": "paraphrase",
+   "hit": false,
+   "resp": "<assistant>: absolar souries smoksands!"
+  },
+  {
+   "needle": "quicksilver orthosis",
+   "qtype": "direct",
+   "hit": false,
+   "resp": "<assistant>: spicy carbits!"
+  },
+  {
+   "needle": "quicksilver orthosis",
+   "qtype": "paraphrase",
+   "hit": false,
+   "resp": "the art and can make it as a good sandboards, souries, and can drink your own and drink and drink"
+  }
+ ],
+ "needle_depths": {
+  "0": [
+   {
+    "depth": 0.08,
+    "token_pos": 2613,
+    "value": "zephyr-7"
+   },
+   {
+    "depth": 0.5,
+    "token_pos": 16172,
+    "value": "zephyr-7"
+   },
+   {
+    "depth": 0.9,
+    "token_pos": 29035,
+    "value": "zephyr-7"
+   }
+  ],
+  "1": [
+   {
+    "depth": 0.08,
+    "token_pos": 2647,
+    "value": "marigold bakery"
+   },
+   {
+    "depth": 0.5,
+    "token_pos": 16206,
+    "value": "marigold bakery"
+   },
+   {
+    "depth": 0.9,
+    "token_pos": 29069,
+    "value": "marigold bakery"
+   }
+  ],
+  "2": [
+   {
+    "depth": 0.08,
+    "token_pos": 2685,
+    "value": "17 camels"
+   },
+   {
+    "depth": 0.5,
+    "token_pos": 16244,
+    "value": "17 camels"
+   },
+   {
+    "depth": 0.9,
+    "token_pos": 29107,
+    "value": "17 camels"
+   }
+  ],
+  "3": [
+   {
+    "depth": 0.08,
+    "token_pos": 2717,
+    "value": "cache_size = 512"
+   },
+   {
+    "depth": 0.5,
+    "token_pos": 16276,
+    "value": "cache_size = 512"
+   },
+   {
+    "depth": 0.9,
+    "token_pos": 29139,
+    "value": "cache_size = 512"
+   }
+  ],
+  "4": [
+   {
+    "depth": 0.08,
+    "token_pos": 2757,
+    "value": "quicksilver orthosis"
+   },
+   {
+    "depth": 0.5,
+    "token_pos": 16316,
+    "value": "quicksilver orthosis"
+   },
+   {
+    "depth": 0.9,
+    "token_pos": 29179,
+    "value": "quicksilver orthosis"
+   }
+  ]
+ }
+}

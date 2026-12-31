@@ -19145,3 +19145,19 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - P1c not yet due (window 15:20-15:33). Rechecked refit in python: T(998400)=102.8 min after 13:42:16 start = 15:25:06; T(2.9M)=818.5 min = 2027-01-01 03:20 IST. Both match DIST2-RECALL2900K-ETA.txt.
 - ONE piece of work (read-only): verified the cheap fallback exists - lens/runs/GLASSNET-CTX-EVAL/haystack_ids_100k.npy len 100,000 (used via --tokens 100000) with haystack-meta_100k.json, full haystack_ids.npy len 2,900,000. Recorded in ETA file. Read eval_dist2_haystack100k.py: results are written only after all 10 queries (line 73-80), so no partial number exists yet by design.
 - Mail: 42 unread, automated Google/YouTube only, nothing sent. No launch (only queue item is the running job). No public doc change, no commit.
+
+
+## 2026-12-31 15:51 IST wake (autopilot, timer)
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process (pgrep -x sober/RobloxPlayer/cs2 empty). GPU idle 5 % / 249 MiB.
+- STATE CHANGED since 15:17: the 2.9M eval (pids 1574555/7/8) was SIGTERMed twice at 15:20 and 15:30 (driver log rc=143) and the 100k haystack result landed instead: DIST2-RECALL100K.txt = 0/10 = 0.0 %, ingest 1317 tok/s (75.9 s), all 10 queries miss. 2.9M ingest rate measured 798,720 tok in 67 min -> ~14 h, logged in DIST2-RECALL2900K-DONE.
+- Precondition check (CPU, read-only): all 15 needles present AND text-confirmed by decode in haystack_ids_100k.npy and haystack_ids_32k.npy (depths 0.08/0.5/0.9) -> the 0/10 is not a missing-needle artifact.
+- ONE piece of work: added --haystack {2900k,100k,32k} to lens/scripts/eval_dist2_haystack100k.py (default behaviour unchanged), new lens/scripts/run_dist2_recall32k.sh (eval-only, nice 19 ionice 3, ~1-2 min ingest at 1317 tok/s), queued via QUEUE-MACHINE.txt. Driver launched it 15:50:29 as label dist2-recall32k (gs_run.sh pid 2186392); output lens/runs/DIST2-RECALL32K.{txt,json}, log lens/runs/dist2_recall32k.log.
+- WHY: tells "recall fails at every distance on DIST2" from "recall exists at 32k and breaks with distance". Conservative revertible default, nothing killed. No public doc changed (no new finished number), no commit/push.
+
+
+## 2026-12-31 16:10 IST wake (autopilot, timer)
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process (pgrep -x sober/RobloxPlayer/cs2 empty). GPU idle 12% / 257 MiB. Mail 42 unread, automated Google only, nothing sent.
+- READ the result that landed at 15:51 (queued by the 15:51 wake): lens/runs/DIST2-RECALL32K.txt = 0/10 at a 32,000-token haystack, ingest 709 tok/s (45.1 s) on roll-DIST2-100M/final.pt. With 100k's 0/10 that is 0/10 at every distance measured.
+- ONE piece of work: built the missing CONTROL - lens/scripts/eval_dist2_shortctl.py (same 5 needles, same needle turns, same queries/max_new=30, same ckpt): prefix = 800 tok corpus filler + 5 needle turns, query appended immediately (gap 0) and 800 tokens later. Result lens/runs/DIST2-SHORTCTL.{txt,json}: adjacent 0/10 (prefix 984 tok, 0.6 s), 800-away 0/10 (prefix 1,784 tok, 0.3 s). Answers are generic ("i can help you with a dinner for dinner."). So the haystack 0/10 is the FLOOR of the instrument, not a distance effect: the checkpoint cannot answer these needle questions in this format even with the needle at hand.
+- Public docs updated with the verified numbers (32k 0/10, 100k 0/10, control 0/10/0/10): STATUS.md new entry "2026-12-31 16:10", README.md long-context paragraph, lens/hf-ship/README.md (local card copy - the HF card itself needs a re-upload later, no network action taken). Local commit only: owner rule 2026-12-14 = NO git push without his explicit OK.
+- Nothing launched (queue EMPTY, no small pending arm named in PLAN that is affordable). Open question for him: whether the 100M checkpoint should be trained on the needle-QA format at all (a format/SFT gap) or whether the recall line waits for the Part-1 release.
