@@ -19005,3 +19005,36 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - ONE piece of work (CPU-only, nice 19 ionice c3, read-only on raw eval logs): wrote lens/scripts/interpctrl_final_verdict.py -> lens/runs/INTERPCTRL-FINAL-VERDICT.txt. It re-grades interpctrl_final_arith.txt line-by-line (note: the `== group: exact k/n` line CLOSES its block), cross-checks INTERPCTRL-FINAL-ARITH.json, parses the gate/probe VERDICT lines, and scores the pre-registered bets in INTERPCTRL-PREDICTIONS.txt.
 - Result: final.pt step 4000 -> table20 9/14, interp 4/10, extrap 2/10; eval_speech stop 5/5 loops 0/5; probe_chat stop 16/16 loops 0/16. Interp hits: 3+13, 4+14, 7+17, 4x14. Bets: P1 (interp >= 8/10) FAIL (4/10), P2 (table20 >= 6/14) PASS, P3 (extrap <= 2/10) PASS (2/10), P4 (stop >= 4/5, loops <= 1/5) PASS. Falsifier (interp <= 2/10 -> capacity failure) NOT FIRED. So the withheld pairs are partially learnable (0/10 -> 4/10) but below my own P1 bet: "coverage gap, not capacity ceiling" holds in direction only. problems: 0.
 - Public page: STATUS.md gets the interpctrl final paragraph with the prediction verdict + source files (numbers already in README line 33 from the 21:25 commit, unchanged). Local commit only, no push (standing rule 2026-12-14). Nothing launched: GPU free but queue empty and no new pre-registered arm exists; next direction is Yahya's decision -> conservative default = no training.
+
+## 2026-12-31 09:0x IST - wake (timer): interpctrl2 training healthy (step 2475/20000), launch logged
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game running (sober/RobloxPlayer/cs2 none). Mail: 42 unread -> 10 shown, all automated (Google/YouTube/Play); no human question.
+- INTERPCTRL2 running: PID 162535 train_pool.py (parent 162494 gs_run.sh), started 08:44, elapsed 16:32, RSS 1.7 GB, nice 19 ionice 3. Log lens/runs/interpctrl2_run.log: "loaded final.pt", BASELINE held-out chat CE 3.1617, now step 2475/20000 (~0.39 s/step -> ~1.7 h to final step). GPU 21%, 3584 MiB (under 5 GB cap).
+- Checkpoints in lens/runs/roll-INTERPCTRL2-100M: best.pt 401,458,733 B (08:46), latest.pt 802,940,875 B (08:59), xray_live.jsonl 9,592 B. Script probes BOTH best.pt and final.pt (run_interpctrl2.sh lines ~30-43), so the best.pt-by-val-CE confound from the first interpctrl arm cannot recur silently.
+- Note: the 08:44 launch was committed (64fd8e6) but its AUTOPILOT-LOG entry was missing; recorded here now, nothing relaunched.
+- Public page: no change (no finished number this wake). Nothing new launched; queue head is the running interpctrl2 (marker lens/runs/INTERPCTRL2-DONE absent).
+
+## 2026-12-31 09:2x - interpctrl2 alive and healthy (the trigger's pid was stale)
+- The wake reported the interpctrl2 trainer gone (no INTERPCTRL2-DONE, pid 1897 dead). Verified by ps:
+  it is ALIVE as pid 162535 (train_pool.py under gs_run.sh 162494 / run_interpctrl2.sh 162496, started 08:44).
+- State read from lens/runs/interpctrl2_run.log: last line `[pool-sft] step 4100 | chat | ce 0.9118 | tok 1.737M | 2008s`
+  -> 0.490 s/step, 11,900 steps left of 16,000 = ~97 min. latest.pt (802,940,875 B, step 4000, AdamW moments +
+  RNG) written 09:16; val CE at step 3999 = 3.2247, best 3.1620 (from the 4000-step starting point).
+  Checkpoints every CK_EVERY steps, so the 2h rule is safe.
+- Game check: sober running (bwrap sober --) => no GPU work and no relaunch started by me; the driver's own
+  item is already running so nothing to queue. GPU 4.12 GB used, inside the 5 GB cap.
+- Mail: gn_mail.py unread = 42 unread, all automated (Google/YouTube/GitHub/HuggingFace). No human question.
+- Nothing broken, nothing changed on disk except this entry.
+
+## 2026-12-31 09:34 IST - interpctrl2 healthy at step 4875/20000; sober running so CPU-only wake
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Game check: sober (bwrap sober --) RUNNING -> no GPU work launched.
+- Trainer ALIVE despite trigger pid: pid 162535 train_pool.py (gs_run 162494 / run_interpctrl2.sh 162496), elapsed 46:35, RSS 1.7 GB, 32% CPU one core. nvidia-smi 29%, 3742 MiB (under 5 GB cap).
+- Log lens/runs/interpctrl2_run.log tail: step 4875/20000, chat ce 0.5771, tok 2.051M, 2763s. Rate: 875 steps in 2763s = 3.16 s/step -> ~15,125 steps left = ~13.3 h. Checkpoints fresh: latest.pt 802,940,875 B written 09:29, best.pt 401,458,733 B (08:46), xray_live.jsonl 20,251 B (09:29). 2h checkpoint rule safe.
+- Queue: interpctrl2 is the head and is running; marker lens/runs/INTERPCTRL2-DONE absent. INTERPCTRL2-PREDICTIONS.txt intact (P1 interp>=8/10 at final.pt is the bet).
+- Mail: 42 unread, automated only (Google/YouTube). Nothing broken, nothing new launched, public page unchanged.
+
+## 2026-12-31 09:46 IST - interpctrl2 healthy at step 5825/20000; pre-built the grader for its pre-registered bets (CPU-only, sober running)
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent. Game check: sober (bwrap sober --, pid 274801) RUNNING 38 min -> no GPU work, CPU-only wake.
+- Trainer ALIVE: pid 162494 gs_run.sh / 162496 run_interpctrl2.sh, elapsed 1:01. Log lens/runs/interpctrl2_run.log: step 5825, chat ce 0.7460, tok 2.399M, 3653s -> 0.63 s/step; 10,175 steps left of 16,000 = ~1.8 h. latest.pt 802,940,875 B (09:44), best.pt 401,458,733 B (08:46), xray_live.jsonl 24,516 B (23 snapshots, steps 249..5749).
+- Val trajectory from xray_live.jsonl (23 snapshots, step 249..5749): min 3.1620 (step 249, starting point), max 3.2247 (step 3999), mean 3.1947, latest 3.2143 (step 5749); starting baseline 3.1617 -> still +0.0526 above baseline after 5,750 steps. dead_feats 0 in all 23 snapshots (active_frac 1.0). Not a verdict - scrutiny for the final read.
+- ONE piece of work: wrote lens/scripts/interpctrl2_verdict.py (new file, nothing overwritten; CPU-only, not launched). It re-grades interpctrl2_{best,final}_arith.txt line-by-line against INTERPCTRL2-{BEST,FINAL}-ARITH.json, reuses the anscov2_final_compare.py probe-exact parser (11 FACTS) and eval_speech VERDICT regex, and scores P1..P5 + the falsifier from INTERPCTRL2-PREDICTIONS.txt into lens/runs/INTERPCTRL2-VERDICT.txt. Parser self-test on the v1 interpctrl final files reproduced the known v1 verdict exactly: table20 9/14, interp 4/10, extrap 2/10, speech 5/5 loops 0/5, probe exact 7, problems 0. So grading is ready before results land and cannot be improvised.
+- Mail: 42 unread, automated only (Google ToS/YouTube/Play); no human question. Public page: no change (no finished number this wake). Script committed locally only; no push (standing rule 2026-12-14).
