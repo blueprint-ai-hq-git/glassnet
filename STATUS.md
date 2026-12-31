@@ -11978,3 +11978,13 @@ Re-measured at step 1299 (`lens/runs/MOE-V3B08A-FLAT-DIAG.txt`, regenerated this
 ### 2026-12-31 19:46 - why MOE-V3 b08 is flat: fp16 SGD rounds every update to zero
 
 `lens/runs/MOE-V3B08A-FP16-DIAG.txt` (CPU test, `lens/scripts/diag_fp16_sgd_stagnation.py`): the resident path stores **all** parameters in fp16 and `torch.optim.SGD` adds the update in place in fp16, so any step smaller than half a 16-bit ULP is discarded. With lr **1e-4**, the fraction of weights that actually change per step is **0.0000** at grad std 1e-4 and 1e-5, **0.0031** at grad std 1e-3, and **0.0317** at grad std 1e-2. At lr **3e-2** it is **0.6136** and **0.9548** for grad std 1e-3 and 1e-2. The offload path avoids this with fp32 masters plus stochastic rounding; the resident path has neither. Restart script prepared (not launched: game session holds the GPU): `part2/scripts/restart_moe_v3_b08_highlr.sh` - graceful stop, copy `latest.pt` into `roll-MOE-V3B08-A2`, resume at lr 3e-2.
+
+### 2026-12-31 20:16 - MOE-V3 b08 arm A2 restarted at lr 3e-2: loss moves below uniform for the first time
+
+Consequence of the fp16-SGD diagnosis: the flat `roll-MOE-V3B08-A` arm (lr 1e-4) was stopped gracefully and `part2/scripts/restart_moe_v3_b08_highlr.sh` resumed from its `latest.pt` (1,605,913,611 B, copied into a fresh `roll-MOE-V3B08-A2`, original untouched) at **lr 0.03** for 15,000 steps (`part2/runs/moe_v3_b08_a2_train.log`; launch log `part2/runs/moe_v3_b08_a2_launch.log`):
+
+- resumed at **step 3807**, best val_ce carried over 8.8614
+- train cross-entropy **8.8208 at step 3807 -> 8.6288 at step 3825** - the first training CE **below** the uniform baseline ln(5656) = **8.6405**
+- ~2,460 tok/s, VRAM 3.03 GiB, checkpoint every 250 steps
+
+The fp16-SGD test (`lens/runs/MOE-V3B08A-FP16-DIAG.txt`) predicted exactly this: at lr 1e-4 almost no weight moves, at lr 3e-2 61-95 % do. More steps needed before any claim about final loss.
