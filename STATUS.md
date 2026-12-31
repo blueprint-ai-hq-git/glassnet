@@ -11837,3 +11837,16 @@ returned rc=0 (`lens/runs/INTERPCTRL2-DONE`); raw logs `lens/runs/interpctrl2_fi
 `lens/runs/INTERPCTRL2-FINAL-ARITH.json`. More visits per row bought +1/10 over the 4,000-step arm
 (4/10 -> 5/10) at the cost of lower held-out chat CE (best 3.1620, final VAL 3.2363), so the withheld pairs
 stay mostly unlearned at this size and the capacity reading comes back in a weaker form.
+
+Fact-block arm (`lens/scripts/run_dist1.sh`, verdict re-graded from the raw logs by `lens/scripts/dist1_verdict.py`,
+`lens/runs/DIST1-VERDICT.txt`): the 35,563-row interpctrl pool plus 1,438 new curated short-fact rows (37,001 rows
+total, `data/poolDIST`), 16,000 steps from `roll-INTERPCTRL2-100M/final.pt` (so only the 1,438 new rows changed).
+At `final.pt`: table20 13/14, interp 6/10, probe_all 10/11 and probe_clean 5/5 (probe_clean = the 5 checkable of the
+7 questions the new rows never touched), speech stop 5/5 loops 0/5; best.pt (step 6749) gave table20 12/14, interp
+6/10, extrap 2/10, probe_all 10/11. Held-out chat CE: best 3.1977 (beats the 3.2363 start by 0.0386, the first arm
+here to beat its own start), final 3.3139. Of the 7 pre-registered bets in `lens/runs/DIST1-PREDICTIONS.txt` six
+PASS (P1 probe_all 10/11, P2 probe_clean 5/5, P3 table20 >= 12/14, P4 interp >= 5/10, P5 speech, P7 4/4 of the
+answers that were wrong at start) and P6 FAILS (final chat CE must be <= 3.30, measured 3.3139). The falsifier
+(probe_all < 9/11 or best CE > 3.2363) did NOT fire. So the fact rows do not dilute the model overall and fix
+4 answers that were wrong at start, but they cost held-out chat CE at the final step - the shipped checkpoint of
+this arm is best.pt, not final.pt.
