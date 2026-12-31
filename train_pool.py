@@ -39,7 +39,9 @@ TRACK_OF = {"smol-magpie-ultra": "chat", "oasst2": "chat",
             "openmathinstruct": "math", "magicoder": "code", "apps": "code",
             "opencodeinstruct": "code", "cosmopedia": "book", "gutenberg": "book",
             # base pool augmented with fresh short direct answers (build_shortbase_pool.py, 2026-12-26)
-            "short-direct": "chat"}
+            "short-direct": "chat",
+            # PART 2 private scratchpad arithmetic (part2/gen_scratch.py, own generator)
+            "scratch-add": "math", "scratch-sub": "math", "scratch-mul": "math"}
 # POOL_CHUNKS (2026-12-27): how many 512-token chunks per optimizer step (was hardcoded 2).
 CHUNKS_PER_STEP = int(os.environ.get("POOL_CHUNKS", "2"))
 VAL_EVERY, CK_EVERY = 250, 250
