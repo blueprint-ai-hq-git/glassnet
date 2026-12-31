@@ -79,6 +79,17 @@ python glassnet_chat.py --ckpt glassnet-100m-chat.pt --size 100M --temp 0 --xray
 
 Inside the chat loop: `/explain` runs the causal explanation for the last question, `/xray` runs the read-only X-ray probe, `/stats` prints bank byte accounting (`1,024 B/token`), `/save` saves the transcript + latent bank, `/new` clears the stream, and `/quit` exits.
 
+Two behaviour notes for this 100M checkpoint (both measured, 2027-01-01, `part2/chat_diag.py`):
+- **It is single-turn.** In one shared stream the answers drift after a few turns, so the default is
+  a *fresh bank per question*; pass `--multi` if you want the history kept.
+- **Wording matters.** `What is 2 + 2?` → `It is 4.` but `what is 2+2` → `2+4` and `what is 2+2 man!`
+  echoes the question. The chat loop therefore normalises common typing to the trained template
+  (`what is 2+2 man!` → `What is 2 + 2?`) and prints `(sent as: ...)` so nothing is hidden;
+  `--no-clean` sends your text exactly as typed.
+- **No recall across turns** (measured 0/10 on a 100k-token haystack): `What was my question
+  again?` gets a generic answer. `--ctx 1000000` allocates the 1M-token bank (1.02 GB RAM); it
+  stores the history at 1,024 B/token, the model just does not read far back yet.
+
 Run `explain()` standalone on CPU (no GPU required):
 
 ```bash

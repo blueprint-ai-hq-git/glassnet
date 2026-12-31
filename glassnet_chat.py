@@ -60,6 +60,41 @@ def wrap_user(text):
     return "<user> " + text + "\n<assistant>"
 
 
+# 2027-01-01: the 100M chat model was trained on the template "What is 47 + 89?" (spaces around
+# the operator, capital W). Measured in part2/chat_diag.py: "What is 2 + 2?" -> "It is 4." but
+# "what is 2+2 man!" -> echoes the question, "what is 2+2" -> "2+4". This normaliser maps common
+# typing to the trained template so the user is not fighting the phrasing. --no-clean turns it
+# off. It never changes a number or an operator, only spacing / capitalisation / filler words.
+import re as _re
+
+_FILLER = ("man", "bro", "buddy", "dude", "please", "pls", "plz", "yaar", "bhai", "lol")
+_ARITH = _re.compile(
+    r"^(?:what\s*(?:is|'s)|whats|calculate|compute|how\s+much\s+is)?\s*"
+    r"(-?\d+)\s*(\+|-|x|\*|plus|minus|times|multiplied\s+by)\s*(-?\d+)$")
+
+
+def clean_user(text):
+    t = " ".join(text.strip().split())
+    tl = t.lower().rstrip("!?., ").strip()
+    words = tl.split()
+    while words and words[-1] in _FILLER:
+        words.pop()
+    tl = " ".join(words)
+    m = _ARITH.match(tl)
+    if m:
+        op = {"plus": "+", "minus": "-", "times": "x", "*": "x",
+              "multiplied by": "x"}.get(m.group(2), m.group(2))
+        return "What is %s %s %s?" % (m.group(1), op, m.group(3))
+    for lead in ("whats ", "what's "):
+        if tl.startswith(lead):
+            tl = "what is " + tl[len(lead):]
+    if tl.startswith(("what is", "what was", "where is", "who is", "when is", "how many", "how much")):
+        return tl[0].upper() + tl[1:] + "?"
+    if t.endswith("?"):
+        return tl[0].upper() + tl[1:] + "?"
+    return t
+
+
 class SiglipVisionProjector(VisionProjector):
     """Real vision adapter: SigLIP-B/16 (LOCAL, Apache-2.0, encoders/siglip-b16).
     image -> patch embeddings (n=256 patches, d=768) -> linear to 512-d fp16 latents."""
@@ -145,6 +180,11 @@ def main():
     ap.add_argument("--ctx", type=int, default=100_000,
                     help="context bank capacity in tokens (1,024 B/token -> a 1,000,000-token "
                          "window costs 1.02 GB RAM); e.g. --ctx 1000000")
+    ap.add_argument("--multi", action="store_true",
+                    help="keep the conversation in one stream (multi-turn drifts at 100M: "
+                         "measured 2027-01-01). Default: one fresh stream per question")
+    ap.add_argument("--no-clean", action="store_true",
+                    help="send the text exactly as typed (no template normaliser)")
     a = ap.parse_args()
     DEC["temperature"] = float(a.temp)
     DEC["rep_penalty"] = float(a.rep)
@@ -222,6 +262,19 @@ def main():
             continue
         turn += 1
         last_user = user
+        if a.no_clean is False:
+            cleaned = clean_user(user)
+            if cleaned != user:
+                print("   (sent as: %s)" % cleaned)
+            user = cleaned
+        if not a.multi and s.n > 0:
+            # 2027-01-01: the 100M model is single-turn (measured drift in a shared stream);
+            # default is a fresh bank per question. --multi keeps the history.
+            del s
+            gc.collect()
+            torch.cuda.empty_cache()
+            s = GlassNetStream(m, capacity=a.ctx, gpu_keep=GPU_KEEP_TOKENS)
+            turn = 1
         # 2026-12-31: training's multi-turn rows are "<eos>\n<user>" (42,481 rows of poolBIG).
         # With no separator after the previous <eos> the model kept repeating the first answer
         # ("It is 4." for every question).
