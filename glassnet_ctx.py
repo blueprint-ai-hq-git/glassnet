@@ -470,6 +470,10 @@ class GlassNetStream:
         self.n += n
         return n
 
+    @torch.no_grad()          # 2026-12-31: ingest built an autograd graph per 512-token chunk and
+                              # never freed it -> RSS grew ~185 MB per 512 tokens (+1050 MB for
+                              # 2,048 tokens measured; latent bank grew 2.10 MB). no_grad keeps the
+                              # 1,024 B/token law honest.
     def ingest(self, ids, verbose_every=200000):
         m = self.m
         CH = 512
