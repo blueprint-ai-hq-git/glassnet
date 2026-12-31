@@ -28,9 +28,11 @@ Built from scratch in NumPy - own tensors, own backward pass, own optimiser, own
 ## Names re-measured on the published checkpoint (2026-12-31)
 
 - **The old 5,165-of-49,152 named figure does not hold on the published checkpoint and is superseded.** It was measured on `roll-BIG2-100M/best.pt` (top-k=1024, 80 windows = 10k tokens, `CTX-FEATURE-CONTEXT.json`). Re-run on `roll-ANSCOVK2048-100M/best.pt` (top-k=2048) with **2,000 windows = 256k tokens** (`name_features_lift_big.py`, a streaming rewrite — the in-memory version was OOM-killed at 16.8 GB):
-  - read the feature among the model's own top-2048: **999 named, 987 stable, 366 with lift>=5 (2.0 % of 49,152)**
-  - read the feature only among the **top-64 strongest** of the token: **19,692 named, 18,853 stable, 17,624 with lift>=5 (40.1 %)**
-  - merged table `explain()` loads (`CTX-FEATURE-NAMES-MERGED.json`): **19,768 of 49,152 (40.2 %) named**; the rest print `unnamed`.
+  - read the feature among the model's own top-2048: **999 named, 987 stable (2.0 % of 49,152)**
+  - read it only among the **top-64 strongest** of the token: **19,692 named, 18,853 stable (40.1 %)**
+  - among the **top-16 strongest**: **30,222 named, 25,507 stable (61.5 %)**
+  - among the **top-8 strongest**: **32,675 named, 25,251 stable (66.5 %)**
+  - merged table `explain()` loads (`CTX-FEATURE-NAMES-MERGED.json`, sharpest name wins): **37,536 of 49,152 (76.4 %) named**; the rest print `unnamed`.
   - control: 80 windows / minfires 30 on the same checkpoint gives 903 named -> the gap is the checkpoint + top-k setting, not the code. Evidence: `lens/runs/NAMES-COVERAGE-20261231.md`.
 
 ## Latest measured results (2026-12-30)
