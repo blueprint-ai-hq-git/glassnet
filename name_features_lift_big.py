@@ -35,12 +35,12 @@ from glassnet_ctx import GlassNetCtx
 V = 5656
 
 
-def load_rows(n_rows=400):
+def load_rows(n_rows=400, srcs=("smol-magpie-ultra", "oasst2")):
     rows = []
     with open("data/pool10M/pool.jsonl", encoding="utf-8") as f:
         for line in f:
             o = json.loads(line)
-            if o.get("src") in ("smol-magpie-ultra", "oasst2"):
+            if o.get("src") in srcs:
                 rows.append(o["text"])
                 if len(rows) >= n_rows:
                     break
@@ -61,6 +61,9 @@ def main():
     ap.add_argument("--shift", type=int, default=0, choices=[-1, 0, 1],
                     help="name the feature by the token at position+shift (-1 prev, +1 next)")
     ap.add_argument("--tag", default="", help="suffix for the output file names")
+    ap.add_argument("--srcs", default="smol-magpie-ultra,oasst2",
+                    help="comma list of pool10M sources for the naming corpus")
+    ap.add_argument("--nrows", type=int, default=400)
     ap.add_argument("--out", default="lens/runs/CTX-FEATURE-LIFT-BIG.json")
     ap.add_argument("--out_all", default="lens/runs/CTX-FEATURE-NAMES-BIG.json")
     a = ap.parse_args()
@@ -77,7 +80,7 @@ def main():
           % (dev, L, n_feat, a.nwin, a.win, a.minfires), flush=True)
 
     ids_all = []
-    for r in load_rows(400):
+    for r in load_rows(a.nrows, tuple(s.strip() for s in a.srcs.split(","))):
         ids_all += tok.encode(r, add_bos=False) + [2]
     ids_all = np.asarray(ids_all, dtype=np.int64)
     starts = np.linspace(0, len(ids_all) - a.win - 1, a.nwin).astype(int)
