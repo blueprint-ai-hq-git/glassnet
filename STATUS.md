@@ -11900,3 +11900,18 @@ So the haystack numbers cannot be read as a distance effect: the checkpoint does
 needle questions in this format even when the needle is immediately available, and the instrument is
 at floor. What still stands from the haystack runs is the ingest rate (1,317 tok/s at 100k, 709 tok/s
 at 32k), the 1,024 B/token memory law, and the O(N^2) ingest cost.
+
+### 2026-12-31 16:40 — the 0/10 is not the prompt frame: three frames, 0/15 exact and 0/15 loose
+
+Format control on the same shipped `roll-DIST2-100M/final.pt` (`lens/scripts/eval_dist2_formctl.py`,
+`lens/runs/DIST2-FORMCTL.{json,txt}`, predictions in `lens/runs/DIST2-FORMCTL-PREDICT.txt`): 800-token
+corpus filler, then one frame with the same 5 needles, `max_new=30`:
+- `copy` ("Repeat this exactly: VALUE." -> echo -> "What did I just ask you to repeat?"): **0/5**, all five
+  replies empty;
+- `statement` ("The answer is VALUE." -> "Noted." -> "What is the answer?"): **0/5**, generic text;
+- `needle` (the original control frame, as a harness check): **0/5**, generic text.
+Loose key-token scoring (`512`, `17`, `quicksilver`, ...) is also **0/15**. So the failure is not the
+"remember this for later" wording: the checkpoint cannot read a value back out of its own context in
+any of the three frames. Side observation from run 1 (same script, no filler): a 15-40-token prefix
+made the model emit nothing at all on 15/15 probes, so the model needs a few hundred tokens before
+it says anything coherent.
