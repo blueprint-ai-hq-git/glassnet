@@ -12081,3 +12081,12 @@ Re-ran the read-only projection check on the new VAL rows (`lens/scripts/check_m
 - descriptive only (not the pre-registered test): a fit over just the last 6 VAL rows (11899..12399) gives slope -0.000168/step -> 5.01 @14999
 - progress: step 12450/15000, 1.166 s/step over the last 2000 steps -> 2549 left, ETA ~23:51 IST; VRAM 2.84 GiB (peak 3.210); ckpt best.pt 23:00:53 (1,605,912,275 bytes), latest.pt 22:58:00
 - read: the arm keeps improving but slower than the 22:33 line; the pre-registered verdict is scored only on the final VAL line at 14999 (4.8-4.9 right, >= 5.2 slope decelerating). Nothing launched or killed; queue EMPTY; no game process; mail only automated notices.
+
+### 2026-12-31 23:17 - A2 best val_ce 5.3644 @13199; pre-registered line now +0.180 behind (z +6.78)
+
+Re-ran the read-only projection check (`lens/scripts/check_moe_v3_a2_projection.py` -> `lens/runs/MOE-V3B08A2-PROJECTION-CHECK.txt`, exit 0; sources `part2/runs/moe_v3_b08_a2_train.log`, `lens/runs/roll-MOE-V3B08-A2/latest.pt`). Line still rebuilt from the 10099..10799 fit only, never refitted.
+
+- latest VAL_ce **5.3644 @13199** (new best, -0.0806 from 5.4450 @12399); 24 VAL rows since the fit window
+- residual vs the pre-registered 4.82 @14999 line: **+0.1804 @13199 (z +6.78)**; mean residual +0.0944 over 24 rows, mean z +3.55, max z +6.78; latest VAL still 0.5492 above the line
+- progress: step 13225/15000, 1.137 s/step over the last 2000 steps -> 1774 left, ETA ~23:50 IST; VRAM 2.86 GiB (peak 3.210); ckpt best.pt 23:16 (1,605,912,275 bytes), latest.pt 23:12 (1,605,913,611 bytes); 0 nan lines
+- read: the residual has grown monotonically for the last 8 rows (z +3.15 -> +6.78), so the arm is clearly beating the flat-slope projection's optimism; 5.3644 already sits above the 5.2 'decelerating' bar and the final verdict is scored only at step 14999. Nothing launched or killed; queue EMPTY; mail only automated notices.
