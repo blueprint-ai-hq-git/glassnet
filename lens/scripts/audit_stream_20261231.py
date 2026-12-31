@@ -3,7 +3,7 @@
 Strictly CPU (CUDA_VISIBLE_DEVICES="") because another training run occupies the GPU."""
 import os
 os.environ["CUDA_VISIBLE_DEVICES"] = ""
-os.environ.setdefault("GLASSNET_TOPK", "2048")
+os.environ.pop("GLASSNET_TOPK", None)
 
 import math
 import sys
@@ -351,7 +351,9 @@ def test_5_real_100m_cpu():
     t0 = time.time()
     ck = torch.load(os.path.join(REPO, "lens", "runs", "roll-ANSCOVK2048-100M", "best.pt"),
                     map_location="cpu", weights_only=False)
+    os.environ["GLASSNET_TOPK"] = "2048"
     m = GlassNetCtx(5656, "100M")
+    os.environ.pop("GLASSNET_TOPK", None)
     m.load_state_dict(ck["state_dict"])
     m.eval()
     del ck

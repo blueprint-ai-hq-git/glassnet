@@ -407,38 +407,49 @@ class GlassNetStream:
         q = q.view(B, T, N_HEADS, blk.hd_l).transpose(1, 2)
         k = k.view(B, T, N_HEADS, blk.hd_l).transpose(1, 2)
         v = v.view(B, T, N_HEADS, blk.hd_l).transpose(1, 2)
-        for j in range(T):
-            p = (pos0 + j) % WINDOW
-            self.kbuf[li][p] = k[0, :, j].float()
-            self.vbuf[li][p] = v[0, :, j].float()
         # ---- TILED query blocks vs the ring window (cross-chunk keys preserved) ----
-        # keys for q-tile [t0,t1): absolute [max(0,pos0+t0-W), pos0+t1) read from the ring buffer.
-        # Peak scores: TILE x (TILE+W) instead of T x (T+W). W = 1024 -> <= 512x1536 per tile.
+        # 2026-12-31 (audit D1): the ring is READ FIRST and WRITTEN AFTER, and the key range
+        # starts at (pos0 + t0 - WINDOW + 1), so no position is ever read twice. Before: the
+        # ring was overwritten with the new chunk BEFORE attention (causal leak for T>1 that
+        # crosses the window: measured 2.48e-2 in ingest(200)+prompt(60)) and the key range
+        # had length WINDOW+1 (token pos0 counted twice at T=1, pos0>=WINDOW: dlogit 1.44e-2).
         TILE = 512
         outs = []
         for t0 in range(0, T, TILE):
             t1 = min(t0 + TILE, T)
-            k0_abs = max(0, pos0 + t0 - WINDOW)
+            k0_abs = max(0, pos0 + t0 - WINDOW + 1)
             wpos = torch.arange(k0_abs, pos0 + t1, device=self.dev)
-            slots = wpos % WINDOW
-            kk = self.kbuf[li][slots].float()                          # (K,H,hd) already rotated
-            vv = self.vbuf[li][slots].float()
+            n_prev = int((wpos < pos0).sum())
+            kk = torch.empty(wpos.numel(), N_HEADS, blk.hd_l, device=self.dev, dtype=torch.float32)
+            vv = torch.empty_like(kk)
+            if n_prev:
+                prev_slots = wpos[:n_prev] % WINDOW
+                kk[:n_prev] = self.kbuf[li][prev_slots].float()      # old tokens, already rotated
+                vv[:n_prev] = self.vbuf[li][prev_slots].float()
+            kk[n_prev:] = k[0, :, :t1].permute(1, 0, 2).float()      # this chunk (t1, H, hd)
+            vv[n_prev:] = v[0, :, :t1].permute(1, 0, 2).float()
             q_blk = q[:, :, t0:t1].float()
             sc = q_blk @ kk.permute(1, 2, 0).unsqueeze(0) / math.sqrt(blk.hd_l)  # (1,H,tile,K)
-            valid = (wpos[None, :] <= (pos0 + torch.arange(t0, t1, device=self.dev))[:, None])
+            qpos = pos0 + torch.arange(t0, t1, device=self.dev)
+            valid = (wpos[None, :] <= qpos[:, None]) & ((qpos[:, None] - wpos[None, :]) < WINDOW)
             sc = sc.masked_fill(~valid[None, None], float("-inf"))
-            if ablate_heads is not None:
-                for t, heads in (ablate_heads or {}).items():
-                    if t0 <= t < t1:
-                        sc[:, list(heads), t - t0] = float("-inf")
             probs = torch.softmax(sc, -1)
             outs.append((probs @ vv.permute(1, 0, 2).unsqueeze(0)).transpose(1, 2)
                         .reshape(B, t1 - t0, d).to(h.dtype))
+        # commit this chunk to the ring AFTER the read (only the last WINDOW tokens can survive)
+        for j in range(max(0, T - WINDOW), T):
+            p = (pos0 + j) % WINDOW
+            self.kbuf[li][p] = k[0, :, j].float()
+            self.vbuf[li][p] = v[0, :, j].float()
         att = torch.cat(outs, dim=1)
-        if ablate_heads is not None:                                   # heads fully dead -> zero out
-            for t, heads in (ablate_heads or {}).items():
-                att[0, t] = 0.0
         a = blk.proj(att)
+        if ablate_heads is not None:
+            # 2026-12-31 (audit D4, 2nd pass): zero the ablated heads on `a` (AFTER the output
+            # projection), exactly like CtxBlock.forward:253-256 - zeroing `att` before proj
+            # still leaked through the mixed projection (diff 0.427).
+            for t, heads in (ablate_heads or {}).items():
+                for hh in heads:
+                    a[:, t, hh * blk.hd_l:(hh + 1) * blk.hd_l] = 0.0
         # 2026-12-31 FIX (same bug as n1 above): the caller does h = h + _run_local(...), so
         # this must return the whole block delta = attention + FFN, exactly like CtxBlock.forward.
         x1 = h + a
@@ -504,12 +515,14 @@ class GlassNetStream:
         n_after_prompt = pos0 + T
         for li in range(m.n_local, m.n_layers):
             blk = m.blocks[li]
-            h = blk(h, pos0, None, base=self.ntk_base, want_xray=want_xray,   # full state, not delta
-                    ablate_heads=ablate_heads if li == m.n_layers - 1 else None,
-                    ablate_slots=ablate_slots, bank_get=self._bank)[0]
+            # 2026-12-31 (audit D3): take the xray from THIS call. Before, the xray came from a
+            # second blk(h, ...) call on the already-updated h -> the xray described the block
+            # applied twice (delta_attn_norm 2.794 vs the true 2.804).
+            h, xr_blk = blk(h, pos0, None, base=self.ntk_base, want_xray=want_xray,
+                            ablate_heads=ablate_heads if li == m.n_layers - 1 else None,
+                            ablate_slots=ablate_slots, bank_get=self._bank)
             if want_xray:
-                xrays[li] = blk(h, pos0, None, base=self.ntk_base, want_xray=True,
-                                ablate_slots=ablate_slots, bank_get=self._bank)[1]
+                xrays[li] = xr_blk
         gen = []
         step = 0
         while step < max_new:
@@ -585,8 +598,9 @@ def stream_train_step(model, stream, chunk_ids, targets, loss_mask, opt=None,
         sc = sc.masked_fill(~keep[None, None], float("-inf"))
         if local_hide:
             hide_t = torch.as_tensor(sorted(local_hide), device=dev)
-            sc[:, :, :, hide_t] = float("-inf")
-            sc[:, :, hide_t, hide_t] = 0.0     # hidden keys still see THEMSELVES (no all-inf rows)
+            diag = sc[:, :, hide_t, hide_t].clone()      # 2026-12-31 (audit D5): keep the true
+            sc[:, :, :, hide_t] = float("-inf")          # self-logit q_t.k_t/sqrt(hd)
+            sc[:, :, hide_t, hide_t] = diag              # hidden keys still see THEMSELVES
         att = torch.softmax(sc, -1) @ v
         a = blk.proj(att.transpose(1, 2).reshape(1, T, m.d))
         x1 = h + a

@@ -123,9 +123,14 @@ def session_save(s, path, transcript):
 def session_load(m, path):
     import numpy as _np
     z = _np.load(path + ".npz")
-    s = GlassNetStream(m, capacity=z["lat_ram"].shape[0], gpu_keep=GPU_KEEP_TOKENS)
-    s.lat_ram[: len(z["lat_ram"])] = _np.asarray(z["lat_ram"], dtype=_np.float16)
+    # 2026-12-31 (audit D6): assigning a numpy array to a torch half tensor raised TypeError,
+    # and the GPU hot window (s.lat) was left all zeros -> _bank served zeros for every token.
+    arr = torch.from_numpy(_np.asarray(z["lat_ram"], dtype=_np.float16))
+    s = GlassNetStream(m, capacity=arr.shape[0], gpu_keep=GPU_KEEP_TOKENS)
+    s.lat_ram[: arr.shape[0]] = arr
     s.n = int(z["n"])
+    s.gpu_start = max(0, s.n - s.gpu_keep)
+    s.lat.copy_(s.lat_ram[s.gpu_start:s.gpu_start + s.gpu_keep].to(s.dev))
     return s, open(path + ".txt").read()
 
 
