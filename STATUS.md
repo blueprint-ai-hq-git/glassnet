@@ -11988,3 +11988,13 @@ Consequence of the fp16-SGD diagnosis: the flat `roll-MOE-V3B08-A` arm (lr 1e-4)
 - ~2,460 tok/s, VRAM 3.03 GiB, checkpoint every 250 steps
 
 The fp16-SGD test (`lens/runs/MOE-V3B08A-FP16-DIAG.txt`) predicted exactly this: at lr 1e-4 almost no weight moves, at lr 3e-2 61-95 % do. More steps needed before any claim about final loss.
+
+### 2026-12-31 20:31 - A2 health check at step 4499: val_ce 6.8918, no nan, routing narrowing
+
+Read-only audit of the running arm (`lens/scripts/diag_moe_v3_a2_trend.py` -> `lens/runs/MOE-V3B08A2-TREND.txt`, source log `part2/runs/moe_v3_b08_a2_train.log`):
+
+- val_ce **7.7914 at step 3899 -> 6.8918 at step 4499**, that is **-1.7487 below** the uniform baseline ln(5656) = 8.6405; per-100-step drops +0.6105, +0.0901, +0.1119, +0.0382, +0.0238, +0.0251 (still descending, flattening)
+- **0** nan/inf/error lines in the log; ~2,094 tok/s median, VRAM 2.31 GiB
+- X-ray over the same 600 steps: router_entropy 2.6532 -> 2.4443, gate_std 0.0693 -> 0.2332, **active experts per layer 6.90 -> 4.00 of 16**, mem_frac 0.565 -> 0.524
+
+The gate spread is separating specialists while experts-per-layer falls - routing is concentrating. Not a failure yet, and something to watch at the next checkpoint.
