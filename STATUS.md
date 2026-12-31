@@ -11998,3 +11998,13 @@ Read-only audit of the running arm (`lens/scripts/diag_moe_v3_a2_trend.py` -> `l
 - X-ray over the same 600 steps: router_entropy 2.6532 -> 2.4443, gate_std 0.0693 -> 0.2332, **active experts per layer 6.90 -> 4.00 of 16**, mem_frac 0.565 -> 0.524
 
 The gate spread is separating specialists while experts-per-layer falls - routing is concentrating. Not a failure yet, and something to watch at the next checkpoint.
+
+### 2026-12-31 20:46 - A2 at step 5275: val_ce 6.7782, routing collapse visible in the X-Ray
+
+Read-only audit while the game holds the GPU (`lens/scripts/diag_moe_v3_a2_xray.py` -> `lens/runs/MOE-V3B08A2-XRAY.txt`, sources `part2/runs/moe_v3_b08_a2_train.log` and `lens/runs/roll-MOE-V3B08-A2/xray.jsonl`):
+
+- val_ce **7.7914 at step 3899 -> 6.7782 at step 5199**, best 6.7565 at step 5099; **0** bad ce rows, ~2,149 tok/s median
+- per-checkpoint deltas since 4600 are noise-level (-0.0664, +0.0535, -0.0631, -0.0085, -0.0318, +0.0217) - the curve has plateaued around 6.76-6.88
+- X-Ray: **mean active experts per layer 6.90 -> 3.10 of 16**; L2 and L5 are 100 % memorize experts (mem_frac 1.000), L9 is 0 % memorize (0.000), and L0's latest hits put **43 of 46 token-slots on memorize experts** (42 of them on just expert 0 = 23 and expert 2 = 19), with 3 on generalize experts
+
+The loss is honest but the routing is collapsing to a handful of experts within 1,300 steps - the thing to watch next is whether the plateau at ~6.76 is the same phenomenon.
