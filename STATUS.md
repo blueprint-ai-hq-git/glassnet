@@ -11815,3 +11815,13 @@ always right, 9/11 flip with seed/checkpoint, 2/11 never right (capital of Franc
 Table20: 0/14 always right, 4/14 never right, 10/14 flip. Interp: 1/10 right in any arm (3 + 13 on seed 1
 final only), 9/10 never right. Moving best -> final within one seed flips 6/11 probe items on seed 1 (5 gained,
 1 lost) and 3/11 on seed 3, and 7/14 table20 items on seed 1 (all gained) vs 4/14 on seed 3 (all lost).
+
+Interpolation learnability control, re-graded from the raw probe log (`lens/scripts/interpctrl_final_verdict.py`,
+`lens/runs/INTERPCTRL-FINAL-VERDICT.txt`): on `roll-INTERPCTRL-100M/final.pt` (step 4000) table20 is 9/14,
+interp 4/10 (hits: 3+13, 4+14, 7+17, 4x14), extrap 2/10; speech stop 5/5 and loops 0/5, probe_chat stop 16/16
+and loops 0/16. Against the pre-registered bets in `lens/runs/INTERPCTRL-PREDICTIONS.txt`: P1 (interp >= 8/10)
+FAILED at 4/10, P2 (table20 >= 6/14) passed at 9/14, P3 (extrap <= 2/10) passed at 2/10, P4 (stop >= 4/5,
+loops <= 1/5) passed; the falsifier (interp <= 2/10 -> capacity failure) did not fire. So the 48 withheld pairs
+are partially learnable when trained (0/10 -> 4/10) but below my own pre-registered bar, and the
+"coverage gap, not capacity ceiling" reading holds in direction only. The eval log itself is
+`lens/runs/interpctrl_final_arith.txt` / `lens/runs/INTERPCTRL-FINAL-COMPARE.txt`.
