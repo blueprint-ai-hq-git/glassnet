@@ -11825,3 +11825,15 @@ loops <= 1/5) passed; the falsifier (interp <= 2/10 -> capacity failure) did not
 are partially learnable when trained (0/10 -> 4/10) but below my own pre-registered bar, and the
 "coverage gap, not capacity ceiling" reading holds in direction only. The eval log itself is
 `lens/runs/interpctrl_final_arith.txt` / `lens/runs/INTERPCTRL-FINAL-COMPARE.txt`.
+
+Interpolation control, second arm (`lens/scripts/interpctrl2_verdict.py`, `lens/runs/INTERPCTRL2-VERDICT.txt`):
+16,000 more steps on the same 35.5k-row control pool, from `roll-INTERPCTRL-100M/final.pt` to
+`roll-INTERPCTRL2-100M/final.pt` (step 16000), gives table20 12/14, interp 5/10 (hits: 3+13, 4+14, 6+16,
+7+17, 7x17), extrap 2/10; speech stop 5/5 and loops 0/5, probe_chat exact 9/11. Against the pre-registered
+bets in `lens/runs/INTERPCTRL2-PREDICTIONS.txt`: P1 (interp >= 8/10) FAILED at 5/10, P2 (table20 >= 6/14)
+passed at 12/14, P3 (probe >= 5/11) passed at 9/11, P4 (speech stop >= 4/5, loops <= 1/5) passed, P5 (extrap
+<= 2/10) passed; the falsifier (interp <= 5/10 -> coverage rows not the lever) FIRED. All seven eval steps
+returned rc=0 (`lens/runs/INTERPCTRL2-DONE`); raw logs `lens/runs/interpctrl2_final_arith.txt`,
+`lens/runs/INTERPCTRL2-FINAL-ARITH.json`. More visits per row bought +1/10 over the 4,000-step arm
+(4/10 -> 5/10) at the cost of lower held-out chat CE (best 3.1620, final VAL 3.2363), so the withheld pairs
+stay mostly unlearned at this size and the capacity reading comes back in a weaker form.
