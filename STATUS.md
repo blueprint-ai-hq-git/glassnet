@@ -11961,3 +11961,14 @@ yet proven: whether a needle-SFT on this checkpoint would close it.
 - Chat probe: 16/16 replies stop on EOS, 0/16 loops (`part2/runs/scratch_probe_final.log`); speech probe: 5/5 stop on EOS, 0/5 loops, 5/5 distinct first tokens (`part2/runs/scratch_speech_final.log`), with one visibly wrong answer (asked about dogs, answers "A dog is a mix of gases, mostly nitrogen and oxygen.").
 
 Caveat: 30 items, not held out from the training pool distribution; this measures that written-step arithmetic moves off zero, not generalisation.
+
+### 2026-12-31 19:20 - MOE-V3 b08 first run: loss is flat at (above) uniform after 550 steps
+
+`lens/runs/MOE-V3B08A-FLAT-DIAG.txt` (read from `part2/runs/moe_v3_b08_train.log` and `lens/runs/roll-MOE-V3B08-A/xray.jsonl`, values verified this run):
+
+- train cross-entropy: **8.7711 at step 0 -> 8.8672 at step 550**, slope **+0.000091 per step**; mean of first 10 log points 8.8110 vs last 10 8.8364
+- uniform baseline for this tokenizer, ln(5656) = **8.6405**, so the loss sits **+0.19 above uniform and rising**
+- validation cross-entropy **8.8632 (step 99) -> 8.8639 (step 499)**, drift **+0.0002 per 100 steps**, still **+0.2234 above uniform**
+- weights do move but the router does not: over steps 99 to 499 the sum of |change in gate_std| across the 10 layers is **0.000330**, router entropy changes by **0.0000**, and expert hit totals are identical (46 per layer) at every logged step
+
+Reading: with SGD at lr 1e-4 the 802.89M-parameter arm does not leave the uniform predictor in 550 steps (our other SGD trainers run lr 0.300). The arm was left running unmodified - own output directory, resumable - because the GPU was held by a game session; a restart from `latest.pt` at a higher lr is the next step.

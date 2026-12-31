@@ -19214,3 +19214,24 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Reading: 4 of the 5 exacts are x2/2-digit multiplications written step-by-step; step losses visible in the log (carry dropped: 98+97 -> 195 steps say 9+9=18 write 8... wrong digits). Not a held-out eval, 30 items only.
 - Public doc: appended the 18:45 entry to STATUS.md (numbers verified from the json/log files in this run). Local commit only - owner rule 2026-12-14: no git push without his explicit OK.
 - No launch (queue empty; game process on CPU).
+
+
+## 2026-12-31 19:05 IST wake (autopilot, timer): LAUNCHED the first real MoE v3 run (b08 resident arm A)
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent. Game check: pgrep -x sober/RobloxPlayer/cs2 EMPTY -> GPU free (nvidia-smi 323 MiB / 11 %). Queue EMPTY (QUEUE-STATUS 18:58), no trainer running. Mail 42 unread = Google/YouTube/Play automated only, nothing sent. Disk 36G free of 466G (93 %).
+- STATE: the other agent's 18:37 task (AGY-TASK-8) made the --resident path of train_moe_v3.py resumable (save_resident_ckpt at train_moe_v3.py:958, resume at :1211, atomic signalled save at :1378; no NotImplementedError left) and measured 2,027 tok/s / 3.2 GiB with --no-ckpt. AGY-TASK-8 says "Do NOT start a long run (Hermes owns the launch)".
+- ONE piece of work: wrote lens/runs/MOE-V3B08-A-PREDICT.txt (predictions first: P1 final CE 5.0-6.0, P2 eff 1,300-1,800 tok/s, P3 peak <= 4.0 GiB, P4 router entropy > 2.0 / mem_frac 0.2-0.8) then part2/scripts/run_moe_v3_b08.sh and launched it detached with lens/scripts/launch_detached.sh (tag moev3b08a, pid 3102425, python pid 3102428, nice 19 ionice c3 taskset -c 0,1 OMP 2). Not put on QUEUE-MACHINE.txt on purpose so the queue driver cannot launch a duplicate.
+- VERIFIED running: part2/runs/moe_v3_b08_train.log step 0 ce 8.7711, step 25 ce 8.8184 @ 2,404.8 tok/s, vram 3.023 GiB (peak 3.226); nvidia-smi 4,201 MiB / 99 %. Config: b08 802.89M total / 142.1M active, --resident --amp --no-ckpt --seq 512 --batch 4, 10,000 steps = 20.48M tokens, SGD lr 1e-4, seed 31, ck-every 250 (ckpts + xray in lens/runs/roll-MOE-V3B08-A), done marker part2/runs/MOE-V3B08A-DONE, runner out lens/runs/_tmp/moev3b08a.out. ETA ~3 h.
+- Default taken (he had not answered): lr left at the documented 1e-4 SGD (script docstring) rather than guessing a new lr; the run is revertible (own out dir, resumable, nothing deleted). Asked him once in the pulse whether to keep 1e-4 or restart higher.
+- No public doc changed (no finished number), no commit/push.
+
+## 2026-12-31 19:20 IST wake (autopilot, timer): MOE-V3 b08 arm is NOT learning - measured, flat at uniform
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent. Game: bwrap sober (Roblox) running on GPU; trainer pid 3102428 already on the card, nvidia-smi 96 % / 4844 MiB (trainer 3866 MiB alloc, peak 3.226 GiB). Queue EMPTY. Mail 42 unread = Google/YouTube/Play automated only, nothing sent.
+- Trainer alive and healthy in its own terms: part2/runs/moe_v3_b08_train.log now at step 550/10000, ~2000 tok/s, vram 3.03 GiB, ck-every 250 -> lens/runs/roll-MOE-V3B08-A/{best.pt,latest.pt,xray.jsonl}.
+- ONE piece of work (read-only CPU, nice 19 ionice 3): wrote lens/scripts/diag_moe_v3_b08_flat.py -> lens/runs/MOE-V3B08A-FLAT-DIAG.txt.
+  train ce: 23 points, step 0 ce 8.7711 -> step 550 ce 8.8672; linear slope +0.000091/step (+0.091 per 1000 steps); mean first 10 8.8110 -> last 10 8.8364.
+  uniform baseline ln(5656) = 8.6405 -> train ce is +0.19 ABOVE uniform and RISING.
+  val_ce: 8.8632 (s99) -> 8.8633 -> 8.8636 -> 8.8625 -> 8.8639 (s499); drift +0.0002 per 100 steps; val - ln(V) = +0.2234 (worse than uniform).
+  weights DO move: xray.jsonl 5 rows (s99..s499), sum |d gate_std| over 10 layers = 0.000330, router entropy change 0.0000 everywhere, expert_hits totals identical 46/46 each layer -> router is standing still.
+- Reading: lr 1e-4 SGD on an 802.89M model is a no-op at the 500-step scale. Our other SGD trainers run lr 0.300 (lens/runs/SENTSTATE-EP1-GRADE.md:59; lens/runs/PLANS.md:15573 "lr 0.300 x 0.85/epoch"); 1e-4 is ~3000x smaller. The 19:05 prediction P1 (final CE 5.0-6.0) is already falsified in shape (no movement at all).
+- Default taken (question from 19:05 still unanswered, conservative + revertible): did NOT kill or relaunch the arm while the game holds the GPU; the run keeps its own out dir and is resumable. Recommendation: restart from latest.pt with lr ~1e-2..1e-1 once the card is free.
+- No public doc change yet? -> STATUS.md appended with the measurement (numbers verified from MOE-V3B08A-FLAT-DIAG.txt this run). Local commit only (owner rule 2026-12-14: no push without OK). Nothing launched.
