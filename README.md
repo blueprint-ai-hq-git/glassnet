@@ -47,15 +47,35 @@
 ```bash
 git clone https://github.com/blueprint-ai-hq-git/glassnet
 cd glassnet
-pip install torch huggingface_hub
 
-# Download the 100M chat checkpoint (~383 MB)
+# 1) a Python environment that is allowed to install packages
+#    (on Ubuntu 24+ / Debian 12+ the system pip refuses: "externally-managed-environment", PEP 668)
+python3 -m venv .venv && . .venv/bin/activate
+pip install --index-url https://download.pytorch.org/whl/cpu torch   # CPU wheel, ~200 MB, enough for the 100M chat
+pip install huggingface_hub
+
+# 2) download the 100M chat checkpoint (~383 MB)
 hf download blueprint-ai-bot/glassnet-chat-100m --local-dir .
 
-# Run greedy chat (--temp 0 is required; default 0.7 babbles at 100M)
+# 3) run greedy chat (--temp 0 is required; default 0.7 babbles at 100M)
 export GLASSNET_TOPK=2048
 python glassnet_chat.py --ckpt glassnet-100m-chat.pt --size 100M --temp 0 --xray
+
+# 4) long context: the bank is 1,024 B/token, so a 1,000,000-token window costs 1.02 GB RAM
+python glassnet_chat.py --ckpt glassnet-100m-chat.pt --size 100M --temp 0 --xray --ctx 1000000
 ```
+
+**Troubleshooting the quickstart**
+- `error: externally-managed-environment` from `pip install torch` → the system Python is locked
+  (PEP 668). Use the `python3 -m venv` lines above, or `uv venv`, or activate an environment that
+  already has torch (`source ~/some-env/bin/activate`) and run from there.
+- `python3: No module named torch` → you are in the system Python, not the venv you created.
+- `GLASSNET_TOPK` unset → the model runs with its training default (different feature cap) and the
+  X-ray numbers will not match the table below. Always `export GLASSNET_TOPK=2048`.
+- No GPU → add `CUDA_VISIBLE_DEVICES=""` (CPU works, slower: ingest ~280 tok/s, one short answer
+  takes a few seconds).
+- The checkpoint file is 401,459,333 bytes (383 MiB); `hf download` shows the tokenizer file
+  `tokenizer.json` next to it.
 
 Inside the chat loop: `/explain` runs the causal explanation for the last question, `/xray` runs the read-only X-ray probe, `/stats` prints bank byte accounting (`1,024 B/token`), `/save` saves the transcript + latent bank, `/new` clears the stream, and `/quit` exits.
 

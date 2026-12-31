@@ -142,6 +142,9 @@ def main():
     ap.add_argument("--temp", type=float, default=DEC["temperature"],
                     help="sampling temperature; 0.0 = greedy (the 100M chat checkpoint needs 0)")
     ap.add_argument("--rep", type=float, default=DEC["rep_penalty"], help="repetition penalty")
+    ap.add_argument("--ctx", type=int, default=100_000,
+                    help="context bank capacity in tokens (1,024 B/token -> a 1,000,000-token "
+                         "window costs 1.02 GB RAM); e.g. --ctx 1000000")
     a = ap.parse_args()
     DEC["temperature"] = float(a.temp)
     DEC["rep_penalty"] = float(a.rep)
@@ -155,7 +158,7 @@ def main():
     m = GlassNetCtx(5656, a.size).to(DEV)
     m.load_state_dict(ck["state_dict"])
     m.eval()
-    s = GlassNetStream(m, capacity=100_000, gpu_keep=GPU_KEEP_TOKENS)
+    s = GlassNetStream(m, capacity=a.ctx, gpu_keep=GPU_KEEP_TOKENS)
     print("glassnet_chat | %s (%s) | bank 1,024 B/token | hot window %d tok | /quit to exit"
           % (a.size, name, s.gpu_keep))
     turn = 0
@@ -173,7 +176,7 @@ def main():
             del s
             gc.collect()
             torch.cuda.empty_cache()
-            s = GlassNetStream(m, capacity=100_000, gpu_keep=GPU_KEEP_TOKENS)
+            s = GlassNetStream(m, capacity=a.ctx, gpu_keep=GPU_KEEP_TOKENS)
             print("(fresh stream - bank cleared)")
             continue
         if user == "/stats":
