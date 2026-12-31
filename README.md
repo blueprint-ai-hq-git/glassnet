@@ -823,6 +823,48 @@ an exact explanation of a weak answer is still a weak answer.
 **Read the number that means something.** `activation x weight` is the honest figure. `activation` alone is not: in this trimmed checkpoint about one
 loud concept in six contributes nothing, because its wire to that word was one of the ones cut (`STATUS.md`, 0.48% dense against 18.1% trimmed).
 
+## Talk to the 100M chat model (published checkpoint)
+
+The readable 100M chat checkpoint is on Hugging Face:
+[blueprint-ai-bot/glassnet-chat-100m](https://huggingface.co/blueprint-ai-bot/glassnet-chat-100m)
+(`roll-ANSCOVK2048-100M/best.pt`, step 17,749, held-out chat CE 3.11020).
+
+```bash
+git clone https://github.com/blueprint-ai-hq-git/glassnet && cd glassnet
+pip install torch huggingface_hub
+hf download blueprint-ai-bot/glassnet-chat-100m --local-dir .
+export GLASSNET_TOPK=2048          # this checkpoint was trained with top-k 2048
+python glassnet_chat.py --size 100M --ckpt glassnet-100m-chat.pt --temp 0
+```
+
+Real answers from the checkpoint (greedy, one question per fresh stream - the same answers
+`probe_chat.py` records: 7 of the 16 probe questions exact, stopping 5/5):
+
+| question | answer |
+|---|---|
+| What is 2 + 2? | It is 4. |
+| What do bees make? | Honey. |
+| What colour is the sky? | Blue. |
+| Who wrote Romeo and Juliet? | Shakespeare. |
+| How many days are in a week? | Seven. |
+| What is the capital of Japan? | The capital of Japanese is Buenos Aires. (wrong - measured, not hidden) |
+
+Two things that are load-bearing for anyone trying it:
+
+- **`--temp 0`.** The chat loop's default decoding is `temperature 0.7` + repetition penalty
+  1.15; a 100M model babbles under it. Greedy is what produces the answers above.
+- **Multi-turn drifts.** After a few turns in one stream the model starts answering the
+  previous question; its SFT data is mostly single-turn. One question per fresh stream works.
+
+`/explain` in the chat loop runs the causal explain for the last answer, `/xray` the read-only
+X-ray panel (active features, dead features, Necessity / Sufficiency), `/stats` the bank report
+(1,024 B/token), `/save` the transcript.
+
+Test suite (all pass, run from the repo root with `numpy`, `torch` installed):
+`python tests/test_gradcheck.py` (Gate 1 PASS), `python tests/test_ckpt_guard.py` (4/4),
+`python tests/test_library.py` (7/7), `python tests/test_regressions.py` (4/4),
+`T3M_K=9 python tests/test_readable.py` (10/10).
+
 ## Why this exists
 
 Most "explainable AI" produces a second model that guesses at the first one. I wanted the explanation to *be* the model. That means giving up

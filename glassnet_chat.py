@@ -143,7 +143,10 @@ def main():
     tok = BPETokenizer.load(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                          "data", "chat", "tokenizer.json"))
     name = a.ckpt or "GLASSNET-CTX-%s-ORPO.pt" % a.size
-    ck = torch.load(os.path.join(RUNS, name), map_location=DEV, weights_only=False)
+    # 2026-12-31: an existing path is used as given (so a checkpoint downloaded from Hugging Face
+    # works with --ckpt ./glassnet-100m-chat.pt); otherwise the name is looked up in lens/runs/.
+    ck_path = a.ckpt if (a.ckpt and os.path.exists(a.ckpt)) else os.path.join(RUNS, name)
+    ck = torch.load(ck_path, map_location=DEV, weights_only=False)
     m = GlassNetCtx(5656, a.size).to(DEV)
     m.load_state_dict(ck["state_dict"])
     m.eval()
