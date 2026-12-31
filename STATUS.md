@@ -12071,3 +12071,13 @@ Scored the projection written at 22:33 against the VAL rows that arrived since (
 - read: the slope is flattening, the 4.82 @14999 projection is already ~0.79 below the latest VAL and losing ground. The pre-registered verdict is still scored only on the final VAL line at 14999 (4.8-4.9 right; >= 5.2 slope decelerating), and the early evidence now points to the second outcome.
 
 Also verified this wake: trainer alive pid 3423997, latest.pt written 22:49:34 (1,605,913,611 bytes), best.pt 22:48:27; no game process running (the 22:33 entry's 'sober running' was pgrep matching its own wake prompt, not a game); queue EMPTY; mail only automated notices. Nothing launched, nothing killed.
+
+### 2026-12-31 23:01 - A2 best val_ce 5.4450 @12399; line still behind the evals (+0.097, z +3.65)
+
+Re-ran the read-only projection check on the new VAL rows (`lens/scripts/check_moe_v3_a2_projection.py` -> `lens/runs/MOE-V3B08A2-PROJECTION-CHECK.txt`; sources `part2/runs/moe_v3_b08_a2_train.log`, `lens/runs/roll-MOE-V3B08-A2/latest.pt`). The 22:33 line is rebuilt from the 10099..10799 fit window only and never refitted.
+
+- latest VAL_ce **5.4450 @12399** (new best, -0.1303 from 5.5753 @11699); 16 VAL rows since the fit window
+- residual vs the pre-registered 4.82 line: **+0.0971 @12399 (z +3.65)**; mean residual +0.0658, mean z +2.47; the latest VAL still sits 0.6298 above the line
+- descriptive only (not the pre-registered test): a fit over just the last 6 VAL rows (11899..12399) gives slope -0.000168/step -> 5.01 @14999
+- progress: step 12450/15000, 1.166 s/step over the last 2000 steps -> 2549 left, ETA ~23:51 IST; VRAM 2.84 GiB (peak 3.210); ckpt best.pt 23:00:53 (1,605,912,275 bytes), latest.pt 22:58:00
+- read: the arm keeps improving but slower than the 22:33 line; the pre-registered verdict is scored only on the final VAL line at 14999 (4.8-4.9 right, >= 5.2 slope decelerating). Nothing launched or killed; queue EMPTY; no game process; mail only automated notices.
