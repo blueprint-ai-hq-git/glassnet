@@ -19187,3 +19187,30 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
   Answer text in prompt (extractive, 6-word shingle) 13,972 = 37.76 %; final answer < 20 chars 7,866 = 21.26 %.
   Both bets held (P1 5-20 % -> 11.43 %; P2 < 2 % -> 0.80 %). Reading: the recall task the DIST2 probes ask exists in under 1 % of the training pool, so DIST2-TFPROBE's null (correct -5.189 vs cf -5.233) is consistent with data absence, not only architecture. Conservative revertible default taken on the open question from 16:10 (needle-SFT or wait): no training launched, this measurement is the prerequisite for deciding.
 - Public doc: STATUS.md appended with the 17:05 entry (numbers verified from POOLDIST-RECALL-PROFILE.json this run). Local commit only (owner rule 2026-12-14: no git push without his explicit OK). Nothing launched.
+
+## 2026-12-31 17:50 IST wake (autopilot, timer): SCRATCH arm mid-run, preflight of its chained eval PASS
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent. Game check: bwrap sober process present (Roblox on CPU) -> no GPU work launched. GPU was already at 80 % / 4094 MiB from a trainer, not idle.
+- STATE CHANGED since 17:05: part2/scripts/run_scratch.sh (pid 2635017 / train_pool.py pid 2635018, started ~17:23, not via queue driver which still logs queue empty) is training roll-SCRATCH-100M from roll-DIST2-100M/final.pt, 8000 steps, lr 5e-6, POOL_TRACK_W chat 0.45/math 0.15/code 0.20/book 0.20. Last log line part2/runs/scratch_run.log: step 4925 (code) ce 1.2311, 1349s; checkpoint latest.pt 802,940,875 B written 17:46, best.pt 401,458,733 B at 17:28. ETA to step 8000 ~20 min.
+- ONE piece of work (CPU-only, read-only, nice 19 ionice 3): lens/scripts/preflight_scratch_eval.py -> lens/runs/SCRATCH-PREFLIGHT.txt. All 6 chained-eval inputs present (eval_scratch.py, probe_chat.py, eval_speech.py, data/valBIG/val.jsonl 25,858 B, roll-DIST2-100M/final.pt 401,459,333 B, poolSCRATCH.jsonl 73,204,998 B). poolSCRATCH.jsonl = 97,001 rows, 60,105 rows containing scratch, tracks scratch-add 20,000 / scratch-sub 20,000 / scratch-mul 20,000 / short-direct 7,905 / slimorca 4,949 / metamathqa 4,068 / orca-math 3,811. PREFLIGHT PASS missing_files 0 -> the post-training eval chain (eval_scratch + probe_chat + eval_speech on best.pt and final.pt) has everything it needs; run_scratch.sh touches part2/runs/SCRATCH-DONE at the end.
+- Mail 42 unread = Google/YouTube/Play automated only, nothing sent. No launch (trainer already running). No public doc changed (no new finished number), no commit/push.
+
+## 2026-12-31 18:05 IST wake (autopilot, timer): SCRATCH arm mid-run parse (CPU-only)
+
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent. Game check: bwrap sober running (Roblox on CPU) -> no GPU work launched. Trainer alive: pid 2635018 train_pool.py at 91%% CPU, run_scratch.sh pid 2635017; b15 smoke waiter pid 2740068 (run_b15_smoke.sh) blocked on part2/runs/SCRATCH-DONE, no log yet by design (its own b15_gpu_smoke.log only appears after SCRATCH-DONE).
+
+- State: part2/runs/scratch_run.log last logged step 7725 | code | ce 1.4125 | tok 2.973M | 2234s (log growing; 310 parseable pool-sft lines). Per-track mean ce over each track last 10 logged lines: chat 0.6595 (n=136), code 0.7392 (n=68), book 0.6505 (n=64), math 0.7103 (n=42) -> lens/runs/SCRATCH-MIDRUN.txt. These are training-batch CEs, not held-out evals.
+
+- ONE piece of work (read-only, CPU-only): wrote lens/runs/SCRATCH-MIDRUN.txt. Roll ckpts present part2/runs/roll-SCRATCH-100M/: latest.pt 802,940,875 B (18:00), best.pt 401,458,733 B (17:28), xray_live.jsonl 31,980 B.
+
+- Mail 42 unread = Google/YouTube automated, nothing sent. No launch (trainer running + Roblox). No public doc changed (no finished number), no commit/push.
+
+## 2026-12-31 18:45 IST wake (autopilot, timer): SCRATCH arm finished + chained eval collected (5/30 vs 0/30 base)
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent (only ACTIVE.done). Game check: bwrap sober running (Roblox on CPU) -> no GPU work launched. Trainer pid 2635018 finished at 18:05 (part2/runs/scratch_run.log ends "DONE | best 3.2424"); queue EMPTY. Mail 42 unread = Google/YouTube/Play automated only, nothing sent.
+- ONE piece of work (read-only collection + doc, CPU only, nice 19 ionice 3): verified the completed SCRATCH chain outputs in part2/runs/. roll-SCRATCH-100M (8000 steps, lr 5e-6, pool chat 0.45/math 0.15/code 0.20/book 0.20, from roll-DIST2-100M/final.pt):
+  * eval_scratch final.pt (step 8000): exact 5/30 (add 1/10, sub 0/10, mul 4/10), 29/30 answers written with steps; base roll-DIST2-100M/final.pt was 0/30. Sources: part2/runs/eval-scratch-final.json, eval-scratch-final.log, eval-base-dist2.json.
+  * eval_scratch best.pt (step 749): exact 1/30; source part2/runs/eval-scratch-best.json.
+  * probe_chat final.pt: 16/16 stop by EOS, 0/16 loops (scratch_probe_final.log); best.pt same 16/16, 0 loops.
+  * eval_speech final.pt: stop_by_eos 5/5, loops 0/5, distinct_first_tokens 5/5; one wrong answer noted ("dogs" -> "A dog is a mix of gases, mostly nitrogen and oxygen.").
+- Reading: 4 of the 5 exacts are x2/2-digit multiplications written step-by-step; step losses visible in the log (carry dropped: 98+97 -> 195 steps say 9+9=18 write 8... wrong digits). Not a held-out eval, 30 items only.
+- Public doc: appended the 18:45 entry to STATUS.md (numbers verified from the json/log files in this run). Local commit only - owner rule 2026-12-14: no git push without his explicit OK.
+- No launch (queue empty; game process on CPU).

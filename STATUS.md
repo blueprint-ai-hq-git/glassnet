@@ -11951,3 +11951,13 @@ task the DIST2 tests ask - remember a value from an earlier turn, report it late
 under 1 % of the pool, so the 0/10s and the teacher-forced null (-5.189 correct vs -5.233
 counterfactual) are consistent with a training-data absence, not only an architecture limit. Not
 yet proven: whether a needle-SFT on this checkpoint would close it.
+
+### 2026-12-31 18:45 - SCRATCH arm finished: written-step arithmetic 5/30 exact vs 0/30 on the base checkpoint
+
+`roll-SCRATCH-100M` (8000 pool-SFT steps from `roll-DIST2-100M/final.pt`, 0.45 chat / 0.15 math / 0.20 code / 0.20 book) finished and its chained eval ran (`part2/runs/eval-scratch-final.json`, `eval-scratch-final.log`):
+
+- `final.pt` (step 8000): **exact 5/30** on the 30-item arithmetic probe - add 1/10, sub 0/10, mul 4/10 - with written steps on 29/30 answers; the base checkpoint scored **0/30** (`part2/runs/eval-base-dist2.json`). The 4 multiplication hits are all one/two-digit products the model works out column by column; misses drop the carry (`part2/runs/eval-scratch-final.log`).
+- `best.pt` (step 749): exact 1/30 (`part2/runs/eval-scratch-best.json`).
+- Chat probe: 16/16 replies stop on EOS, 0/16 loops (`part2/runs/scratch_probe_final.log`); speech probe: 5/5 stop on EOS, 0/5 loops, 5/5 distinct first tokens (`part2/runs/scratch_speech_final.log`), with one visibly wrong answer (asked about dogs, answers "A dog is a mix of gases, mostly nitrogen and oxygen.").
+
+Caveat: 30 items, not held out from the training pool distribution; this measures that written-step arithmetic moves off zero, not generalisation.
