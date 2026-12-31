@@ -108,3 +108,6 @@ __pycache__/
 build/
 *.egg-info/
 lens/hf-ship/*.pt
+
+# PART 2 PRIVATE - never committed, never pushed (see part2/README.md)
+part2/
