@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 390" width="920" height="390" role="img" aria-label="GlassNet 100M architecture diagram from glassnet_ctx.py">
+  <defs>
+    <style>
+      .bg { fill: #0d1117; }
+      .panel { fill: #161b22; stroke: #30363d; stroke-width: 1.5; rx: 10; }
+      .local { fill: #122133; stroke: #388bfd; stroke-width: 1.8; rx: 10; }
+      .latent { fill: #122b23; stroke: #3fb950; stroke-width: 1.8; rx: 10; }
+      .global { fill: #231934; stroke: #a371f7; stroke-width: 1.8; rx: 10; }
+      .out { fill: #271f14; stroke: #d29922; stroke-width: 1.8; rx: 10; }
+      .xray { fill: #161b22; stroke: #58a6ff; stroke-width: 1.4; stroke-dasharray: 5 4; rx: 8; }
+      .title { fill: #f0f6fc; font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .subtitle { fill: #8b949e; font: 400 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .h { fill: #f0f6fc; font: 700 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .t { fill: #c9d1d9; font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .m { fill: #8b949e; font: 400 10.5px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+      .accent-g { fill: #3fb950; font: 600 11px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+      .accent-b { fill: #58a6ff; font: 600 11px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+      .accent-p { fill: #bc8cff; font: 600 11px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+      .accent-y { fill: #e3b341; font: 600 11px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+      .arrow { stroke: #6e7681; stroke-width: 2; fill: none; marker-end: url(#ah); }
+      .arrow-g { stroke: #3fb950; stroke-width: 1.8; fill: none; marker-end: url(#ahg); }
+      .arrow-x { stroke: #58a6ff; stroke-width: 1.4; stroke-dasharray: 4 4; fill: none; marker-end: url(#ahb); }
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/>
+    </marker>
+    <marker id="ahg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3fb950"/>
+    </marker>
+    <marker id="ahb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#58a6ff"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="920" height="390" rx="12"/>
+
+  <!-- Header -->
+  <text class="title" x="32" y="38">GlassNet 100M — glassnet_ctx.py architecture</text>
+  <text class="subtitle" x="32" y="58">100,357,640 params  ·  d = 768  ·  8 blocks (2 local + 6 global)  ·  BPE vocab 5,656  ·  top-k 2,048 features/token/layer</text>
+
+  <!-- Box 1: Input & Tied Embedding -->
+  <rect class="panel" x="32" y="96" width="142" height="122" rx="10"/>
+  <text class="h" x="103" y="124" text-anchor="middle">Input Tokens</text>
+  <text class="t" x="103" y="146" text-anchor="middle">Own BPE tokenizer</text>
+  <text class="m" x="103" y="164" text-anchor="middle">vocab = 5,656</text>
+  <text class="m" x="103" y="184" text-anchor="middle">Emb: 5,656 × 768</text>
+  <text class="m" x="103" y="200" text-anchor="middle">(tied to LM head)</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <line class="arrow" x1="174" y1="157" x2="206" y2="157"/>
+
+  <!-- Box 2: Local Blocks -->
+  <rect class="local" x="208" y="84" width="188" height="146" rx="10"/>
+  <text class="accent-b" x="302" y="106" text-anchor="middle">2× LOCAL BLOCKS (L0–L1)</text>
+  <text class="h" x="302" y="126" text-anchor="middle">256-tok Sliding Window</text>
+  <text class="t" x="302" y="145" text-anchor="middle">RMSNorm + 4-head RoPE</text>
+  <text class="m" x="302" y="162" text-anchor="middle">ring KV = 1.5 MiB total</text>
+  <line x1="224" y1="173" x2="380" y2="173" stroke="#30363d" stroke-width="1"/>
+  <text class="t" x="302" y="191" text-anchor="middle">GlassLayer FFN (RMSNorm)</text>
+  <text class="m" x="302" y="208" text-anchor="middle">768 → 6,144 → 768</text>
+  <text class="m" x="302" y="222" text-anchor="middle">hard top-2,048 · sigmoid gate</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <line class="arrow" x1="396" y1="157" x2="428" y2="157"/>
+
+  <!-- Box 3: Shared Latent Bank -->
+  <rect class="latent" x="430" y="96" width="144" height="122" rx="10"/>
+  <text class="accent-g" x="502" y="118" text-anchor="middle">SHARED LATENT</text>
+  <text class="m" x="502" y="136" text-anchor="middle">W_lat(RMSNorm(h))</text>
+  <text class="h" x="502" y="159" text-anchor="middle">512-d fp16 / tok</text>
+  <text class="accent-g" x="502" y="179" text-anchor="middle">1,024 B / token</text>
+  <text class="m" x="502" y="196" text-anchor="middle">1M tok = 1.024 GB</text>
+  <text class="m" x="502" y="210" text-anchor="middle">3M tok = 3.072 GB</text>
+
+  <!-- Arrow 3 -> 4 (stream residual + latent bank) -->
+  <line class="arrow" x1="574" y1="157" x2="606" y2="157"/>
+  <!-- Overhead latent bus to L2-L7 -->
+  <path class="arrow-g" d="M 502 96 L 502 74 L 700 74 L 700 84"/>
+  <text class="accent-g" x="601" y="69" text-anchor="middle">shared by L2–L7 (4,096 slots/chunk)</text>
+
+  <!-- Box 4: Global Blocks -->
+  <rect class="global" x="608" y="84" width="184" height="146" rx="10"/>
+  <text class="accent-p" x="700" y="106" text-anchor="middle">6× GLOBAL BLOCKS (L2–L7)</text>
+  <text class="h" x="700" y="126" text-anchor="middle">Online-Softmax Attn</text>
+  <text class="t" x="700" y="145" text-anchor="middle">RMSNorm + 4-head RoPE</text>
+  <text class="m" x="700" y="162" text-anchor="middle">keys/vals from shared bank</text>
+  <line x1="624" y1="173" x2="776" y2="173" stroke="#30363d" stroke-width="1"/>
+  <text class="t" x="700" y="191" text-anchor="middle">GlassLayer FFN (RMSNorm)</text>
+  <text class="m" x="700" y="208" text-anchor="middle">768 → 6,144 → 768</text>
+  <text class="m" x="700" y="222" text-anchor="middle">hard top-2,048 · sigmoid gate</text>
+
+  <!-- Arrow 4 -> 5 -->
+  <line class="arrow" x1="792" y1="157" x2="818" y2="157"/>
+
+  <!-- Box 5: Output Head -->
+  <rect class="out" x="820" y="96" width="68" height="122" rx="10"/>
+  <text class="accent-y" x="854" y="128" text-anchor="middle">HEAD</text>
+  <text class="m" x="854" y="148" text-anchor="middle">RMS</text>
+  <text class="m" x="854" y="162" text-anchor="middle">Norm</text>
+  <line x1="830" y1="172" x2="878" y2="172" stroke="#30363d" stroke-width="1"/>
+  <text class="m" x="854" y="189" text-anchor="middle">768→</text>
+  <text class="m" x="854" y="203" text-anchor="middle">5,656</text>
+
+  <!-- Explain / Causal Hook Strip -->
+  <line class="arrow-x" x1="302" y1="230" x2="302" y2="262"/>
+  <line class="arrow-x" x1="700" y1="230" x2="700" y2="262"/>
+  <line class="arrow-x" x1="854" y1="218" x2="854" y2="262"/>
+
+  <rect class="xray" x="32" y="264" width="856" height="92" rx="8"/>
+  <text class="accent-b" x="52" y="290">READ-ONLY explain() &amp; CAUSAL ABLATION HOOK  (explain_chat.py · ablate_feats=None by default)</text>
+  <text class="t" x="52" y="313">•  49,152 total GlassLayer features (8 × 6,144)  ·  26,293 verified names (53.5 %) in CTX-FEATURE-NAMES-VERIFIED.json</text>
+  <text class="t" x="52" y="333">•  Prints per-layer top feature ids, gate values, contribution (val·gate·‖W2 col‖), attention read sites + necessity / random control / sufficiency</text>
+
+  <!-- Footer -->
+  <text class="m" x="32" y="376">Source: glassnet_ctx.py · glass_layer.py · explain_chat.py · lens/runs/ctx-memory-bench.txt · lens/runs/NAMES-COVERAGE-20261231.md</text>
+</svg>
