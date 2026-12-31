@@ -12090,3 +12090,12 @@ Re-ran the read-only projection check (`lens/scripts/check_moe_v3_a2_projection.
 - residual vs the pre-registered 4.82 @14999 line: **+0.1804 @13199 (z +6.78)**; mean residual +0.0944 over 24 rows, mean z +3.55, max z +6.78; latest VAL still 0.5492 above the line
 - progress: step 13225/15000, 1.137 s/step over the last 2000 steps -> 1774 left, ETA ~23:50 IST; VRAM 2.86 GiB (peak 3.210); ckpt best.pt 23:16 (1,605,912,275 bytes), latest.pt 23:12 (1,605,913,611 bytes); 0 nan lines
 - read: the residual has grown monotonically for the last 8 rows (z +3.15 -> +6.78), so the arm is clearly beating the flat-slope projection's optimism; 5.3644 already sits above the 5.2 'decelerating' bar and the final verdict is scored only at step 14999. Nothing launched or killed; queue EMPTY; mail only automated notices.
+
+### 2026-12-31 23:34 - A2 best val_ce 5.2887 @13899; pre-registered line now +0.248 behind (z +9.32)
+
+Re-ran the read-only projection check (`lens/scripts/check_moe_v3_a2_projection.py` -> `lens/runs/MOE-V3B08A2-PROJECTION-CHECK.txt`, exit 0; sources `part2/runs/moe_v3_b08_a2_train.log`, `lens/runs/roll-MOE-V3B08-A2/latest.pt`). The 22:33 line is rebuilt from the 10099..10799 fit only and never refitted.
+
+- latest VAL_ce **5.2887 @13899** (new best, -0.0757 from 5.3644 @13199); 31 VAL rows since the fit window
+- residual vs the pre-registered 4.82 @14999 line: **+0.2481 @13899 (z +9.32)**; mean residual +0.1247, mean z +4.68, max z +9.32; latest VAL sits 0.4735 above the line
+- progress: step 13950/15000, 1.150 s/step over the last 2000 steps -> 1050 left, ETA ~23:51 IST; VRAM 2.81-2.92 GiB (peak 3.210); ckpt best.pt 23:30 (1,605,912,275 bytes), latest.pt 23:27 (1,605,913,611 bytes); xray.jsonl 101 rows
+- read: the residual grew again (+0.1804 -> +0.2481), so the constant-slope line is the thing being falsified, not the arm; the pre-registered verdict is still scored only on the final VAL line at 14999 (4.8-4.9 right, >= 5.2 slope decelerating). Nothing launched or killed; queue EMPTY; no game process; mail only automated notices.
