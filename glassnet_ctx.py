@@ -357,7 +357,10 @@ class GlassNetStream:
             self.lat_ram = torch.zeros(capacity, LATENT, dtype=torch.float16)
         self.lat = torch.zeros(keep, LATENT, dtype=torch.float16, device=device)
         d = model.d
-        self.kbuf = [torch.zeros(WINDOW, N_HEADS, d // N_HEADS, dtype=torch.float16, device=device)
+        # 2026-12-31: fp32 ring (was float16): the fp16 rounding of the STREAM ring changed the
+        # local-block output by 0.0248 and, through the top-k feature selection, the answer logit
+        # by 10.1 vs BatchCached on the same prompt ('The ...' vs 'It'). WINDOW*4*192*4B = 3 MB/layer.
+        self.kbuf = [torch.zeros(WINDOW, N_HEADS, d // N_HEADS, dtype=torch.float32, device=device)
                      for _ in range(model.n_local)]
         self.vbuf = [torch.zeros_like(kk) for kk in self.kbuf]
 
@@ -392,7 +395,12 @@ class GlassNetStream:
         Keys are rotated FULL-dim at write time (baked, one position per key)."""
         B, _, d = h.shape
         blk = self.m.blocks[li]
-        q, k, v = blk.qkv(h).chunk(3, dim=-1)
+        # 2026-12-31 FIX: the streaming path must run the same block as training and as
+        # BatchCached: n1 -> attention -> residual -> n2 -> ffn -> residual. It used qkv(h)
+        # with NO n1 and never ran the FFN, so every local block in chat/ingest was wrong
+        # (the chat loop answered 'ssssssss((((' where sample_rows answered 'It is 4.').
+        hn_, _ = blk.n1(h, want_info=True)
+        q, k, v = blk.qkv(hn_).chunk(3, dim=-1)
         c, s = cs(pos0, T, d, self.ntk_base, self.dev)
         q = _rope(q, c, s)
         k = _rope(k, c, s)
@@ -401,8 +409,8 @@ class GlassNetStream:
         v = v.view(B, T, N_HEADS, blk.hd_l).transpose(1, 2)
         for j in range(T):
             p = (pos0 + j) % WINDOW
-            self.kbuf[li][p] = k[0, :, j].to(torch.float16)
-            self.vbuf[li][p] = v[0, :, j].to(torch.float16)
+            self.kbuf[li][p] = k[0, :, j].float()
+            self.vbuf[li][p] = v[0, :, j].float()
         # ---- TILED query blocks vs the ring window (cross-chunk keys preserved) ----
         # keys for q-tile [t0,t1): absolute [max(0,pos0+t0-W), pos0+t1) read from the ring buffer.
         # Peak scores: TILE x (TILE+W) instead of T x (T+W). W = 1024 -> <= 512x1536 per tile.
@@ -430,7 +438,13 @@ class GlassNetStream:
         if ablate_heads is not None:                                   # heads fully dead -> zero out
             for t, heads in (ablate_heads or {}).items():
                 att[0, t] = 0.0
-        return blk.proj(att)
+        a = blk.proj(att)
+        # 2026-12-31 FIX (same bug as n1 above): the caller does h = h + _run_local(...), so
+        # this must return the whole block delta = attention + FFN, exactly like CtxBlock.forward.
+        x1 = h + a
+        h2, _ = blk.n2(x1, want_info=True)
+        f, _ = blk.ffn(h2, None)
+        return a + f
 
     @torch.no_grad()
     def ingest_latents(self, slots):
@@ -459,8 +473,10 @@ class GlassNetStream:
             lat = m.w_lat(m.w_lat_norm(h))[0].to(torch.float16)      # (T,512) per-token latents
             self._write_lat(pos0, lat)
             for li in range(m.n_local, m.n_layers):
-                h = h + m.blocks[li](h, pos0, None, base=self.ntk_base,
-                                     bank_get=self._bank)[0]
+                # 2026-12-31 FIX: CtxBlock.forward returns the full updated hidden (x + a + f),
+                # not a delta - the old 'h = h + blocks[li](h)[0]' doubled the residual.
+                h = m.blocks[li](h, pos0, None, base=self.ntk_base,
+                                 bank_get=self._bank)[0]
             self.n += T
             if verbose_every and (self.n // CH) % (verbose_every // CH) == 0:
                 r = self.bytes_report()
@@ -488,9 +504,9 @@ class GlassNetStream:
         n_after_prompt = pos0 + T
         for li in range(m.n_local, m.n_layers):
             blk = m.blocks[li]
-            h = h + blk(h, pos0, None, base=self.ntk_base, want_xray=want_xray,
-                        ablate_heads=ablate_heads if li == m.n_layers - 1 else None,
-                        ablate_slots=ablate_slots, bank_get=self._bank)[0]
+            h = blk(h, pos0, None, base=self.ntk_base, want_xray=want_xray,   # full state, not delta
+                    ablate_heads=ablate_heads if li == m.n_layers - 1 else None,
+                    ablate_slots=ablate_slots, bank_get=self._bank)[0]
             if want_xray:
                 xrays[li] = blk(h, pos0, None, base=self.ntk_base, want_xray=True,
                                 ablate_slots=ablate_slots, bank_get=self._bank)[1]
@@ -510,22 +526,24 @@ class GlassNetStream:
                 nt = int(last.argmax())
             gen.append(nt)
             if len(gen) >= 16 and gen[-8:] == gen[-16:-8]:
-                break                  # repeat-breaker: 8-token cycle -> stop (no phantom EOS:
-                                       # the unprocessed token must NOT count toward self.n or
-                                       # shift the next turn's pos0)
-            if nt == 2:
-                break
+                break                  # repeat-breaker: 8-token cycle -> stop (that token is
+                                       # never processed and never counts toward self.n)
             hnew = m.emb(torch.tensor([[nt]], device=self.dev))
             for li in range(m.n_local):
                 hnew = hnew + self._run_local(li, hnew, pos0 + T + step, 1)
             lat1 = m.w_lat(m.w_lat_norm(hnew))[0].to(torch.float16)
             self._write_lat(pos0 + T + step, lat1)
             for li in range(m.n_local, m.n_layers):
-                hnew = hnew + m.blocks[li](hnew, pos0 + T + step, None, base=self.ntk_base,
-                                           bank_get=self._bank)[0]
+                hnew = m.blocks[li](hnew, pos0 + T + step, None, base=self.ntk_base,
+                                    bank_get=self._bank)[0]          # full state, not delta
             h = hnew
             step += 1
-        self.n = n_after_prompt + len(gen)
+            if nt == 2:
+                # 2026-12-31 FIX: the <eos> latent IS written (training writes it too). Before,
+                # self.n counted the eos slot but its latent was never written -> a zero slot in
+                # the bank and shifted positions, and the next turn re-answered the old question.
+                break
+        self.n = n_after_prompt + step
         if want_xray:
             xrays["gen_ids"] = gen
         return gen, xrays, self.bytes_report()

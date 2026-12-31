@@ -134,7 +134,12 @@ def main():
     ap.add_argument("--size", default="10M")
     ap.add_argument("--ckpt", default=None)
     ap.add_argument("--xray", action="store_true", help="read-only X-Ray side panel")
+    ap.add_argument("--temp", type=float, default=DEC["temperature"],
+                    help="sampling temperature; 0.0 = greedy (the 100M chat checkpoint needs 0)")
+    ap.add_argument("--rep", type=float, default=DEC["rep_penalty"], help="repetition penalty")
     a = ap.parse_args()
+    DEC["temperature"] = float(a.temp)
+    DEC["rep_penalty"] = float(a.rep)
     tok = BPETokenizer.load(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                          "data", "chat", "tokenizer.json"))
     name = a.ckpt or "GLASSNET-CTX-%s-ORPO.pt" % a.size
@@ -206,7 +211,11 @@ def main():
             continue
         turn += 1
         last_user = user
-        ids = tok.encode(wrap_user(user), add_bos=False)
+        # 2026-12-31: training's multi-turn rows are "<eos>\n<user>" (42,481 rows of poolBIG).
+        # With no separator after the previous <eos> the model kept repeating the first answer
+        # ("It is 4." for every question).
+        pre = "\n" if turn > 1 else ""
+        ids = tok.encode(pre + wrap_user(user), add_bos=False)
         t0 = time.time()
         gen, xrs, rep = s.answer(ids, max_new=64, max_new_cap=MAX_NEW_CAP, **DEC)
         reply = tok.decode(gen).strip()
