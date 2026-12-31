@@ -12051,3 +12051,12 @@ Re-run of `lens/scripts/diag_moe_v3_a2_collapse_vs_val.py` while A2 trains (outp
 - Spearman active-vs-val -0.501 over all 63 windows (-0.892 for step>=6000), entropy-vs-val +0.995, step-vs-val -0.996 (shared time trend, not a mechanism)
 
 Read: loss keeps improving while routing concentrates further; the two remain decoupled. Nothing was launched or killed - the trainer holds the GPU.
+
+### 2026-12-31 22:33 - A2 step 10850: best val_ce 5.6614 @10799, end-of-arm projection pre-registered
+
+Read-only projection written before the 15000-step arm finishes (`lens/scripts/diag_moe_v3_a2_val_projection.py` -> `lens/runs/MOE-V3B08A2-VAL-PROJECTION.txt`, sources `part2/runs/moe_v3_b08_a2_train.log`).
+
+- val_ce **5.6614 at step 10799** (new best; -0.1919 from 5.8533 @10099), 70 VAL rows, every evaluation since 8899 below the last
+- the trainer was at step 10850 of 15000 at 8066 s elapsed, **1.223 s/step over the last 2000 steps -> ~4149 steps left, ETA ~23:56 IST**; VRAM 2.66 GiB (peak 3.210)
+- **prediction written now, checked when the arm ends:** linear fit over the last 8 windows (steps 10099..10799, R2 0.806, residual sd 0.0266) puts val_ce at **4.82 +/- 0.03 @14999**; the last-12 fit gives 4.49 (R2 0.930) and the all-window fit 4.89 (R2 0.941). The arm is right if the final VAL line lands in 4.8-4.9; a value >= 5.2 falsifies the linear fit and means the slope is decelerating
+- why the caveat matters: val is only 16 held-out rows, so the residual sd is the honest noise band, not a guarantee
