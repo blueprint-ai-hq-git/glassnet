@@ -12108,3 +12108,14 @@ Re-ran the read-only projection check (`lens/scripts/check_moe_v3_a2_projection.
 - residual vs the pre-registered 4.82 @14999 line: **+0.3306 @14699 (z +12.42)**; mean residual +0.1565 over 39 rows, mean z +5.88, max z +12.42; latest VAL sits 0.3920 above the line
 - progress: step 14700/15000, 1.195 s/step over the last 2000 steps -> 299 left, ETA ~23:52 IST; ckpt best.pt 23:42:27 (1,605,912,275 bytes), latest.pt 23:42:49 (1,605,913,611 bytes); xray.jsonl 109 rows
 - read: the residual keeps widening (+0.2481 -> +0.3306), i.e. the constant-slope projection is what is being falsified, not the arm; the pre-registered verdict is scored only on the final VAL line at 14999 (4.8-4.9 right, >= 5.2 slope decelerating). Nothing launched or killed; queue EMPTY; no game process; mail only automated notices.
+
+### 2026-12-31 23:54 - MOE-V3 b08 arm A2 finished: validation cross-entropy 8.8614 -> 5.1859 best
+
+Arm A2 (lr 3e-2, resumed from arm A, `part2/runs/moe_v3_b08_a2_train.log`, `part2/runs/MOE-V3B08A2-DONE`) ran **11,193 steps / 22,923,264 tokens** in **12,953 s** at **2,238.7 tok/s**, peak VRAM **3.210 GiB**:
+
+- validation cross-entropy: **8.8614** (carry-in) -> **7.7914** (step 3899, first val) -> **5.1859 best** (step 14899) -> **5.2044 final** (step 14999); 112 validation points
+- against the uniform baseline ln(5656) = 8.6405, the best checkpoint is **3.4546 below uniform**
+- router X-Ray shows real movement: gate entropy **2.676 -> 1.285**, active experts 6/16, mem_frac 0.478 -> 0.565
+- checkpoints in `lens/runs/roll-MOE-V3B08-A2/` (`best.pt`, `final.pt`, `latest.pt`, `xray.jsonl`); old arm A untouched
+
+Next: `part2/scripts/continue_moe_v3_b08_a3.sh` (lr 1e-2 from A2 `latest.pt`, 30,000 steps, fresh `roll-MOE-V3B08-A3`) is prepared but not launched - a Roblox session holds the GPU.
