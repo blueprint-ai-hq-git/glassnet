@@ -12029,3 +12029,14 @@ Read-only audit while A2 keeps training (`lens/scripts/diag_moe_v3_a2_collapse_v
 - correlation with quality: Spearman active-vs-val **-0.045** over all 47 windows, entropy-vs-val **+0.993** - both routing and loss move monotonically with step (step-vs-val -0.999), so the second number is a shared trend, not a mechanism
 
 The collapse is a diversity/headroom concern for the 15,000-step end, not a current loss problem: val improved by 0.50 over the same span in which routing got more concentrated.
+
+### 2026-12-31 22:02 - A2 step 9450: best val_ce 6.0519 @8899; dead expert slots down to 55 %
+
+Re-run of `lens/scripts/diag_moe_v3_a2_collapse_vs_val.py` while A2 trains (output `lens/runs/MOE-V3B08A2-COLLAPSE-9400.txt`, sources `part2/runs/moe_v3_b08_a2_train.log`, `lens/runs/roll-MOE-V3B08-A2/xray.jsonl`; 56 xray rows and 56 VAL rows, steps 3899..9399, aligned 1:1):
+
+- val_ce **6.0833 at step 9399**, best **6.0519 at step 8899** (down from 7.7914 @3899); last 12 windows 6.21, 6.20, 6.15, 6.16, 6.16, 6.09, 6.05, 6.24, 6.15, 6.15, 6.07, 6.08 - a flat band, not a fall; 0 nan lines, ~2,150 tok/s, VRAM 2.68 GiB (peak 3.21)
+- routing: mean active experts per layer **6.90 -> 4.90 of 16**, mean router entropy **2.6532 -> 1.7029**; L1 is the most collapsed layer (entropy 0.6985, 7 active)
+- dead slots recovered a little: **111 of 160 (69.4 %) unused in the latest window**, **88 of 160 (55.0 %) got zero hits across the last 6 windows** - against 102 of 160 (63.8 %) measured at step 8499
+- Spearman active-vs-val -0.357 over all 56 windows, entropy-vs-val +0.993, step-vs-val -0.994 (the same shared time trend as before, not a mechanism)
+
+Read: the loss is in a noise band around 6.05-6.24 while routing is still concentrated; the concentration has not cost validation quality and the dead-slot count is falling rather than growing.
