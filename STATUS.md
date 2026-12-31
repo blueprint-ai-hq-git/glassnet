@@ -12008,3 +12008,13 @@ Read-only audit while the game holds the GPU (`lens/scripts/diag_moe_v3_a2_xray.
 - X-Ray: **mean active experts per layer 6.90 -> 3.10 of 16**; L2 and L5 are 100 % memorize experts (mem_frac 1.000), L9 is 0 % memorize (0.000), and L0's latest hits put **43 of 46 token-slots on memorize experts** (42 of them on just expert 0 = 23 and expert 2 = 19), with 3 on generalize experts
 
 The loss is honest but the routing is collapsing to a handful of experts within 1,300 steps - the thing to watch next is whether the plateau at ~6.76 is the same phenomenon.
+
+### 2026-12-31 21:02 - A2 at step 6099: val_ce 6.6479 (new best), 76 percent of expert slots get no tokens
+
+Read-only audit while A2 keeps training (`lens/scripts/diag_moe_v3_a2_deadexperts.py` -> `lens/runs/MOE-V3B08A2-DEADEXPERTS.txt`, sources `part2/runs/moe_v3_b08_a2_train.log`, `lens/runs/roll-MOE-V3B08-A2/xray.jsonl`):
+
+- val_ce **6.7565 at step 5099 -> 6.6479 at step 6099** (new best, -0.1086); the plateau did break, slowly; best == latest; 0 nan lines
+- **121 of 160 expert slots (75.6 %) received zero token visits** in the latest X-ray window (step 6099); **112 of 160 (70.0 %) had zero hits across all of the last 6 windows** (5099..6099)
+- per layer active experts first->last: L0 13->6, L1 7->5, L2 8->5, L3 4->3, L4 8->6, L5 8->2, L6 6->3, L7 5->4, L8 6->3, L9 4->2
+
+So the loss is still falling while routing concentrates onto ~2-6 experts per layer: the collapse has not (yet) cost validation quality.
