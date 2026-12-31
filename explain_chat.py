@@ -34,7 +34,9 @@ from glassnet_ctx import GlassNetCtx
 
 EOS, USER, ASSIST = 2, 3, 4
 QS_DEFAULT = ["What is 2 + 2?", "What is the capital of France?", "hi, how are you today?"]
-NAMES_PATH = "lens/runs/CTX-FEATURE-LIFT.json"
+NAMES_PATH = "lens/runs/CTX-FEATURE-NAMES-MERGED.json"   # 2026-12-31: 19,768 of 49,152 named
+if not os.path.exists(NAMES_PATH):                        # (top-64 + top-2048 lift, 256k tokens)
+    NAMES_PATH = "lens/runs/CTX-FEATURE-LIFT.json"        # old 5,165-name table (BIG2 ckpt)
 CTX_NAMES_PATH = "lens/runs/CTX-FEATURE-CONTEXT.json"
 
 
