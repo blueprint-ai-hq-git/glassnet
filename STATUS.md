@@ -12060,3 +12060,14 @@ Read-only projection written before the 15000-step arm finishes (`lens/scripts/d
 - the trainer was at step 10850 of 15000 at 8066 s elapsed, **1.223 s/step over the last 2000 steps -> ~4149 steps left, ETA ~23:56 IST**; VRAM 2.66 GiB (peak 3.210)
 - **prediction written now, checked when the arm ends:** linear fit over the last 8 windows (steps 10099..10799, R2 0.806, residual sd 0.0266) puts val_ce at **4.82 +/- 0.03 @14999**; the last-12 fit gives 4.49 (R2 0.930) and the all-window fit 4.89 (R2 0.941). The arm is right if the final VAL line lands in 4.8-4.9; a value >= 5.2 falsifies the linear fit and means the slope is decelerating
 - why the caveat matters: val is only 16 held-out rows, so the residual sd is the honest noise band, not a guarantee
+
+### 2026-12-31 22:51 - A2 early check: the pre-registered line is behind the last 3 evals (z +3.5, +3.2, +5.0)
+
+Scored the projection written at 22:33 against the VAL rows that arrived since (`lens/scripts/check_moe_v3_a2_projection.py` -> `lens/runs/MOE-V3B08A2-PROJECTION-CHECK.txt`; sources `part2/runs/moe_v3_b08_a2_train.log`, `lens/runs/roll-MOE-V3B08-A2/xray.jsonl`). The line is rebuilt from the 10099..10799 fit window only (slope -0.000205/step, resid sd 0.0266) and is never refitted on the new rows.
+
+- 10 VAL rows since the fit: actual minus predicted goes -0.0041 @10999 -> +0.0521 @11499 -> **+0.0921 @11599, +0.0840 @11699, +0.1327 @11799** (z +3.46, +3.15, +4.99 against the 0.0266 band); mean residual +0.0486, mean z +1.83
+- latest VAL_ce **5.6036 @11799**, best **5.5753 @11699**; xray.jsonl rows 11599/11699/11799 = 5.60393 / 5.57527 / 5.60361 match the log exactly
+- progress: step 11825/15000, 1.213 s/step over the last 2000 steps -> 3174 left, ETA ~23:54 IST; VRAM 2.7-2.9 GiB (peak 3.210), 0 nan lines
+- read: the slope is flattening, the 4.82 @14999 projection is already ~0.79 below the latest VAL and losing ground. The pre-registered verdict is still scored only on the final VAL line at 14999 (4.8-4.9 right; >= 5.2 slope decelerating), and the early evidence now points to the second outcome.
+
+Also verified this wake: trainer alive pid 3423997, latest.pt written 22:49:34 (1,605,913,611 bytes), best.pt 22:48:27; no game process running (the 22:33 entry's 'sober running' was pgrep matching its own wake prompt, not a game); queue EMPTY; mail only automated notices. Nothing launched, nothing killed.
