@@ -19178,3 +19178,12 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
   Runtime: 1.4 + 1.3 + 0.8 + 4.2 s, nice 19 ionice 3, no training, nothing killed.
 - Public doc: STATUS.md appended with the numbers above (verified from DIST2-TFPROBE.json in this run). Local commit only (owner rule 2026-12-14: no git push without his explicit OK).
 - No launch (queue empty, nothing pending).
+
+## 2026-12-31 17:05 IST wake (autopilot, timer): the 0/10 recall floor is consistent with the training data
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game (pgrep -x sober/RobloxPlayer/cs2 empty; the earlier match was the hermes wrapper's own prompt text). GPU idle 12 % / 320 MiB, disk ok. Queue EMPTY, no trainer running. Mail 42 unread = Google/YouTube/Play automated only, nothing sent.
+- ONE piece of work (read-only, CPU, nice 19 ionice 3): lens/scripts/profile_pool_recall.py -> lens/runs/POOLDIST-RECALL-PROFILE.{txt,json}. Prediction first in POOLDIST-RECALL-PROFILE-PREDICT.txt.
+  data/poolDIST/pool.jsonl = 37,001 items; multi-turn (>=2 user turns) 4,229 = 11.43 %; >=3 user turns 2,630; single-turn 32,772.
+  Cross-turn recall pattern (final answer's 4-word shingle in an EARLIER turn, not in the last user turn) = 295 items = 0.80 % of all / 6.98 % of multi-turn.
+  Answer text in prompt (extractive, 6-word shingle) 13,972 = 37.76 %; final answer < 20 chars 7,866 = 21.26 %.
+  Both bets held (P1 5-20 % -> 11.43 %; P2 < 2 % -> 0.80 %). Reading: the recall task the DIST2 probes ask exists in under 1 % of the training pool, so DIST2-TFPROBE's null (correct -5.189 vs cf -5.233) is consistent with data absence, not only architecture. Conservative revertible default taken on the open question from 16:10 (needle-SFT or wait): no training launched, this measurement is the prerequisite for deciding.
+- Public doc: STATUS.md appended with the 17:05 entry (numbers verified from POOLDIST-RECALL-PROFILE.json this run). Local commit only (owner rule 2026-12-14: no git push without his explicit OK). Nothing launched.

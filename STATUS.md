@@ -11931,3 +11931,23 @@ So the needle turns lift the gold value by +1.42 nats over absent, but swapping 
 the slot changes nothing (-5.189 vs -5.233) and the in-slot value is usually scored lower than the
 swapped-out gold. Even with the answer teacher-forced the model does not bind the value to its
 context - the sampled 0/10s are not a generation or format failure.
+
+### 2026-12-31 17:05 — the training pool almost never contains a cross-turn recall task
+
+Before spending a needle-SFT arm on `roll-DIST2-100M/final.pt`, the pool it was trained on was
+counted directly (`lens/scripts/profile_pool_recall.py`, read-only CPU, output
+`lens/runs/POOLDIST-RECALL-PROFILE.{json,txt}`; prediction written first in
+`lens/runs/POOLDIST-RECALL-PROFILE-PREDICT.txt`):
+
+- `data/poolDIST/pool.jsonl`: **37,001** items
+- multi-turn (>= 2 user turns): **4,229 = 11.43 %**; >= 3 user turns: 2,630; single-turn: 32,772
+- the cross-turn recall pattern (the final answer's 4-word shingle appears in an EARLIER turn and
+  not in the last user turn): **295 items = 0.80 % of all, 6.98 % of multi-turn**
+- 13,972 items (37.76 %) have the answer text in the prompt (extractive), 7,866 (21.26 %) end in
+  an answer shorter than 20 characters
+
+Both predictions held (P1 predicted 5-20 %, got 11.43 %; P2 predicted < 2 %, got 0.80 %). The
+task the DIST2 tests ask - remember a value from an earlier turn, report it later - is present in
+under 1 % of the pool, so the 0/10s and the teacher-forced null (-5.189 correct vs -5.233
+counterfactual) are consistent with a training-data absence, not only an architecture limit. Not
+yet proven: whether a needle-SFT on this checkpoint would close it.
