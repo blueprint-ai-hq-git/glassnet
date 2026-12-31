@@ -11972,3 +11972,5 @@ Caveat: 30 items, not held out from the training pool distribution; this measure
 - weights do move but the router does not: over steps 99 to 499 the sum of |change in gate_std| across the 10 layers is **0.000330**, router entropy changes by **0.0000**, and expert hit totals are identical (46 per layer) at every logged step
 
 Reading: with SGD at lr 1e-4 the 802.89M-parameter arm does not leave the uniform predictor in 550 steps (our other SGD trainers run lr 0.300). The arm was left running unmodified - own output directory, resumable - because the GPU was held by a game session; a restart from `latest.pt` at a higher lr is the next step.
+
+Re-measured at step 1299 (`lens/runs/MOE-V3B08A-FLAT-DIAG.txt`, regenerated this run): validation cross-entropy **8.8643**, **+0.2238 above uniform**, best so far 8.8625; train cross-entropy 8.7711 (step 0) -> 8.8309 (step 1325), slope **+0.000012 per step**; 13 router X-Ray rows, sum of |change in gate_std| over 10 layers **0.003540** (step 99 -> 1299) and router entropy still unchanged (0.0000). Flatness is confirmed to 1300 steps.

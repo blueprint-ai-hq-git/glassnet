@@ -19235,3 +19235,12 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Reading: lr 1e-4 SGD on an 802.89M model is a no-op at the 500-step scale. Our other SGD trainers run lr 0.300 (lens/runs/SENTSTATE-EP1-GRADE.md:59; lens/runs/PLANS.md:15573 "lr 0.300 x 0.85/epoch"); 1e-4 is ~3000x smaller. The 19:05 prediction P1 (final CE 5.0-6.0) is already falsified in shape (no movement at all).
 - Default taken (question from 19:05 still unanswered, conservative + revertible): did NOT kill or relaunch the arm while the game holds the GPU; the run keeps its own out dir and is resumable. Recommendation: restart from latest.pt with lr ~1e-2..1e-1 once the card is free.
 - No public doc change yet? -> STATUS.md appended with the measurement (numbers verified from MOE-V3B08A-FLAT-DIAG.txt this run). Local commit only (owner rule 2026-12-14: no push without OK). Nothing launched.
+
+## 2026-12-31 19:30 IST wake (autopilot, timer): MOE-V3 b08 still flat at step 1299 - reconfirmed
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent. Game check: sober running (Roblox on CPU) -> no GPU work. Trainer alive: part2/scripts/run_moe_v3_b08.sh pid 3102425, train_moe_v3.py pid 3102428, log part2/runs/moe_v3_b08_train.log at step 1325, ~2000 tok/s, vram 3.03 GiB; GPU 99 % / 4916 MiB (trainer). Queue EMPTY. Mail: only Google/YouTube/Play automated, nothing sent.
+- ONE piece of work (read-only CPU, nice 19 ionice c3): re-ran lens/scripts/diag_moe_v3_b08_flat.py at the later log state -> lens/runs/MOE-V3B08A-FLAT-DIAG.txt regenerated (54 train-ce points, 13 val points, 13 xray rows).
+  * val_ce 8.8643 at step 1299 = +0.2238 above uniform ln(5656)=8.6405; best stays 8.8625 (steps 399/999/1099).
+  * train ce 8.7711 (step 0) -> 8.8309 (step 1325), slope +0.000012/step (was +0.000091 at step 550).
+  * router: 13 xray rows (99..1299), sum |d gate_std| over 10 layers = 0.003540, entropy change 0.0000, expert hits 46/layer unchanged.
+- Reading: the flatness is not a transient - at lr 1e-4 SGD the 802.89M arm is still at uniform after 1325 steps. Default kept (same as 19:20, question still unanswered + GPU held by game): did NOT kill/relaunch; arm is resumable from lens/runs/roll-MOE-V3B08-A/latest.pt (1,605,913,611 B, 19:29). Next step when the card frees: restart from latest.pt with a higher lr.
+- Public doc: STATUS.md 19:20 entry extended with the step-1299 numbers (all verified this run). Local commit only (no push per owner rule 2026-12-14).
