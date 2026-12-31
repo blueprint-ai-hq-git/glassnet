@@ -11915,3 +11915,19 @@ Loose key-token scoring (`512`, `17`, `quicksilver`, ...) is also **0/15**. So t
 any of the three frames. Side observation from run 1 (same script, no filler): a 15-40-token prefix
 made the model emit nothing at all on 15/15 probes, so the model needs a few hundred tokens before
 it says anything coherent.
+
+### 2026-12-31 16:52 — teacher-forced probe: the 0/10 is not a decoding failure, the context does not pin the value
+
+Same `roll-DIST2-100M/final.pt`, same 5 needles x 2 queries, 800-token filler, scored as mean
+log P(gold value tokens | context + query) under teacher forcing (`lens/scripts/eval_dist2_tfprobe.py`,
+`lens/runs/DIST2-TFPROBE.{json,txt}`):
+- `correct` (needle turn present): **-5.189**
+- `counterfactual` (needle slot holds another needle's value): gold **-5.233**, the value actually in
+  the slot **-5.786**; the in-slot value beat the gold on only **4/10** rows
+- `absent` (no needle turns): **-6.608**
+- `inline` (value written in the query itself): **-4.042**
+
+So the needle turns lift the gold value by +1.42 nats over absent, but swapping which value sits in
+the slot changes nothing (-5.189 vs -5.233) and the in-slot value is usually scored lower than the
+swapped-out gold. Even with the answer teacher-forced the model does not bind the value to its
+context - the sampled 0/10s are not a generation or format failure.

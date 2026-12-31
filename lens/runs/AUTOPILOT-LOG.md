@@ -19169,3 +19169,12 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Predicted first in lens/runs/DIST2-FORMCTL-PREDICT.txt (F4 = all three 0 -> the model cannot read a value out of its own context, frame-independent): F4 confirmed, F1/F2 predicted nonzero copy -> wrong on copy (0/5, empty).
 - Side finding: run 1 of the script had no filler (15-40 tok prefixes) and produced EMPTY replies on 15/15 probes; fixed by adding the same 800-tok corpus filler as eval_dist2_shortctl.py (no data or results deleted; run 1 numbers are in this log, DIST2-FORMCTL.{txt,json} are run 2 only).
 - Public doc: appended the 16:40 entry to STATUS.md (real numbers from lens/runs/DIST2-FORMCTL.txt). Local commit only - owner rule 2026-12-14: no git push without his explicit OK.
+
+## 2026-12-31 16:52 IST wake (autopilot, timer): teacher-forced probe of the DIST2 recall floor
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game (pgrep -x sober/RobloxPlayer/cs2 empty), GPU 0 % / 216 MiB, queue EMPTY, no trainer. Mail 42 unread = automated only, nothing sent.
+- ONE piece of work: lens/scripts/eval_dist2_tfprobe.py on roll-DIST2-100M/final.pt - mean log P(gold value tokens | context+query), 5 needles x 2 queries, 800-tok filler. Result lens/runs/DIST2-TFPROBE.{txt,json}:
+  correct -5.189 | counterfactual gold -5.233, in-slot value -5.786 (cf>gold 4/10) | absent -6.608 | inline -4.042.
+  Reading: needle turns give +1.42 nats over absent, but the identity of the value in the slot does not change the score (correct vs cf delta 0.04) and the in-slot value is scored lower on 6/10 rows -> the 0/10s are NOT a decoding/format failure; the model does not bind the value to context even under teacher forcing. This closes the last "maybe it retrieves but writes badly" escape hatch for the recall line.
+  Runtime: 1.4 + 1.3 + 0.8 + 4.2 s, nice 19 ionice 3, no training, nothing killed.
+- Public doc: STATUS.md appended with the numbers above (verified from DIST2-TFPROBE.json in this run). Local commit only (owner rule 2026-12-14: no git push without his explicit OK).
+- No launch (queue empty, nothing pending).
