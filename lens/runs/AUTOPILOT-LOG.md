@@ -19091,3 +19091,57 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - RUNNING at check: DIST1 train + its own probes already finished (lens/runs/DIST1-DONE, 12:47, rc=0); driver picked the queued grader lens/scripts/run_dist1_verdict.sh (pid 1307563) and it completed at 12:47 -> lens/runs/DIST1-VERDICT-DONE, rc=0.
 - RESULT (new numbers, lens/runs/DIST1-VERDICT.txt, re-graded from raw logs lens/runs/dist1_{final,best}_{arith,gate,probe}.txt + dist1_run.log): final.pt (step 16000): table20 13/14, interp 6/10, extrap 1/10, probe_all 10/11, probe_clean 5/5, speech stop 5/5 loops 0/5, held-out chat CE final 3.3139 (VAL step 15999), best 3.1977 at step 6749 (start baseline 3.2363). best.pt (6749): table20 12/14, interp 6/10, extrap 2/10, probe_all 10/11, probe_clean 5/5. Bets (lens/runs/DIST1-PREDICTIONS.txt): PASS P1 10/11, P2 5/5, P3 13/14, P4 6/10, P5 stop 5/5 loops 0/5, P7 4/4 wrong-at-start fixed; FAIL P6 final chat CE <= 3.30 (3.3139). FALSIFIER NOT FIRED. Checkpoint of record for this arm = roll-DIST1-100M/best.pt.
 - Public docs updated from this run: STATUS.md new DIST1 paragraph (numbers + sources as above), README.md line 46 appended the DIST1 sentence. Local commit only, NO push (standing rule 2026-12-14: no push without his OK). Nothing launched: queue now empty after dist1-verdict, Roblox running -> no GPU work; next direction (what to train on top of best.pt) is Yahya's call.
+
+- 2026-12-31 13:38: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process (pgrep sober/RobloxPlayer/cs2 empty), GPU idle (0%, 190-258 MiB). Mail: 42 unread, newest are Google/YouTube/Play automated notices only, no human question, nothing sent. Queue was EMPTY (all markers present), nothing running.
+- Took the conservative default (eval-only, revertible, no training, his go still pending on any new training arm): closed the open STATUS.md gap "long-range recall at 2.9M tokens has NOT been re-measured on this checkpoint". Wrote lens/scripts/eval_dist2_haystack100k.py (reuses persisted haystack_ids.npy 2,900,000 tokens + meta.json, 5 needles x 3 depths, direct+paraphrase=10 queries, same NEEDLES/protocol as eval_ctx.test2; ckpt roll-DIST2-100M/final.pt). Smoke-tested at 3k tokens: ran clean, ingest 3,067 tok/s (1.0 s), 0/10 hits expected at 3k (needles sit at 8/50/90% depths). Est. ~16 min for full 2.9M ingest, writes lens/runs/DIST2-RECALL2900K.{txt,json}, log lens/runs/dist2_recall2900k.log.
+- Queued lens/scripts/run_dist2_recall2900k.sh|dist2-recall2900k|lens/runs/DIST2-RECALL2900K-DONE in lens/runs/QUEUE-MACHINE.txt (nice 19 ionice 3, via project script). Driver alive (pid 3046), heartbeat 300 s (last 13:37:16) -> picks it up at ~13:42. No public doc edited this run (no new verified number yet).
+
+- 2026-12-31 13:48: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process. Mail: 42 unread, automated only (Google/YouTube/Play/GitHub/HF), nothing sent. Queue head = the long-range recall eval I queued at 13:38: driver started lens/scripts/run_dist2_recall2900k.sh at 13:42:16 (gs_run pid 1574555, bash 1574557, python 1574558 eval_dist2_haystack100k.py). Verified alive and progressing: 3:39 elapsed, 1:45 CPU time, RSS 5.6 GB (CPU-pinned KV bank), GPU 47-80%, 2651 MiB, under the 5 GB cap. lens/runs/dist2_recall2900k.log is still 0 B because the script's first print comes after the full 2.9M-token ingest (~16 min from 13:42 -> ~13:58); lens/runs/DIST2-RECALL2900K.{txt,json} and marker lens/runs/DIST2-RECALL2900K-DONE will follow. Nothing new launched (GPU is owned by that job), nothing broken, no public doc changed.
+
+## 2026-12-31 14:03 IST - wake (timer): recall eval is alive but O(N^2) - ETA is ~14 h, not 16 min
+
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process (pgrep sober/RobloxPlayer/cs2 empty), mail 42 unread all automated, nothing sent.
+- RUNNING: lens/scripts/run_dist2_recall2900k.sh (gs_run pid 1574555, bash 1574557, python 1574558 eval_dist2_haystack100k.py since 13:42:16, 49% CPU, RSS 5.6 GB). GPU 87-97%, 2674 MiB (under the 5 GB cap). Log lens/runs/dist2_recall2900k.log has 2 progress lines by 14:00:29: "ingest 199680 tok | total KV 0.19 GiB" and "ingest 399360 tok | total KV 0.38 GiB".
+- ONE piece of work (read-only analysis, written prediction): timed the ingest. 399,360 tokens in ~18 min (elapsed 19:27, CPU 9:25) = ~370 tok/s avg, against the 3,067 tok/s in the script header. Cause named in code: glassnet_ctx.CtxBlock.attention global branch (glassnet_ctx.py:169) loops over ALL n_seen bank slots per 512-token chunk -> cost per chunk linear in position -> total ingest O(N^2); the 3k smoke only measured the cheap end. Fit T(N)=aN+bN^2/2 with a=3.26e-4 s/tok (from the smoke) and b=1.21e-8 s/tok^2 gives T(399,360)=18.2 min (matches) and T(2,900,000)=14.35 h -> finish ~04:00 IST 2027-01-01. Written BEFORE the next line arrives in lens/runs/DIST2-RECALL2900K-ETA.txt: P1 the "ingest 599040 tok" line lands 14:20-14:27 (point est 14:21:35); P2 full ingest finishes 03:00-08:00 on 01-01; P3 a RESULT before 15:00 today falsifies the O(N^2) model. Fallback if he wants the GPU back: --tokens 500000 (fit: 27.8 min), NOT run - he has not answered.
+- Default taken (conservative, revertible, logged in the ETA file): did NOT kill the job. It is the only pending queue item (every other QUEUE-MACHINE entry has its DONE marker), read-only, 2.67 GB VRAM.
+- Nothing broken, nothing launched, no public doc changed (no new verified number yet).
+
+
+## 2026-12-31 14:17 IST - wake (timer): recall eval still ingesting (line 2 of 2), verified all 15 needles are inside the 2.9M window
+
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process (pgrep sober/RobloxPlayer/cs2 empty), GPU 71-96 % / 2675 MiB (under 5 GB). Mail: 42 unread, automated only, nothing sent.
+- RUNNING: pid 1574558 eval_dist2_haystack100k.py, 35:14 elapsed, 46.6 % CPU, RSS 5.6 GB; log lens/runs/dist2_recall2900k.log still 2 lines ("ingest 199680", "ingest 399360"), next line predicted 14:20-14:27 by DIST2-RECALL2900K-ETA.txt P1 -> not yet due, nothing wrong.
+- ONE piece of work (CPU-only, read-only, nice 19 ionice c3): precondition check of the haystack the eval is digesting. lens/runs/GLASSNET-CTX-EVAL/haystack_ids.npy = 2,900,000 tokens, meta has 15 needles (5 values x depths 0.08/0.50/0.90), max needle token_pos 2,612,398, all 15 inside the 2.9M window and all 15 text-confirmed by decoding 60 tokens around each position -> lens/runs/DIST2-RECALL2900K-PRECOND.txt. Eval script read: 10 queries (5 needles x direct/paraphrase), read-only, writes only DIST2-RECALL2900K.{json,txt}.
+- Nothing broken, nothing launched, no public doc changed (no new verified number yet).
+
+
+## 2026-12-31 14:32 IST - wake (timer): 2.9M recall eval on its O(N^2) curve - P1 prediction CONFIRMED
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game running (pgrep matched only my own wake prompt), GPU 96% / 2696 MiB (cap 5000), mail 42 unread = automated Google/YouTube/Play only, nothing sent.
+- RUNNING: run_dist2_recall2900k.sh (gs_run.sh pid 1574555, eval_dist2_haystack100k.py pid 1574558, elapsed ~50 min), log lens/runs/dist2_recall2900k.log has 3 progress lines, last "ingest 599040 tok | total KV 0.57 GiB" at 14:21:03 (stat mtime).
+- CHECKED previous wake's falsifiable prediction P1: "599040 tok line lands 14:20-14:27" -> HIT (14:21:03, inside the window). So the O(N^2) ingest model (a=0.00033 s/tok, b=1.2e-8 s/tok^2) is holding. Appended P1b + P2 window + a quantifiable failure condition to lens/runs/DIST2-RECALL2900K-ETA.txt.
+- Refined ETA: next line "ingest 798720 tok" ~14:50 (window 14:45-14:56); full 2.9M ingest ~2027-01-01 04:13 IST. Decision unchanged from the 14:16 wake: do not kill it (read-only eval, 2.7 GB VRAM, only queue item), so no new launch this wake.
+- Newest 3 files in lens/runs/chat/ are the Dec 10 widematched26 outputs - no new chat traffic. No public doc change (no new finished number), no commit.
+
+
+## 2026-12-31 14:47 IST - wake (timer): eval still ingesting; quantified the hidden QUERY-PHASE cost before it bites
+- Verified: STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game running (pgrep -x sober/RobloxPlayer/cs2 empty), GPU 83 % / 2689-2718 MiB (cap 5000), mail 42 unread = automated Google/YouTube/Play only, nothing sent.
+- RUNNING: gs_run.sh pid 1574555 + run_dist2_recall2900k.sh pid 1574557 + eval_dist2_haystack100k.py (elapsed 1:03 at 14:45), log lens/runs/dist2_recall2900k.log = 3 lines, last "ingest 599040 tok | total KV 0.57 GiB" at 14:21:03. P1b window (14:45-14:56 for the 798720 line) is open now, not yet overdue -> nothing wrong.
+- ONE piece of work (read-only, CPU): read answer() + attention + _bank (glassnet_ctx.py:157,335,379,501-566, eval script :59-67) to price the phase AFTER ingest, which the 14:17 ETA ignored. Cost is KEPT-REALLY: 6 global layers x 1.74 GB CPU->GPU fetch per single-token forward at n=2.9M (GPU_KEEP 1.2M) + 4,248 chunk iterations; est. 1.5-4 s per forward, <=310 forwards = 5-20 min for the 10 queries (less if EOS/repeat-breaker fires). Written as predictions P5/P6 in lens/runs/DIST2-RECALL2900K-ETA.txt so the next wake can check it against the real gap between last ingest line and RESULT.
+- Default unchanged: job not killed (read-only, 2.7 GB VRAM, only pending queue item). Nothing launched (job running on GPU). No public doc change (no new finished number), no commit.
+
+
+## 2026-12-31 15:02 IST wake (autopilot, timer)
+- Machine: no game process (pgrep -x sober/RobloxPlayer/cs2 empty); GPU 98% 2,694 MiB.
+- Running job verified: pid 1574558 eval_dist2_haystack100k.py on roll-DIST2-100M/final.pt --tokens 2900000; dist2_recall2900k.log has 4 lines, last 'ingest 798720 tok' at 14:49:08.142 (168 B).
+- Prediction P1b from the 14:32 wake CONFIRMED (predicted 14:45-14:56, landed 14:49:08).
+- Refit on exact intervals: a=0.000533 s/tok, b=1.1311e-8 s/tok^2 -> next line 998400 ETA 15:25 (window 15:20-15:33); full 2.9M ingest ETA 2027-01-01 03:20 (window 01:00-06:00). Written in lens/runs/DIST2-RECALL2900K-ETA.txt.
+- Mail: 42 unread, all automated (Google ToS, YouTube ToS, Google Play) - no reply sent.
+- No launch: the only pending queue item IS the running job. Nothing changed in code; no public doc changed.
+
+
+## 2026-12-31 15:17 IST wake (autopilot, timer)
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent; pgrep -x sober/RobloxPlayer/cs2 empty (trigger's pid 5594 no longer exists - that was a stale match, real pids below).
+- RUNNING verified via ps: gs_run.sh 1574555, run_dist2_recall2900k.sh 1574557, eval_dist2_haystack100k.py 1574558 (44:15 CPU, 5.6 GB RSS), log lens/runs/dist2_recall2900k.log = 4 lines (168 B), last line mtime 14:49:08.142. GPU 92 % / 2,710 MiB (cap 5000). Disk 42 G free on HD4.
+- P1c not yet due (window 15:20-15:33). Rechecked refit in python: T(998400)=102.8 min after 13:42:16 start = 15:25:06; T(2.9M)=818.5 min = 2027-01-01 03:20 IST. Both match DIST2-RECALL2900K-ETA.txt.
+- ONE piece of work (read-only): verified the cheap fallback exists - lens/runs/GLASSNET-CTX-EVAL/haystack_ids_100k.npy len 100,000 (used via --tokens 100000) with haystack-meta_100k.json, full haystack_ids.npy len 2,900,000. Recorded in ETA file. Read eval_dist2_haystack100k.py: results are written only after all 10 queries (line 73-80), so no partial number exists yet by design.
+- Mail: 42 unread, automated Google/YouTube only, nothing sent. No launch (only queue item is the running job). No public doc change, no commit.

@@ -107,3 +107,4 @@ __pycache__/
 # wheel build artefacts
 build/
 *.egg-info/
+lens/hf-ship/*.pt

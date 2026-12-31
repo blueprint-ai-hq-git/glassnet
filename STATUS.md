@@ -11850,3 +11850,27 @@ answers that were wrong at start) and P6 FAILS (final chat CE must be <= 3.30, m
 (probe_all < 9/11 or best CE > 3.2363) did NOT fire. So the fact rows do not dilute the model overall and fix
 4 answers that were wrong at start, but they cost held-out chat CE at the final step - the shipped checkpoint of
 this arm is best.pt, not final.pt.
+
+## 2026-12-31 — DIST2 shipped: answers 16/16, verified names 53.5 %, context memory fixed
+
+**Shipped checkpoint** (HF blueprint-ai-bot/glassnet-chat-100m, replaced at 13:30 IST):
+`roll-DIST2-100M/final.pt` (step 8,000 of the DIST2 continuation, lr 5e-6).
+- 16-question probe: 11/11 checkable exact, **16/16 correct in content read by hand**
+  (previous published S1: 7/11 exact, 11/16 content — France said Athens, Japan said Buenos Aires,
+  dogs said "Birds are warm-blooded...", sqrt 16 said 7).
+- arithmetic table 1..12 **13/14**; interp **10/10**; unseen 13..20 2/10 (stays a stated hole);
+  speech stop 5/5 loops 0/5.
+- held-out chat CE: **3.2622 final / 3.2432 best** — worse than the S1 checkpoint's 3.11020 and
+  worse than DIST2's own 3.2363 start; that pre-registered falsifier clause FIRED
+  (`lens/runs/DIST2-VERDICT.txt`, both numbers kept).
+- `lens/runs/DIST2-DONE`, verdict re-graded from raw logs, `dist2_final_probe.txt` read by hand.
+
+**Verified names**: 26,293 of 49,152 features (53.5 %) survived a fresh-text check at the feature's
+own reading level (51,200 tokens from rows not in the naming corpus; 62.0 % of the 42,582
+candidates checked; 17.0 % were at chance). `explain_chat.py` loads only the verified table.
+
+**Context memory fixed**: `GlassNetStream.ingest()` had no `@torch.no_grad()` — RSS grew
++1,050 MB for 2,048 tokens (the latent bank itself is exactly 1,024 B/token: 2.10 MB for 2,048
+tokens, 1.024 GB per 1M). After the fix RSS is flat (1,363 MB at every milestone).
+`bench_ctx_memory.py`, commit `65a4dea`. Long-range recall at 2.9M tokens has NOT been
+re-measured on this checkpoint (Dec 14-15 suite ran on earlier checkpoints).
