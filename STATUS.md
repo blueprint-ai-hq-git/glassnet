@@ -12281,3 +12281,12 @@ A4 started 14:50 (pid 1630952, log `part2/runs/moe_v3_b08_a4_train.log`), resume
 - validation cross-entropy: **4.9412 best** @30599 (6 VAL rows so far: 30099 4.9457 .. 30599 4.9412), 0.0004 below A3's final best 4.9416
 - 0 nan lines, peak VRAM **3.186 GiB**, 1.11 s/step on the first 600 steps (elapsed 646.1 s @ step 30575), ~1,947 tok/s
 - checkpoints in `lens/runs/roll-MOE-V3B08-A4/`: `best.pt` 1,605,912,275 bytes written 15:02:31, `latest.pt` 1,605,913,611 bytes 15:00:19, `xray.jsonl` 23,178 bytes (6 rows)
+
+
+### 2027-01-01 15:16 - MOE-V3 b08 arm A4 at step 31250/60000, best val_ce unchanged 4.9412 @30599 (12 VAL rows)
+
+A4 still running (pid 1630952, log `part2/runs/moe_v3_b08_a4_train.log`, parsed at 15:16):
+
+- validation cross-entropy: best **4.9412** @30599 (log line 42), latest 4.9457 @31199, 12 VAL rows (30099 4.9457 .. 31199 4.9457), no improvement since 15:02
+- step 31,250/60,000, elapsed 1,579.8 s, 1.262 s/step average, 1038.5 tok/s instant, 0 nan lines, peak VRAM 3.193 GiB
+- checkpoints in `lens/runs/roll-MOE-V3B08-A4/`: `best.pt` 1,605,912,275 bytes, `latest.pt` 1,605,913,611 bytes, `xray.jsonl` 46,324 bytes (12 rows)
