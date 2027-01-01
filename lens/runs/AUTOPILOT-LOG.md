@@ -19643,3 +19643,22 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - ONE piece of work: staged part2/scripts/continue_moe_v3_b08_a5.sh (bash -n OK) - A4 final.pt -> fresh roll-MOE-V3B08-A5 at lr 1e-3, 3x step-down continuing the A2 3e-2 -> A3 1e-2 -> A4 3e-3 pattern, --steps 75000 (absolute), seed 33, ck-every 250, refuses if A4 final.pt missing, touches MOE-V3B08A5-DONE only on rc=0. NOT queued, NOT launched (sober running + A4 is the queue head).
 - Mail: gn_mail.py unread returned automated senders only (GitHub security notices Nov 5, Google) - no human question, nothing sent.
 - nvidia-smi still NVML driver/library mismatch (lib 620.85); torch CUDA unaffected, drivers untouched.
+
+## 2027-01-01 20:02 IST wake (autopilot, timer): A4 at 43,600/60,000, best 4.9243 @41099 unchanged; LR LADDER MEASURED SATURATED
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent. Trigger said "no processes" - WRONG: trainer pid 1630952 alive (train_moe_v3.py --preset b08 ... --out lens/runs/roll-MOE-V3B08-A4) under part2/scripts/continue_moe_v3_b08_a4.sh (pid 1630633) under gs_run.sh (pid 1630631). DONE marker part2/runs/MOE-V3B08A4-DONE absent. Log part2/runs/moe_v3_b08_a4_train.log, step 43600, elapsed 18667.0 s, 0 nan lines, peak VRAM 3.223 GiB.
+- Game check: `sober` IS running (pids 2693707/2693722 bwrap) -> no GPU work, no heavy CPU, nothing killed (A4 is the queue head, checkpointed every 250 steps). Only nice -n 19 / ionice -c 3 read-only work this turn.
+- A4 VAL: 136 rows (30099 4.9457 .. 43599 4.9247); best STILL 4.9243 @41099 (line 672). Last-20 slope = -0.00006 CE/100 steps.
+- ONE piece of work (read-only CPU parse of the three arm logs + script header update):
+  SLOPE/GAIN PER ARM (nice -n 19 ionice -c 3 python parse of part2/runs/moe_v3_b08_a{2,3,4}_train.log):
+    A2 lr 3e-2: n=112 VAL rows 3899 7.7914 .. 14999 5.2044, best 5.1859 @14899, last-20 slope -0.01106 CE/100
+    A3 lr 1e-2: n=150 15099 5.1608 .. 29999 4.9485, best 4.9416 @29799, last-20 slope -0.00132 CE/100
+    A4 lr 3e-3: n=136 30099 4.9457 .. 43599 4.9247, best 4.9243 @41099, last-20 slope -0.00006 CE/100
+  BEST-TO-BEST STEP-DOWN GAIN: 5.1859 -> 4.9416 = -0.2443 (A3); 4.9416 -> 4.9243 = -0.0173 (A4), 14x smaller.
+  Each 3x lr step-down now buys 0.0173 and the within-arm slope is ~0.00006 CE/100 -> the staged A5 (lr 1e-3, 3x step-down)
+  is expected to gain only ~0.001-0.002 CE over 15,001 steps. Recorded in the A5 script header; A5 left STAGED (not queued,
+  not launched). The LR ladder is saturated at ~4.924 val CE - the next useful Part-2 move is NOT another continuation.
+- Checkpoints lens/runs/roll-MOE-V3B08-A4/: best.pt 1,605,912,275 B 18:38, latest.pt 1,605,913,611 B 19:58, xray.jsonl 524,891 B 20:01. Disk 21 GiB free (96%).
+- Pace: last 500 steps 2.006 s/step -> remaining 16,400 steps ~9.1 h (ETA ~05:05 IST) while sober runs.
+- Mail unread 42: all automated (Google ToS, YouTube, Google Play, GitHub) - no human question, nothing sent.
+- nvidia-smi still NVML driver/library mismatch (lib 620.85) - tool-only, torch CUDA fine, drivers untouched.
+- STATUS.md 20:02 entry added; local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
