@@ -19506,3 +19506,10 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Mail unread: automated Google/YouTube/Google Play notices only; nothing sent. Nothing launched or killed this wake (trainer holds the GPU).
 - Public docs: backfilled the missed 14:02 number into STATUS.md (4.9576 @28799, 139 VAL rows, source part2/runs/moe_v3_b08_a3_train.log) + this entry; local commit only (owner rule 2026-12-14: no push without his OK), sync after commit.
 
+
+## 2027-01-01 14:31 IST wake (autopilot, timer): NEW BEST A3 val_ce 4.9496 @29399 (146 VAL rows), -0.2363 vs A2 best 5.1859
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent; no game process (pgrep -x -f sober/RobloxPlayer/cs2 empty; the earlier -f match was this wake's own hermes -z command line). Trigger again said "no processes" - WRONG: trainer pid 42178 alive (train_moe_v3.py --preset b08 --resident --amp --seq 512 --batch 4 --steps 30000 --lr 1e-2 --seed 31), driver pid 40111 alive, log part2/runs/moe_v3_b08_a3_train.log at step 29625/30000, elapsed 18459.7 s. nvidia-smi still NVML mismatch (620.85) - tool-only, trainer uses GPU fine, drivers untouched.
+- ONE piece of work (read-only, nice 19 ionice c3): re-ran lens/scripts/check_moe_v3_a3.py -> lens/runs/MOE-V3B08A3-CHECK.txt (exit 0). val_ce 4.9496 @29399 (log line 869), latest 4.9569 @29599; 146 VAL rows, 586 step rows (15000..29625), 1.262 s/step, 1635.6 tok/s instant, peak vram 3.214 GiB, 0 nan.
+- Checkpoints: best.pt 1,605,912,275 B 14:26:30, latest.pt 1,605,913,611 B 14:28:36, xray.jsonl 146 lines 564,101 B. 374 steps left (~8 min); end-of-arm report lens/scripts/run_moe_v3_a3_final_report.sh is queued and driver chains it after part2/runs/MOE-V3B08A3-DONE.
+- Mail unread: automated notices only (GitHub token notice); nothing sent. Nothing launched or killed this wake (trainer holds the GPU).
+- Public docs: STATUS.md 14:31 entry added with verified numbers; local commit only (owner rule 2026-12-14: no push without his OK), sync after commit.
