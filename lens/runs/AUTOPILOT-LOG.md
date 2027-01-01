@@ -19405,3 +19405,12 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - nvidia-smi still fails NVML mismatch (kernel 620.73 vs lib 620.85); trainer CUDA unaffected. Not touched (owner rule: never touch GPU drivers).
 - Mail unread: automated Google/YouTube/Play notices only; nothing sent. Queue entry IS the running job. Nothing launched or killed.
 - Public docs: STATUS.md 11:02 entry added with verified numbers; local commit only (owner rule 2026-12-14: no push without his OK).
+
+## 2027-01-01 11:17 IST wake (autopilot, timer): A3 best val_ce 5.0442 @20299 (-0.1417 vs A2 best 5.1859)
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent; no game process (sober/RobloxPlayer/cs2 absent; pgrep only matched hermes' own cmdline).
+- Trigger reported "no processes" again - WRONG: trainer pid 42178 (train_moe_v3.py --preset b08 --resident --amp --no-ckpt --seq 512 --batch 4 --steps 30000 --lr 1e-2 --seed 31 --ck-every 250 --log-every 25 --val-every 100 --out lens/runs/roll-MOE-V3B08-A3 --log part2/runs/moe_v3_b08_a3_train.log) alive, 42.3% cpu, 10.2% mem, log at step 20325 (elapsed 6814.5s). Parent launcher pid 40191 gs_run.sh + 40193 continue_moe_v3_b08_a3.sh also alive. /dev/nvidia0 opens include pid 42178.
+- ONE piece of work (read-only, nice 19 ionice c3): re-ran lens/scripts/check_moe_v3_a3.py -> lens/runs/MOE-V3B08A3-CHECK.txt (exit 0). 53 VAL rows: first 5.1608 @15099, best 5.0442 @20299 = -0.1417 vs A2 best 5.1859. 214 step rows 15000..20325, 1.279 s/step avg, 1942.2 tok/s instant, peak vram 3.204 GiB, 0 nan.
+- Checkpoints: best.pt 1,605,912,275 B 11:16:24; latest.pt 1,605,913,611 B 11:15:00; xray.jsonl 53 lines 204,671 B.
+- nvidia-smi still fails NVML mismatch (kernel module 620.73 vs userspace lib 620.85); trainer CUDA unaffected, not touched (owner rule: never touch GPU drivers).
+- Mail unread: automated Google/YouTube/Play/GitHub notices only; nothing sent. Queue entry IS the running job (MOE-V3B08A3-DONE absent as expected). Nothing launched or killed.
+- Public docs: STATUS.md 11:17 entry added with verified numbers; local commit only (owner rule 2026-12-14: no push without his OK).
