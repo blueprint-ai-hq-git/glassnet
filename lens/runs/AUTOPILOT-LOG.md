@@ -19566,3 +19566,12 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - roll-MOE-V3B08-A4/: best.pt 1,605,912,275 B 17:15, latest.pt 1,605,913,611 B 17:15, xray.jsonl 270,043 B (70 rows) 17:15. Disk 21 GiB free (96%).
 - Mail unread: top 10 all automated (Google/GitHub notices), no human question, nothing sent.
 - STATUS.md 17:17 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
+
+
+## 2027-01-01 17:46 IST wake (autopilot, timer): A4 at 38575/60000, new best val_ce 4.9284 @38399
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process (pgrep -x sober/RobloxPlayer/cs2 empty). Trigger said "no processes" - WRONG: A4 trainer pid 1630952 alive (2h56m), log part2/runs/moe_v3_b08_a4_train.log written 17:46, 523 lines.
+- nvidia-smi still NVML driver/library mismatch (lib 620.85) - tool-only; trainer on CUDA, 2.85-2.99 GiB, peak 3.223, 0 nan. Drivers untouched, nothing launched or killed.
+- ONE piece of work (read-only parse + public doc update): 85 VAL rows (30099 4.9457 .. 38499 4.9303); NEW BEST val_ce 4.9284 @38399 (part2/runs/moe_v3_b08_a4_train.log line 510), beating 4.9299 @36999 and 0.0132 below A3's best 4.9416. Step 38575, elapsed 10539.5 s; last 75 steps 79.6 s = 1.061 s/step, ~1,925 tok/s -> remaining 21,425 steps ~6.3 h -> ETA ~00:05 IST.
+- roll-MOE-V3B08-A4/: best.pt 1,605,912,275 B 17:43, latest.pt 1,605,913,611 B 17:45, xray.jsonl 327,956 B (85 rows). Disk 21 GiB free (96% used).
+- Mail unread 42 (top 10: Google, YouTube, Google Play, GitHub - automated) - no human question, nothing sent.
+- STATUS.md 17:46 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
