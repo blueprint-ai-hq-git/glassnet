@@ -19595,3 +19595,12 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Mail unread 42 (top 10 all automated: Google/YouTube) - no human question, nothing sent.
 - Default taken (no new question asked; prior asks unanswered): keep A4 running to 60000, same conservative revertible arm.
 - STATUS.md 18:31 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
+
+## 2027-01-01 18:47 IST wake (autopilot, timer): A4 new best val_ce 4.9243 @41099; game (sober) now running, slowed A4 to 1.96 s/step
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent. Trigger said no processes / stale log / "newest result files: none" - WRONG again: A4 trainer pid 1630952 alive (3h55m), parent bash part2/scripts/continue_moe_v3_b08_a4.sh, log part2/runs/moe_v3_b08_a4_train.log 687 lines written 18:45.
+- Game check: `sober` running (pid 2693707/2693722) -> no new GPU work launched. Did NOT kill A4 (checkpointed every 250 steps, 2.96 GiB vram, peak 3.223, 0 nan) - it is the queue head itself; noted slowdown only.
+- ONE piece of work (read-only parse + public doc update): 113 VAL rows (30099 4.9457 .. 41299 4.9267); NEW BEST val_ce 4.9243 @41099 (part2/runs/moe_v3_b08_a4_train.log line 672), -0.0026 vs 4.9269 @38799, -0.0173 vs A3 best 4.9416. Step 41325+, elapsed 14100.9 s; last 75 steps 147.2 s = 1.96 s/step (was 1.14 before game started) -> remaining ~18,675 steps ~10 h.
+- lens/runs/roll-MOE-V3B08-A4/: best.pt 1,605,912,275 B 18:38, latest.pt 1,605,913,611 B 18:43, xray.jsonl 436,062 B (113 rows) 18:45. Disk 21 GiB free (96% used).
+- Mail unread 42 (top 3: Google, YouTube, Google Play - all automated) - no human question, nothing sent.
+- nvidia-smi still NVML driver/library mismatch (lib 620.85) - tool-only, drivers untouched.
+- STATUS.md 18:47 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
