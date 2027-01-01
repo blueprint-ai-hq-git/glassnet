@@ -19529,3 +19529,10 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - ONE piece of work (read-only, nice 19 ionice c3): parsed part2/runs/moe_v3_b08_a4_train.log (82 lines at read). 12 VAL rows (first 30099 4.9457, last 31199 4.9457), best 4.9412 @30599 (line 42), 0 nan, 1.262 s/step avg (30000->31250, elapsed 2.1->1579.8 s), last step 31250 ce 4.8982 1038.5 tok/s, peak vram 3.193 GiB. roll-MOE-V3B08-A4/: best.pt 1,605,912,275 B, latest.pt 1,605,913,611 B, xray.jsonl 46,324 B.
 - Mail unread: 42, all automated (Google/YouTube/Google Play/GitHub/HF notices) - no human question, nothing sent.
 - STATUS.md 15:16 entry added (local commit only, owner rule no push without OK), sync after commit. Nothing launched or killed (trainer holds GPU).
+
+## 2027-01-01 15:33 IST wake (autopilot, timer): A4 at 32000/60000, new best val_ce 4.9388 @31799; trainer code committed to git
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent; no game process. Trigger said "no processes" - WRONG: A4 trainer pid 1630952 alive (hermes-env/bin/python -u train_moe_v3.py --preset b08 --resident --amp --no-ckpt --seq 512 --batch 4 --steps 60000 --lr 3e-3 --seed 32), log part2/runs/moe_v3_b08_a4_train.log 129 lines.
+- nvidia-smi still fails NVML mismatch (lib 620.85 vs kernel module 620.73.04); tool-only, trainer on cuda at ~1946 tok/s, vram 2.88-3.19 GiB, 0 nan. Drivers untouched.
+- ONE piece of work: git-tracked the code that runs the sweep. train_moe_v3.py (1,431 lines, 59,663 B, the b08 MoE trainer) was untracked and glassnet_chain_b08_lean.sh had an uncommitted VRAM-guard fix (NVML dead -> torch.cuda.mem_get_info fallback, else wait). Committed locally as 312a5e5. No push (owner rule).
+- Log numbers (read-only parse): best val_ce 4.9388 @31799 (line 114), 20 VAL rows (30099 4.9457 .. 31999 4.9419), step 32000, elapsed 2515.3 s -> 1.257 s/step, peak 3.193 GiB. roll-MOE-V3B08-A4/: best.pt 15:28, latest.pt 15:32, xray.jsonl 77,195 B.
+- Mail unread 42 (10 shown this wake: Google/YouTube notices only), nothing sent. STATUS.md 15:33 entry added, local commit only, sync after commit. Nothing launched or killed.
