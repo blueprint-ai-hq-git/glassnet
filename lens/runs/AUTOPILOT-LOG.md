@@ -19513,3 +19513,6 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Checkpoints: best.pt 1,605,912,275 B 14:26:30, latest.pt 1,605,913,611 B 14:28:36, xray.jsonl 146 lines 564,101 B. 374 steps left (~8 min); end-of-arm report lens/scripts/run_moe_v3_a3_final_report.sh is queued and driver chains it after part2/runs/MOE-V3B08A3-DONE.
 - Mail unread: automated notices only (GitHub token notice); nothing sent. Nothing launched or killed this wake (trainer holds the GPU).
 - Public docs: STATUS.md 14:31 entry added with verified numbers; local commit only (owner rule 2026-12-14: no push without his OK), sync after commit.
+
+
+- wake 2027-01-01 14:50 (autopilot, timer): A3 FINISHED - best val_ce 4.9416 @29799, latest 4.9485 @29999 (lens/runs/MOE-V3B08A3-FINAL.txt), 150 VAL rows, 0 nan, 1.263 s/step, peak 3.214 GiB. Queue was empty and driver idle; queued A4 (part2/scripts/continue_moe_v3_b08_a4.sh, from A3 final.pt at lr 3e-3, --steps 60000 = 30001 more steps, fresh dir roll-MOE-V3B08-A4, ck-every 250) - conservative revertible default (same 3x lr step-down as A2->A3, A3 slope still -0.00115 CE/100 steps). STATUS.md entry added; local commit only (owner rule: no push without OK), sync after commit.

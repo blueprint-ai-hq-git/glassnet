@@ -12261,3 +12261,14 @@ Same arm still running (pid 42178, log `part2/runs/moe_v3_b08_a3_train.log` at s
 - 586 step rows (15000..29625), 1.262 s/step average, 1,635.6 tok/s instant, peak VRAM **3.214 GiB**, 0 nan lines
 - checkpoints in `lens/runs/roll-MOE-V3B08-A3/` (`best.pt` 1,605,912,275 bytes written 14:26:30, `latest.pt` 1,605,913,611 bytes written 14:28:36, `xray.jsonl` 146 rows 564,101 bytes)
 - 374 steps left to 29999 (~8 min at 1.262 s/step); the queued end-of-arm report `lens/scripts/run_moe_v3_a3_final_report.sh` starts automatically after `part2/runs/MOE-V3B08A3-DONE`
+
+
+### 2027-01-01 14:50 - MOE-V3 b08 arm A3 FINISHED: best val_ce 4.9416 @29799, latest 4.9485 @29999 (0.2443 below A2 best 5.1859)
+
+A3 completed all 15,000 continuation steps (15000..29999) at 14:40; end-of-arm report `lens/runs/MOE-V3B08A3-FINAL.txt` (written by `lens/scripts/run_moe_v3_a3_final_report.sh`, from `part2/runs/moe_v3_b08_a3_train.log`):
+
+- validation cross-entropy: **4.9416 best** @29799 (150 VAL rows), latest 4.9485 @29999, **0.2443 below** A2's best 5.1859
+- 601 step rows (15000..29999), 1.263 s/step average, 1,935.3 tok/s instant, peak VRAM **3.214 GiB**, 0 nan lines
+- trend (`lens/runs/MOE-V3B08A3-TREND.txt`): OLS slope over last 30 VAL rows -0.00115 CE/100 steps, router entropy 1.0853, active experts 6.10, mem_frac 0.507 at step 29999
+- checkpoints in `lens/runs/roll-MOE-V3B08-A3/`: `best.pt` 1,605,912,275 bytes, `latest.pt` 1,605,913,611 bytes, `final.pt` 1,605,913,231 bytes, `xray.jsonl` 150 rows 579,565 bytes
+- next: arm A4 queued (`part2/scripts/continue_moe_v3_b08_a4.sh`, from A3 `final.pt` at lr 3e-3, --steps 60000, fresh dir `roll-MOE-V3B08-A4`)
