@@ -19558,3 +19558,11 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - roll-MOE-V3B08-A4/: best.pt 16:36, latest.pt 16:45, xray.jsonl 212,182 B (55 rows). Disk 21 GiB free (96% used).
 - Mail unread 42 (top 10: Google x3, YouTube, Google Play, automated) - no human question, nothing sent.
 - STATUS.md 16:47 entry added, local commit only (no push per 2026-12-14 rule), sync after commit.
+
+## 2027-01-01 17:17 IST wake (autopilot, timer): A4 at 37050/60000, new best val_ce 4.9299 @36999
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process. Trigger again said "no processes / stale log" - WRONG: A4 trainer pid 1630952 alive 2h26m (hermes-env/bin/python -u train_moe_v3.py --preset b08 --resident --amp --no-ckpt --seq 512 --batch 4 --steps 60000), log part2/runs/moe_v3_b08_a4_train.log 430 lines written 17:16.
+- nvidia-smi still NVML driver/library mismatch (lib 620.85) - tool-only; trainer on CUDA, 2.85-2.96 GiB, peak 3.223, 0 nan lines found. Drivers untouched, nothing launched or killed.
+- ONE piece of work (read-only parse + public doc update): 70 VAL rows (30099 4.9457 .. 36999 4.9299); NEW BEST val_ce 4.9299 @36999 (part2/runs/moe_v3_b08_a4_train.log line 426), beating 4.9303 @35799; 0.0117 below A3's best 4.9416 (verified in part2/runs/moe_v3_b08_a3_train.log). Step 37050; last 975 steps = 1157.0 s logged train time = 1.187 s/step (~1726 tok/s implied), last row 1939.6 tok/s. Remaining 22950 steps ~7.6 h -> ETA ~00:50 IST.
+- roll-MOE-V3B08-A4/: best.pt 1,605,912,275 B 17:15, latest.pt 1,605,913,611 B 17:15, xray.jsonl 270,043 B (70 rows) 17:15. Disk 21 GiB free (96%).
+- Mail unread: top 10 all automated (Google/GitHub notices), no human question, nothing sent.
+- STATUS.md 17:17 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
