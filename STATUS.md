@@ -12312,3 +12312,11 @@ A4 still running (pid 1630952, log `part2/runs/moe_v3_b08_a4_train.log`, parsed 
 - validation cross-entropy: best **4.9350** @33399 (`part2/runs/moe_v3_b08_a4_train.log` line 210), 40 VAL rows (30099 4.9457 .. 33999 4.9374), 0 nan, 0.0066 below A3's best 4.9416
 - step 34,000/60,000, elapsed 5,120.0 s, 0.151 s/step average, ~1,930-1,950 tok/s, peak VRAM 3.202 GiB
 - checkpoints in `lens/runs/roll-MOE-V3B08-A4/`: `best.pt` 1,605,912,275 bytes written 16:04, `latest.pt` 1,605,913,611 bytes 16:16, `xray.jsonl` 154,335 bytes (40 rows)
+
+
+### 2027-01-01 16:47 - MOE-V3 b08 arm A4 at step 35575/60000, new best val_ce 4.9347 @34999
+
+- validation cross-entropy: best **4.9347** @34999 (`part2/runs/moe_v3_b08_a4_train.log` line 306), 55 VAL rows (30099 4.9457 .. 35499 4.9354), 0 nan lines, 0.0069 below A3's best 4.9416
+- step 35,575/60,000, elapsed 6,981.6 s, 0.196 s/step average, ~1,932-1,939 tok/s on the last four log rows, peak VRAM 3.215 GiB
+- checkpoints in `lens/runs/roll-MOE-V3B08-A4/`: `best.pt` 1,605,912,275 bytes written 16:36, `latest.pt` 1,605,913,611 bytes 16:45, `xray.jsonl` 212,182 bytes (55 rows)
+- note: `nvidia-smi` still fails with an NVML driver/library mismatch (library 620.85); the trainer is unaffected on CUDA, drivers were not touched
