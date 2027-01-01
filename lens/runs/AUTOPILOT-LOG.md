@@ -19414,3 +19414,11 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - nvidia-smi still fails NVML mismatch (kernel module 620.73 vs userspace lib 620.85); trainer CUDA unaffected, not touched (owner rule: never touch GPU drivers).
 - Mail unread: automated Google/YouTube/Play/GitHub notices only; nothing sent. Queue entry IS the running job (MOE-V3B08A3-DONE absent as expected). Nothing launched or killed.
 - Public docs: STATUS.md 11:17 entry added with verified numbers; local commit only (owner rule 2026-12-14: no push without his OK).
+
+## 2027-01-01 11:31 IST wake (autopilot, timer): A3 best val_ce 5.0367 (60 VAL rows), latest 5.0471 @20999
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent; no game process. Trigger reported "no processes" again - WRONG: trainer pid 42178 (train_moe_v3.py --preset b08 --resident --amp --no-ckpt --seq 512 --batch 4 --steps 30000 --lr 1e-2 --seed 31) alive, 42.4% cpu, log at step 21025 (elapsed 7680.8s); launcher pids 40191/40193 alive.
+- ONE piece of work (read-only, nice 19 ionice c3): re-ran lens/scripts/check_moe_v3_a3.py -> lens/runs/MOE-V3B08A3-CHECK.txt (exit 0). 60 VAL rows: first 5.1608 @15099, best 5.0367, latest 5.0471 @20999 (-0.1388 vs A2 best 5.1859). 242 step rows 15000..21025, 1.274 s/step avg, 1921.0 tok/s instant, peak vram 3.204 GiB, 0 nan.
+- Checkpoints: best.pt 1,605,912,275 B 11:24:44; latest.pt 1,605,913,611 B 11:30:50; xray.jsonl 60 lines 231,707 B.
+- nvidia-smi still fails NVML mismatch (kernel 620.73 vs lib 620.85); trainer CUDA unaffected. Not touched (owner rule: never touch GPU drivers).
+- Mail unread: automated Google/YouTube/Play notices only; nothing sent. Queue entry IS the running job (MOE-V3B08A3-DONE absent). Nothing launched or killed.
+- Public docs: STATUS.md 11:31 entry added with verified numbers; local commit only (owner rule 2026-12-14: no push without his OK).

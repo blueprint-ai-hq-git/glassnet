@@ -12182,3 +12182,12 @@ Same arm still running (pid 42178, log `part2/runs/moe_v3_b08_a3_train.log` at s
 - 214 step rows (15000..20325), 1.279 s/step average, 1,942.2 tok/s instant, peak VRAM **3.204 GiB**, 0 nan lines
 - checkpoints in `lens/runs/roll-MOE-V3B08-A3/` (`best.pt` 1,605,912,275 bytes written 11:16:24, `latest.pt` 1,605,913,611 bytes written 11:15:00, `xray.jsonl` 53 rows 204,671 bytes)
 - `nvidia-smi` still fails with NVML driver/library mismatch (kernel 620.73 vs lib 620.85); training is unaffected (torch CUDA works)
+
+### 2027-01-01 11:31 - MOE-V3 b08 arm A3: best val_ce 5.0367 (60 VAL rows), latest 5.0471 @20999 (0.1388 below A2 best 5.1859)
+
+Same arm still running (pid 42178, log `part2/runs/moe_v3_b08_a3_train.log` at step 21025, elapsed 7680.8 s); re-checked read-only with `lens/scripts/check_moe_v3_a3.py` -> `lens/runs/MOE-V3B08A3-CHECK.txt`:
+
+- validation cross-entropy: **5.0367 best** (60 VAL rows), latest 5.0471 @20999, **0.1388 below** A2's best 5.1859
+- 242 step rows (15000..21025), 1.274 s/step average, 1,921.0 tok/s instant, peak VRAM **3.204 GiB**, 0 nan lines
+- checkpoints in `lens/runs/roll-MOE-V3B08-A3/` (`best.pt` 1,605,912,275 bytes written 11:24:44, `latest.pt` 1,605,913,611 bytes written 11:30:50, `xray.jsonl` 60 rows 231,707 bytes)
+- `nvidia-smi` still fails with NVML driver/library mismatch (kernel 620.73 vs lib 620.85); training is unaffected (torch CUDA works)
