@@ -19624,3 +19624,22 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Mail unread 42, top 2 Google/YouTube automated - no human question, nothing sent.
 - nvidia-smi still NVML driver/library mismatch (lib 620.85) - tool-only, drivers untouched.
 - STATUS.md 19:18 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
+
+## 2027-01-01 19:33 WAKE (game on: sober running) - verified only, no launch, no new number
+
+- Trigger said no project process was running and the newest child log was stale; that was WRONG. Verified with pgrep: PID 1630633 `part2/scripts/continue_moe_v3_b08_a4.sh` is alive (parent 1630631 `/home/yahya/.local/bin/gs_run.sh`), log `part2/runs/moe_v3_b08_a4_train.log` written 19:30:55, 67,950 bytes.
+- A4 progress: step 42675, ce 5.8247, 1110.7 tok/s, VRAM 2.958 GiB (peak 3.223). VAL step 42699: val_ce 4.9282, best 4.9243 (unchanged, line 768). No nan.
+- Checkpoint freshness OK: `lens/runs/roll-MOE-V3B08-A4/latest.pt` 1,605,913,611 B written 19:25, `best.pt` 18:38 (both < 2 h old). xray.jsonl still being appended (19:31).
+- Machine fault found: `nvidia-smi` fails with "Failed to initialize NVML: Driver/library version mismatch (NVML library version: 620.85)", so the trigger's GPU probe returns garbage; torch CUDA itself is fine (`/home/yahya/hermes-env/bin/python -c "torch.cuda.is_available()"` -> True, GTX 1660 SUPER). Not touched: GPU drivers are off-limits.
+- Mail: 71 unread, all automated senders (Google, GitHub, HuggingFace, YouTube, Google Play). No human question to answer.
+- Sober/RobloxPlayer/cs2 check: sober IS running -> no GPU work, no heavy CPU; did only this nice 19 / ionice 3 read-only verification. Queue head A4 stays as the running entry; nothing new launched.
+
+## 2027-01-01 19:50 IST wake (autopilot, timer): A4 at 43,150/60,000, best 4.9243 @41099 unchanged; A5 script staged
+
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent. Trigger said no project process - WRONG: trainer pid 1630952 (`train_moe_v3.py --preset b08 ... --out lens/runs/roll-MOE-V3B08-A4`) alive 4h57m under `part2/scripts/continue_moe_v3_b08_a4.sh` (pid 1630633) under `gs_run.sh` (pid 1630631); log part2/runs/moe_v3_b08_a4_train.log mtime 19:47. DONE marker part2/runs/MOE-V3B08A4-DONE absent.
+- Game check: `sober` running (pids 2693707/2693722 bwrap) -> no GPU launch, nothing killed. Only light CPU work at nice 19 ionice 3.
+- A4 progress: 131 VAL rows (30099 4.9457 .. 43099 4.9274); best still 4.9243 @41099 (line 672). Last 30 VAL rows slope -0.00014 CE/100 steps = FLAT at lr 3e-3. Last 50 steps: 17664.0s -> 17756.3s = 1.85 s/step; remaining 16,850 steps ~8.7 h (ETA ~04:30 IST). 0 nan lines.
+- Checkpoints lens/runs/roll-MOE-V3B08-A4/: latest.pt 1,605,913,611 B 19:42, best.pt 1,605,912,275 B 18:38, xray.jsonl 505,560 B 19:45.
+- ONE piece of work: staged part2/scripts/continue_moe_v3_b08_a5.sh (bash -n OK) - A4 final.pt -> fresh roll-MOE-V3B08-A5 at lr 1e-3, 3x step-down continuing the A2 3e-2 -> A3 1e-2 -> A4 3e-3 pattern, --steps 75000 (absolute), seed 33, ck-every 250, refuses if A4 final.pt missing, touches MOE-V3B08A5-DONE only on rc=0. NOT queued, NOT launched (sober running + A4 is the queue head).
+- Mail: gn_mail.py unread returned automated senders only (GitHub security notices Nov 5, Google) - no human question, nothing sent.
+- nvidia-smi still NVML driver/library mismatch (lib 620.85); torch CUDA unaffected, drivers untouched.
