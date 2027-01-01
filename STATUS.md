@@ -12217,4 +12217,13 @@ Same arm still running (pid 42178, log `part2/runs/moe_v3_b08_a3_train.log` at s
 - validation cross-entropy: **5.0198 best** (82 VAL rows), latest 5.0273 @23199, **0.1661 below** A2's best 5.1859
 - 331 step rows (15000..23250), 1.262 s/step average, 1,057.8 tok/s instant, peak VRAM **3.214 GiB**, 0 nan lines
 - checkpoints in `lens/runs/roll-MOE-V3B08-A3/` (`best.pt` 1,605,912,275 bytes written 12:11:26, `latest.pt` 1,605,913,611 bytes written 12:16:44, `xray.jsonl` 82 rows 316,716 bytes)
+
+### 2027-01-01 13:05 - MOE-V3 b08 arm A3: best val_ce 4.9913 (103 VAL rows), latest 4.9962 @25299 (0.1897 below A2 best 5.1859)
+
+Same arm still running (pid 42178, log `part2/runs/moe_v3_b08_a3_train.log` at step 25350, elapsed 13118.4 s); re-checked read-only with `lens/scripts/check_moe_v3_a3.py` -> `lens/runs/MOE-V3B08A3-CHECK.txt`:
+
+- validation cross-entropy: **4.9913 best** (103 VAL rows, at step 25099), latest 4.9962 @25299, **0.1897 below** A2's best 5.1859
+- 415 step rows (15000..25350), 1.267 s/step average, 1,589.7 tok/s instant, peak VRAM **3.214 GiB**, 0 nan lines
+- checkpoints in `lens/runs/roll-MOE-V3B08-A3/` (`best.pt` 1,605,912,275 bytes written 12:57:02, `latest.pt` 1,605,913,611 bytes written 13:00:01, `xray.jsonl` 103 rows 397,930 bytes)
+- a NEW process still gets a working CUDA context on this box (fresh `torch.cuda` init: GTX 1660 SUPER, 1,675 MiB free of 5,759 MiB) even though `nvidia-smi` fails with NVML driver/library mismatch (kernel 620.73 vs lib 620.85); the next queued arm can launch
 - `nvidia-smi` still fails with NVML driver/library mismatch (kernel 620.73 vs lib 620.85); training is unaffected (torch CUDA works)
