@@ -18,11 +18,23 @@ MARK=lens/runs/MOE-V3B08A4-FINAL-DONE
 CHECK=lens/runs/MOE-V3B08A4-CHECK.txt
 TREND=lens/runs/MOE-V3B08A4-TREND.txt
 
+# 2027-01-01 20:35: the wait cap was 10800 s (3 h, copied from the A3 script). A4 needs
+# ~7 h more (step 44500/60000 at 20:32, ~1.63 s/step, elapsed 20486 s), so a 3 h cap would
+# have expired while A4 was still training and the checkers would have written an
+# INCOMPLETE log out as "FINAL". Cap raised to 43200 s (12 h) and the script now FAILS
+# CLOSED: if the marker is still absent at the cap, it exits 3 without writing FINAL.txt
+# or the FINAL-DONE marker, so a partial arm can never be published as final.
 waited=0
-while [ ! -f "$DONE" ] && [ "$waited" -lt 10800 ]; do
+while [ ! -f "$DONE" ] && [ "$waited" -lt 43200 ]; do
   sleep 60
   waited=$((waited + 60))
 done
+
+if [ ! -f "$DONE" ]; then
+  echo "MOE-V3 b08 A4 FINAL REPORT NOT WRITTEN: $DONE absent after waiting ${waited}s ($(date '+%Y-%m-%d %H:%M:%S IST')); A4 still running or died without a marker."
+  echo "OUTCOME: MOE_V3B08A4_FINAL_NOT_READY"
+  exit 3
+fi
 
 {
   echo "MOE-V3 b08 A4 FINAL REPORT  $(date '+%Y-%m-%d %H:%M:%S IST')"
