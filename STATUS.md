@@ -12298,3 +12298,10 @@ A4 still running (pid 1630952, log `part2/runs/moe_v3_b08_a4_train.log`, parsed 
 - step 32,000/60,000, elapsed 2,515.3 s, 1.257 s/step average, 0 nan lines, peak VRAM 3.193 GiB
 - checkpoints in `lens/runs/roll-MOE-V3B08-A4/`: `best.pt` 1,605,912,275 bytes written 15:28, `latest.pt` 1,605,913,611 bytes 15:32, `xray.jsonl` 77,195 bytes
 - code: `train_moe_v3.py` (the trainer that runs A2/A3/A4) was untracked and is now committed, together with the chain VRAM-guard fix for the dead NVML (`312a5e5`)
+
+
+### 2027-01-01 16:06 - MOE-V3 b08 arm A4 at step 33325/60000, new best val_ce 4.9355 @33199
+
+- validation cross-entropy: best **4.9355** @33199 (`part2/runs/moe_v3_b08_a4_train.log` line 198), 33 VAL rows (30099 4.9457 .. 33299 4.9378), 0 nan, 0.0061 below A3's best 4.9416
+- step 33,325/60,000, elapsed 4,280.1 s, peak VRAM 3.202 GiB, ~1,796-1,869 tok/s
+- checkpoints in `lens/runs/roll-MOE-V3B08-A4/`: `best.pt` 1,605,912,275 bytes written 15:58, `latest.pt` 1,605,913,611 bytes 16:00, `xray.jsonl` 127,332 bytes (33 rows)

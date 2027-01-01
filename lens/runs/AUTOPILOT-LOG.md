@@ -19536,3 +19536,9 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - ONE piece of work: git-tracked the code that runs the sweep. train_moe_v3.py (1,431 lines, 59,663 B, the b08 MoE trainer) was untracked and glassnet_chain_b08_lean.sh had an uncommitted VRAM-guard fix (NVML dead -> torch.cuda.mem_get_info fallback, else wait). Committed locally as 312a5e5. No push (owner rule).
 - Log numbers (read-only parse): best val_ce 4.9388 @31799 (line 114), 20 VAL rows (30099 4.9457 .. 31999 4.9419), step 32000, elapsed 2515.3 s -> 1.257 s/step, peak 3.193 GiB. roll-MOE-V3B08-A4/: best.pt 15:28, latest.pt 15:32, xray.jsonl 77,195 B.
 - Mail unread 42 (10 shown this wake: Google/YouTube notices only), nothing sent. STATUS.md 15:33 entry added, local commit only, sync after commit. Nothing launched or killed.
+
+## 2027-01-01 15:47 IST wake (autopilot, timer): A4 at 32700/60000, best val_ce unchanged 4.9388 @31799
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game. Trigger said "no processes" - WRONG again: A4 trainer pid 1630952 alive under gs_run.sh (pid 1630631) / continue_moe_v3_b08_a4.sh; log part2/runs/moe_v3_b08_a4_train.log written 15:46, 167 lines.
+- nvidia-smi still NVML mismatch (lib 620.85 vs module); tool-only - trainer on CUDA, vram 2.88-2.95 GiB, peak 3.193, 0 nan. Drivers untouched, nothing launched or killed.
+- ONE piece of work (read-only parse, nice 19 ionice c3): 26 VAL rows (30099 4.9457 .. 32599 4.9400), best 4.9388 @31799 (line 114), new rows 32499 4.9406 / 32599 4.9400 did NOT beat it. Last step 32700 ce 5.41 ~ 1.10-1.25 s/step (median last 60 rows 1.10, full-run 1.25), so ~8.3-9.5 h to step 60000. roll-MOE-V3B08-A4/latest.pt 15:43, xray.jsonl 100,325 B 15:45.
+- Mail unread 42, senders all automated (Google x4, YouTube, Google Play, GitHub x3, HF) - no human question, nothing sent. No public doc changed -> no commit.
