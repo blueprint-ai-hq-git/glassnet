@@ -12235,3 +12235,11 @@ Same arm still running (pid 42178, log `part2/runs/moe_v3_b08_a3_train.log` at s
 - validation cross-entropy: **4.9744 best** (118 VAL rows, at step 26799), previous best 4.9793 @26199, **0.2115 below** A2's best 5.1859
 - 472 step rows (15000..26775), 1.266 s/step average, peak VRAM **3.214 GiB**, 0 nan lines
 - `lens/runs/roll-MOE-V3B08-A3/best.pt` (1,605,912,275 bytes, written 13:33:04) re-loaded on CPU with the trainer's own loader flags by `lens/scripts/verify_moe_v3_ckpt.py` -> `lens/runs/MOE-V3B08A3-BESTPT-VERIFY.txt`: format moe_v3_resident_v1, step 26799, best_val 4.974433 (matches the log line), 373 tensors, 808,686,592 numbers, 1.506 GiB payload, 0 bfloat16, 0 non-finite values, VERDICT PASS
+
+### 2027-01-01 13:47 - MOE-V3 b08 arm A3: best val_ce 4.9675 (124 VAL rows), latest 4.9675 @27399 (0.2184 below A2 best 5.1859)
+
+Same arm still running (pid 42178, log `part2/runs/moe_v3_b08_a3_train.log` at step 27475, elapsed 15814.4 s); re-checked read-only with `lens/scripts/check_moe_v3_a3.py` -> `lens/runs/MOE-V3B08A3-CHECK.txt`:
+
+- validation cross-entropy: **4.9675 best** (124 VAL rows), latest 4.9675 @27399, **0.2184 below** A2's best 5.1859
+- 500 step rows (15000..27475), 1.268 s/step average, 1,946.5 tok/s instant, peak VRAM **3.214 GiB**, 0 nan lines
+- checkpoints in `lens/runs/roll-MOE-V3B08-A3/` (`best.pt` 1,605,912,275 bytes written 13:45:31, `latest.pt` 1,605,913,611 bytes written 13:42:32, `xray.jsonl` 124 rows 479,070 bytes)
