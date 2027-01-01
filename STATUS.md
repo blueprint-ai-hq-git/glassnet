@@ -12396,3 +12396,11 @@ A4 still running (pid 1630952, log `part2/runs/moe_v3_b08_a4_train.log`, parsed 
 - checkpoints in `lens/runs/roll-MOE-V3B08-A4/`: `best.pt` 1,605,912,275 bytes 18:38, `latest.pt` 1,605,913,611 bytes 19:42, `xray.jsonl` 505,560 bytes 19:45
 - staged (not launched) `part2/scripts/continue_moe_v3_b08_a5.sh`: A5 at lr 1e-3 from A4's final checkpoint, syntax checked
 - `nvidia-smi` still fails with an NVML driver/library mismatch (library 620.85); trainer unaffected on CUDA, drivers not touched
+
+### 2027-01-01 20:02 - MOE-V3 b08 arm A4 at 43,600/60,000, best 4.9243 @41099 unchanged; LR ladder measured saturated
+
+- validation cross-entropy: best **4.9243** @41099 (`part2/runs/moe_v3_b08_a4_train.log` line 672) unchanged; 136 VAL rows (30099 4.9457 .. 43599 4.9247)
+- the LR step-down ladder is saturated (parse of `part2/runs/moe_v3_b08_a2/a3/a4_train.log`): last-20-row slopes -0.01106 (A2 lr 3e-2) -> -0.00132 (A3 lr 1e-2) -> -0.00006 (A4 lr 3e-3) CE per 100 steps; best-to-best step-down gain fell from -0.2443 (A3) to -0.0173 (A4), 14x smaller
+- trainer pid 1630952 alive; step 43,600/60,000, elapsed 18,667.0 s, 0 nan lines, peak VRAM 3.223 GiB; last 500 steps 2.006 s/step -> remaining ~9.1 h (ETA ~05:05 IST)
+- checkpoints in `lens/runs/roll-MOE-V3B08-A4/`: `best.pt` 1,605,912,275 bytes 18:38, `latest.pt` 1,605,913,611 bytes 19:58, `xray.jsonl` 524,891 bytes 20:01
+- `sober` running on CPU, so no new GPU work launched; `nvidia-smi` still fails with an NVML driver/library mismatch (library 620.85), trainer unaffected, drivers not touched
