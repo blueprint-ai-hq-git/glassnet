@@ -12320,3 +12320,12 @@ A4 still running (pid 1630952, log `part2/runs/moe_v3_b08_a4_train.log`, parsed 
 - step 35,575/60,000, elapsed 6,981.6 s, 0.196 s/step average, ~1,932-1,939 tok/s on the last four log rows, peak VRAM 3.215 GiB
 - checkpoints in `lens/runs/roll-MOE-V3B08-A4/`: `best.pt` 1,605,912,275 bytes written 16:36, `latest.pt` 1,605,913,611 bytes 16:45, `xray.jsonl` 212,182 bytes (55 rows)
 - note: `nvidia-smi` still fails with an NVML driver/library mismatch (library 620.85); the trainer is unaffected on CUDA, drivers were not touched
+
+
+### 2027-01-01 17:05 - MOE-V3 b08 arm A4 at step 36275/60000, new best val_ce 4.9303 @35799
+
+- validation cross-entropy: best **4.9303** @35799 (`part2/runs/moe_v3_b08_a4_train.log` line 354), 62 VAL rows (30099 4.9457 .. 36199 4.9315), 0 nan lines, 0.0113 below A3's best 4.9416
+- step 36,275/60,000, elapsed 7,823.1 s, 700 steps in 841.5 s = 1.20 s/step, ~1,932 tok/s on the last log row, peak VRAM 3.215 GiB
+- checkpoints in `lens/runs/roll-MOE-V3B08-A4/`: `best.pt` 1,605,912,275 bytes written 16:52, `latest.pt` 1,605,913,611 bytes 17:00, `xray.jsonl` 239,182 bytes
+- trainer pid 1630952 alive (2h10m elapsed); at 1.20 s/step the remaining 23,725 steps are ~7.9 h -> ETA about 01:00 IST
+- note: `nvidia-smi` still fails with an NVML driver/library mismatch (library 620.85); the trainer is unaffected on CUDA, drivers were not touched
