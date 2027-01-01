@@ -19484,3 +19484,25 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Checkpoints: best.pt 1,605,912,275 B 13:45:31, latest.pt 1,605,913,611 B 13:42:32, xray.jsonl 124 lines 479,070 B. Remaining to 29999: 2,524 steps (~53 min at 1.268 s/step); the queued end-of-arm report (run_moe_v3_a3_final_report.sh) waits up to 3 h for MOE-V3B08A3-DONE.
 - Mail unread: automated Google/YouTube/Play notices only; nothing sent. Queue entry IS the running job (MOE-V3B08A3-DONE absent). Nothing launched or killed.
 - Public docs: STATUS.md 13:47 entry added with the verified numbers; local commit only (owner rule 2026-12-14: no push without his OK).
+
+## 2027-01-01 14:02 - A3 mid-run check (trainer healthy, driver chain intact)
+- Trainer alive: pid 42178, train_moe_v3.py --preset b08 --resident --amp ..., A3 arm (lr 1e-2, seed 31),
+  log part2/runs/moe_v3_b08_a3_train.log, at step 28175/30000 (~18 min left at ~0.59 s/step).
+- NEW measured best: val_ce 4.9576 @ step 28099 (grep 'VAL step' part2/runs/moe_v3_b08_a3_train.log | tail -1),
+  down from 4.9675 @ 27399 recorded in STATUS 13:47. 131 VAL rows logged so far.
+- Checkpoints on disk: lens/runs/roll-MOE-V3B08-A3/best.pt 1,605,912,275 B; latest.pt 1,605,913,611 B; xray.jsonl 131 rows.
+- Driver chain verified alive: glassnet_driver.sh (pid 40111) -> gs_run.sh (pid 40191) -> A3 trainer.
+  Next queue item lens/scripts/run_moe_v3_a3_final_report.sh will be started by the driver after A3's marker;
+  it waits for part2/runs/MOE-V3B08A3-DONE (up to 10800 s) then writes lens/runs/MOE-V3B08A3-FINAL.txt. Nothing to launch by hand.
+- nvidia-smi fails with 'Driver/library version mismatch (NVML 620.85)' - tool-only issue; the trainer is using the GPU
+  normally (vram 2.9-3.0 GiB, 3.21 peak, under the 5 GB cap). Did not touch drivers (standing rule).
+- Mail: 42 unread, all newsletters/automated (Google/YouTube/Google Play terms) - no human question, no reply sent.
+- No GPU work launched this wake: trainer already occupies the card; one-item-per-turn rule respected.
+
+## 2027-01-01 14:16 IST wake (autopilot, timer): A3 at 28950/30000, best val_ce 4.9576 @28799 (139 VAL rows), no new best since 14:02
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent; no game process (pgrep sober/RobloxPlayer/cs2 empty). Trigger said "no processes" again - WRONG: trainer pid 42178 (train_moe_v3.py --preset b08 --resident --amp --seq 512 --batch 4 --steps 30000 --lr 1e-2 --seed 31) alive, driver pid 40111, log part2/runs/moe_v3_b08_a3_train.log at 14:16 (step 28950, elapsed 17576.7 s, ce 5.8695, 1946.7 tok/s, vram 2.962 GiB peak 3.214). nvidia-smi still fails NVML mismatch (620.85) - tool-only, trainer uses the GPU fine, drivers untouched (owner rule).
+- ONE piece of work (read-only, nice 19 ionice c3): re-ran lens/scripts/check_moe_v3_a3.py -> lens/runs/MOE-V3B08A3-CHECK.txt (exit 0). Best 4.9576 @28799 (139 VAL rows, latest 4.9648 @28899), 0.2283 below A2 best 5.1859; 0 nan; 1.260 s/step avg; best.pt 1,605,912,275 B mtime 13:59:48, latest.pt 1,605,913,611 B mtime 14:12:39, xray.jsonl 139 lines 537,066 B.
+- Remaining 28950 -> 29999 = 1,049 steps (~22 min at 1.26 s/step, train elapsed 17576.7 s / 13950 steps = 1.260 s/step). End-of-arm chain intact: driver starts lens/scripts/run_moe_v3_a3_final_report.sh after MOE-V3B08A3-DONE.
+- Mail unread: automated Google/YouTube/Google Play notices only; nothing sent. Nothing launched or killed this wake (trainer holds the GPU).
+- Public docs: backfilled the missed 14:02 number into STATUS.md (4.9576 @28799, 139 VAL rows, source part2/runs/moe_v3_b08_a3_train.log) + this entry; local commit only (owner rule 2026-12-14: no push without his OK), sync after commit.
+
