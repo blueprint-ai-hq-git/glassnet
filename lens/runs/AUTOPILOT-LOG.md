@@ -19542,3 +19542,11 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - nvidia-smi still NVML mismatch (lib 620.85 vs module); tool-only - trainer on CUDA, vram 2.88-2.95 GiB, peak 3.193, 0 nan. Drivers untouched, nothing launched or killed.
 - ONE piece of work (read-only parse, nice 19 ionice c3): 26 VAL rows (30099 4.9457 .. 32599 4.9400), best 4.9388 @31799 (line 114), new rows 32499 4.9406 / 32599 4.9400 did NOT beat it. Last step 32700 ce 5.41 ~ 1.10-1.25 s/step (median last 60 rows 1.10, full-run 1.25), so ~8.3-9.5 h to step 60000. roll-MOE-V3B08-A4/latest.pt 15:43, xray.jsonl 100,325 B 15:45.
 - Mail unread 42, senders all automated (Google x4, YouTube, Google Play, GitHub x3, HF) - no human question, nothing sent. No public doc changed -> no commit.
+
+## 2027-01-01 16:18 IST wake (autopilot, timer): A4 at 34000/60000, new best val_ce 4.9350 @33399
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process (pgrep -x sober/RobloxPlayer/cs2 all empty). Trigger said "no processes" - WRONG again: A4 trainer pid 1630952 alive (train_moe_v3.py --preset b08 --resident --amp --no-ckpt --seq 512 --batch 4 --steps 60000), log part2/runs/moe_v3_b08_a4_train.log written 16:16, 248 lines.
+- nvidia-smi still fails NVML driver/library mismatch (lib 620.85); tool-only - trainer on CUDA, 2.90-2.98 GiB, peak 3.202, 0 nan. Drivers untouched, nothing launched or killed.
+- ONE piece of work (read-only parse + public doc update): 40 VAL rows (30099 4.9457 .. 33999 4.9374); NEW BEST val_ce 4.9350 @33399 (line 210), beating previous best 4.9355 @33199; 0.0066 below A3's best 4.9416. Step 34000, elapsed 5120.0 s -> 0.1506 s/step, ~1,930-1,950 tok/s (last line 1,105.8 tok/s dip). ~4.5 h to 60000 at this rate.
+- roll-MOE-V3B08-A4/: best.pt 1,605,912,275 B 16:04, latest.pt 1,605,913,611 B 16:16, xray.jsonl 154,335 B (40 rows). Disk 21 GiB free (96% used).
+- Mail unread 42 (top 10: Google x3, YouTube, Google Play, automated) - no human question, nothing sent.
+- STATUS.md 16:18 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
