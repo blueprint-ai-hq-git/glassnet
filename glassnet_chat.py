@@ -75,23 +75,29 @@ _ARITH = _re.compile(
 
 def clean_user(text):
     t = " ".join(text.strip().split())
-    tl = t.lower().rstrip("!?., ").strip()
+    t_core = t.rstrip("!?., ").strip()
+    tl = t_core.lower()
     words = tl.split()
     while words and words[-1] in _FILLER:
         words.pop()
+    core_words = t_core.split()[:len(words)]
     tl = " ".join(words)
+    t_core = " ".join(core_words)
+    if not tl:
+        return t
     m = _ARITH.match(tl)
     if m:
         op = {"plus": "+", "minus": "-", "times": "x", "*": "x",
               "multiplied by": "x"}.get(m.group(2), m.group(2))
         return "What is %s %s %s?" % (m.group(1), op, m.group(3))
-    for lead in ("whats ", "what's "):
+    for lead in ("whats ", "what's ", "Whats ", "What's "):
         if tl.startswith(lead):
-            tl = "what is " + tl[len(lead):]
+            t_core = "What is " + t_core[len(lead):]
+            tl = t_core.lower()
     if tl.startswith(("what is", "what was", "where is", "who is", "when is", "how many", "how much")):
-        return tl[0].upper() + tl[1:] + "?"
+        return t_core[0].upper() + t_core[1:] + "?"
     if t.endswith("?"):
-        return tl[0].upper() + tl[1:] + "?"
+        return t_core[0].upper() + t_core[1:] + "?"
     return t
 
 
@@ -217,6 +223,7 @@ def main():
             gc.collect()
             torch.cuda.empty_cache()
             s = GlassNetStream(m, capacity=a.ctx, gpu_keep=GPU_KEEP_TOKENS)
+            turn = 0
             print("(fresh stream - bank cleared)")
             continue
         if user == "/stats":
@@ -245,6 +252,7 @@ def main():
         if user.startswith("/load"):
             p = user.split(" ", 1)[1].strip()
             s, _tr = session_load(m, p)
+            turn = 1 if s.n > 0 else 0
             print("session restored: bank %d tokens" % s.n)
             continue
         if user.startswith("/img") or user.startswith("/audio"):
@@ -261,12 +269,12 @@ def main():
             s.ingest_latents(slots)   # (n,512) fp16 -> 1,024 B/token bank, same law
             continue
         turn += 1
-        last_user = user
         if a.no_clean is False:
             cleaned = clean_user(user)
             if cleaned != user:
                 print("   (sent as: %s)" % cleaned)
             user = cleaned
+        last_user = user
         if not a.multi and s.n > 0:
             # 2027-01-01: the 100M model is single-turn (measured drift in a shared stream);
             # default is a fresh bank per question. --multi keeps the history.
