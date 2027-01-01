@@ -19684,3 +19684,14 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Mail: gn_mail.py unread 42, top 10 all automated (Google ToS x4, YouTube, Google Play, GitHub, HuggingFace) - no human question, nothing sent.
 - nvidia-smi still NVML driver/library mismatch (lib 620.85; kernel module 620.73.04); torch CUDA fine inside the trainer; drivers untouched.
 - No new finished number -> STATUS.md untouched. Commit local only (no push w/o his OK per 2026-12-14).
+
+## 2027-01-01 21:02 IST wake (autopilot, timer): A4 new best 4.9175 @45399; trainer healthy at 46,000/60,000
+
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent. Trigger listed a stale pid 1637 and no trainer - WRONG: A4 trainer pid 1630952 alive under part2/scripts/continue_moe_v3_b08_a4.sh (1630633) under gs_run.sh (1630631). Log part2/runs/moe_v3_b08_a4_train.log mtime 21:02, 967 lines, 0 nan. DONE markers absent (part2/runs/MOE-V3B08A4-DONE, lens/runs/MOE-V3B08A4-FINAL-DONE).
+- Game check: sober/RobloxPlayer/cs2 NOT running. A4 owns the GPU and is the queue head, so nothing new launched; only nice 19 ionice 3 CPU work done.
+- A4 progress: step 45999, val_ce 4.9221, best 4.9175 @45399 (log line 930; tied again @45599 line 942) - beats the old best 4.9214 @43899 by 0.0039. vs A3 best 4.9416: -0.0241. 160 VAL rows (30099 4.9457 .. 45999 4.9221).
+- Checkpoint/health: lens/runs/roll-MOE-V3B08-A4 latest.pt 1,605,913,611 B 20:57, best.pt 1,605,912,275 B 20:54, xray.jsonl 160 lines / 617,591 B. 1.392 s/step avg over 640 logged steps, peak vram 3.223 GiB, 0 nan. Remaining 14,000 steps at ~1.39 s/step ~5.4 h, ETA ~02:25 IST Jan 2.
+- Report waiter alive: systemd --user unit gn-a4-final-report active (pid 3222947/3222959), log lens/runs/A4-FINAL-report.log; waits up to 12 h fail-closed for part2/runs/MOE-V3B08A4-DONE, then runs both A4 checkers and writes MOE-V3B08A4-FINAL.txt + FINAL-DONE.
+- Re-ran lens/scripts/check_moe_v3_a4.py (nice 19 ionice 3) -> lens/runs/MOE-V3B08A4-CHECK.txt refreshed (160 VAL rows, best 4.9175).
+- Mail: gn_mail.py unread 42, top 10 all automated (Google ToS, YouTube, Google Play) - no human question, nothing sent.
+- nvidia-smi still NVML driver/library mismatch (lib 620.85) - tool-only, torch CUDA fine inside the trainer, drivers untouched. No public doc changed -> nothing committed/pushed.

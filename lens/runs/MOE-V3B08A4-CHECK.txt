@@ -1,12 +1,12 @@
-MOE-V3 b08 A4 CHECK  2027-01-01 20:17:45 IST
+MOE-V3 b08 A4 CHECK  2027-01-01 21:02:20 IST
 log: /run/media/yahya/HARD DISK 4/GlassNet/part2/runs/moe_v3_b08_a4_train.log
 header: [moe-v3] preset=b08 | device=cuda | seq=512 | batch=4 | steps=60000 | lr=0.003 | opt=sgd | amp=True | ckpt_blocks=False | master_fp32=False | resident=True | shared_fp32=False | vram_cap=4.50 GiB | dry_run=False | gpu_smoke=False
 resume line: RESUMED from step 30000 | best 4.9416 | tok_seen=61440000
-VAL rows: 140 | first 30099 @4.9457 | latest 43999 @4.9241 | best 4.9214
-vs A3 best 4.9416: latest BEATS (-0.2618)
-steps logged: 562 (30000..44025) | last elapsed 19589.8s | 1.397 s/step avg | instant 1099.6 tok/s | peak vram 3.223 GiB
+VAL rows: 160 | first 30099 @4.9457 | latest 45999 @4.9221 | best 4.9175
+vs A3 best 4.9416: latest BEATS (-0.2638)
+steps logged: 640 (30000..45975) | last elapsed 22239.5s | 1.392 s/step avg | instant 1946.8 tok/s | peak vram 3.223 GiB
 nan mentions: 0
-best.pt: 1605912275 bytes mtime 2027-01-01 20:12:53
-latest.pt: 1605913611 bytes mtime 2027-01-01 20:16:33
-xray.jsonl: 140 lines, 540347 bytes
-xray last: {"step": 43999, "val": 4.92413, "tok_seen": 90112000, "elapsed_s": 19511.19, "vram_gib": 3.223, "n_experts": 16, "n_mem": 8, "top_k": 2, "expert_kinds": ["memorize", "memorize", "memorize", "memorize", "memorize", "memorize", "memorize", "memorize", "generalize", "generalize", "generalize", "general
+best.pt: 1605912275 bytes mtime 2027-01-01 20:54:37
+latest.pt: 1605913611 bytes mtime 2027-01-01 20:57:32
+xray.jsonl: 160 lines, 617591 bytes
+xray last: {"step": 45999, "val": 4.92209, "tok_seen": 94208000, "elapsed_s": 22269.88, "vram_gib": 3.223, "n_experts": 16, "n_mem": 8, "top_k": 2, "expert_kinds": ["memorize", "memorize", "memorize", "memorize", "memorize", "memorize", "memorize", "memorize", "generalize", "generalize", "generalize", "general
