@@ -8,7 +8,17 @@ export PATH="/usr/local/bin:/usr/bin:/bin:$HOME/.local/bin"
 cd "/run/media/yahya/HARD DISK 4/GlassNet" || exit 1
 LOG="lens/runs/distill-chain.log"
 PY=/home/yahya/hermes-env/bin/python
-gpu_free_mib() { /usr/bin/nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1; }
+# 2027-01-01: nvidia-smi/NVML is dead on this box (kernel 620.73 vs lib 620.85, needs reboot) and its stderr is
+# swallowed, so this returned "" and `[ "" -ge 4200 ]` errored -> the `until` exited at once and the VRAM guard
+# silently became "launch always". Fall back to torch.cuda.mem_get_info, and if both fail return 0 so the guard
+# WAITS instead of launching blind.
+gpu_free_mib() {
+  local f
+  f=$(/usr/bin/nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1)
+  case "$f" in ''|*[!0-9]*) f=$(/home/yahya/hermes-env/bin/python -c "import torch;free,total=torch.cuda.mem_get_info();print(free//(1<<20))" 2>/dev/null);; esac
+  case "$f" in ''|*[!0-9]*) f=0;; esac
+  echo "$f"
+}
 echo "$(date '+%F %T') | chain LEAN started (co-run with RL3)" >> "$LOG"
 while true; do
   if [ -f "lens/runs/.15M_DONE" ]; then
