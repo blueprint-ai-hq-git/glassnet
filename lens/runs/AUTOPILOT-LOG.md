@@ -19585,3 +19585,13 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Queue head part2/scripts/continue_moe_v3_b08_a4.sh is the script running this arm; DONE marker absent because the arm is still training - nothing else launched (6 GB card already at 3.0 GiB with the resume arm).
 - Mail unread 42 (top 10: Google, YouTube, Google Play, GitHub - all automated) - no human question, nothing sent.
 - STATUS.md 18:05 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
+
+
+## 2027-01-01 18:31 IST wake (autopilot, timer): A4 at 40850/60000, best val_ce still 4.9269 @38799
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process (sober/RobloxPlayer/cs2: none). Trigger said "no processes / stale log" - WRONG: A4 trainer pid 1630952 alive (3h41m), parent bash part2/scripts/continue_moe_v3_b08_a4.sh, log part2/runs/moe_v3_b08_a4_train.log 658 lines written 18:31.
+- nvidia-smi still NVML driver/library mismatch (lib 620.85) - tool-only; trainer logging 2.87-2.98 GiB vram, peak 3.223, 0 nan. Drivers untouched, nothing launched or killed (queue head IS the running arm).
+- ONE piece of work (read-only parse + public doc update): 108 VAL rows (30099 4.9457 .. 40799 4.9281); best unchanged 4.9269 @38799 (part2/runs/moe_v3_b08_a4_train.log line 534); last 15 VAL rows all above best so no improvement this window. Step 40850, elapsed 13256.7 s; last 75 steps 85.4 s = 1.139 s/step -> remaining 19150 steps ~6.1 h -> ETA ~00:35 IST.
+- lens/runs/roll-MOE-V3B08-A4/: best.pt 1,605,912,275 B 17:51, latest.pt 1,605,913,611 B 18:29, xray.jsonl 416,737 B (108 rows) 18:30. Disk 21 GiB free (96% used).
+- Mail unread 42 (top 10 all automated: Google/YouTube) - no human question, nothing sent.
+- Default taken (no new question asked; prior asks unanswered): keep A4 running to 60000, same conservative revertible arm.
+- STATUS.md 18:31 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
