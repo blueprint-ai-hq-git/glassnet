@@ -12128,3 +12128,12 @@ Arm A3 (lr 1e-2 from A2 `latest.pt`, `part2/scripts/continue_moe_v3_b08_a3.sh`, 
 - 13 step rows so far (15000..15300), 1.632 s/step over the first 492 s, peak VRAM **3.195 GiB**, 0 nan lines
 - checkpoints in `lens/runs/roll-MOE-V3B08-A3/` (`best.pt` 1,605,912,275 bytes, `latest.pt` 1,605,913,611 bytes, `xray.jsonl` 3 rows)
 - read-only check source: `lens/scripts/check_moe_v3_a3.py` -> `lens/runs/MOE-V3B08A3-CHECK.txt`
+
+### 2027-01-01 10:03 - MOE-V3 b08 arm A3: best val_ce 5.1106 @16699 (0.0753 below A2 best 5.1859)
+
+Arm A3 (`part2/scripts/continue_moe_v3_b08_a3.sh`, trainer pid 42178, log `part2/runs/moe_v3_b08_a3_train.log`) still running:
+
+- validation cross-entropy: **5.1106 best** @16699 (latest, 17 VAL rows), **0.0753 below** A2's best 5.1859
+- 72 step rows (15000..16775), 1.329 s/step average, 1,755.8 tok/s instant, peak VRAM **3.199 GiB**, 0 nan lines
+- checkpoints in `lens/runs/roll-MOE-V3B08-A3/` (`best.pt` 1,605,912,275 bytes, `latest.pt` 1,605,913,611 bytes, `xray.jsonl` 17 rows)
+- read-only check source: `lens/scripts/check_moe_v3_a3.py` -> `lens/runs/MOE-V3B08A3-CHECK.txt`
