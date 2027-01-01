@@ -12119,3 +12119,12 @@ Arm A2 (lr 3e-2, resumed from arm A, `part2/runs/moe_v3_b08_a2_train.log`, `part
 - checkpoints in `lens/runs/roll-MOE-V3B08-A2/` (`best.pt`, `final.pt`, `latest.pt`, `xray.jsonl`); old arm A untouched
 
 Next: `part2/scripts/continue_moe_v3_b08_a3.sh` (lr 1e-2 from A2 `latest.pt`, 30,000 steps, fresh `roll-MOE-V3B08-A3`) is prepared but not launched - a Roblox session holds the GPU.
+
+### 2027-01-01 09:32 - MOE-V3 b08 arm A3 running: best val_ce 5.1486 @15299 (beats A2 best 5.1859)
+
+Arm A3 (lr 1e-2 from A2 `latest.pt`, `part2/scripts/continue_moe_v3_b08_a3.sh`, `part2/runs/moe_v3_b08_a3_train.log`) is running (trainer pid 42178):
+
+- validation cross-entropy: **5.1608** @15099 -> **5.1486 best** @15299, **0.0373 below** A2's final best 5.1859
+- 13 step rows so far (15000..15300), 1.632 s/step over the first 492 s, peak VRAM **3.195 GiB**, 0 nan lines
+- checkpoints in `lens/runs/roll-MOE-V3B08-A3/` (`best.pt` 1,605,912,275 bytes, `latest.pt` 1,605,913,611 bytes, `xray.jsonl` 3 rows)
+- read-only check source: `lens/scripts/check_moe_v3_a3.py` -> `lens/runs/MOE-V3B08A3-CHECK.txt`
