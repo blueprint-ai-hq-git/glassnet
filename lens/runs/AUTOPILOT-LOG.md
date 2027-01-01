@@ -19516,3 +19516,10 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 
 
 - wake 2027-01-01 14:50 (autopilot, timer): A3 FINISHED - best val_ce 4.9416 @29799, latest 4.9485 @29999 (lens/runs/MOE-V3B08A3-FINAL.txt), 150 VAL rows, 0 nan, 1.263 s/step, peak 3.214 GiB. Queue was empty and driver idle; queued A4 (part2/scripts/continue_moe_v3_b08_a4.sh, from A3 final.pt at lr 3e-3, --steps 60000 = 30001 more steps, fresh dir roll-MOE-V3B08-A4, ck-every 250) - conservative revertible default (same 3x lr step-down as A2->A3, A3 slope still -0.00115 CE/100 steps). STATUS.md entry added; local commit only (owner rule: no push without OK), sync after commit.
+
+
+## 2027-01-01 15:02 IST wake (autopilot, timer): A4 RUNNING (pid 1630952), new best val_ce 4.9412 @30599
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent; no game process (pgrep sober/RobloxPlayer/cs2 only matched this wake's own command line). Trigger said "no processes" - WRONG: driver started A4 at 14:50 (QUEUE-DRIVER.log), trainer alive as /home/yahya/hermes-env/bin/python -u train_moe_v3.py --preset b08 --resident --amp --no-ckpt --seq 512 --batch 4 --steps 60000 --lr 3e-3 --seed 32 (pgrep 'train_moe_v3.py' finds it; the earlier python3 regex missed it because the venv binary is named `python`).
+- nvidia-smi still fails NVML driver/library mismatch (620.85 vs loaded module 620.73.04) - tool-only issue, trainer is using the GPU normally (vram 2.92-2.95 GiB, peak 3.186 GiB, 0 nan). Drivers untouched (owner rule).
+- ONE piece of work (read-only, nice 19 ionice c3): parsed part2/runs/moe_v3_b08_a4_train.log -> 6 VAL rows (30099 4.9457 .. 30599 4.9412), best 4.9412 @30599, 0 nan, peak 3.186 GiB, elapsed 646.1 s @ step 30575 (~1.11 s/step, ~1,947 tok/s). roll-MOE-V3B08-A4/: best.pt 1,605,912,275 B 15:02:31, latest.pt 1,605,913,611 B 15:00:19, xray.jsonl 23,178 B. STATUS.md 15:02 entry added; local commit only (owner rule: no push without OK), sync after commit.
+- Nothing launched or killed this wake (trainer holds the GPU). Mail: 42 unread automated notices only, nothing sent.
