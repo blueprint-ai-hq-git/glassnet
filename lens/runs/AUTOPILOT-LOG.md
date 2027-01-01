@@ -19575,3 +19575,13 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - roll-MOE-V3B08-A4/: best.pt 1,605,912,275 B 17:43, latest.pt 1,605,913,611 B 17:45, xray.jsonl 327,956 B (85 rows). Disk 21 GiB free (96% used).
 - Mail unread 42 (top 10: Google, YouTube, Google Play, GitHub - automated) - no human question, nothing sent.
 - STATUS.md 17:46 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
+
+
+## 2027-01-01 18:05 IST wake (autopilot, timer): A4 at 39325/60000, new best val_ce 4.9269 @38799
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent, no game process (pgrep -x sober/RobloxPlayer/cs2 empty). Trigger said "no processes" - WRONG: A4 trainer pid 1630952 alive (3h11m), parent bash part2/scripts/continue_moe_v3_b08_a4.sh, log part2/runs/moe_v3_b08_a4_train.log written 18:01 (565 lines, mtime 18:01:38).
+- nvidia-smi still NVML driver/library mismatch (lib 620.85) - tool-only; trainer logging 2.80-2.98 GiB, peak 3.223, 0 nan lines. Drivers untouched, nothing launched or killed (GPU already busy with the queue head's own arm).
+- ONE piece of work (read-only parse + public doc update): 93 VAL rows (30099 4.9457 .. 39299 4.9283); NEW BEST val_ce 4.9269 @38799 (part2/runs/moe_v3_b08_a4_train.log line 534), -0.0015 vs 4.9284 @38399, -0.0147 vs A3 best 4.9416 (lens/runs/MOE-V3B08A3-FINAL.txt line 24). Step 39325, elapsed 11444.9 s; last 75 steps 82.0 s = 1.093 s/step, ~1,882 tok/s -> remaining 20,675 steps ~6.3 h -> ETA ~00:18 IST.
+- roll-MOE-V3B08-A4/: best.pt 1,605,912,275 B 17:51, latest.pt 1,605,913,611 B 18:00, xray.jsonl 358,847 B (93 rows) 18:01. Disk 21 GiB free (96% used).
+- Queue head part2/scripts/continue_moe_v3_b08_a4.sh is the script running this arm; DONE marker absent because the arm is still training - nothing else launched (6 GB card already at 3.0 GiB with the resume arm).
+- Mail unread 42 (top 10: Google, YouTube, Google Play, GitHub - all automated) - no human question, nothing sent.
+- STATUS.md 18:05 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
