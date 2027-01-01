@@ -19604,3 +19604,14 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Mail unread 42 (top 3: Google, YouTube, Google Play - all automated) - no human question, nothing sent.
 - nvidia-smi still NVML driver/library mismatch (lib 620.85) - tool-only, drivers untouched.
 - STATUS.md 18:47 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
+
+
+## 2027-01-01 19:02 IST wake (autopilot, timer): A4 at ~41775/60000, best val_ce 4.9243 @41099 unchanged
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent. Trigger said "no processes" - WRONG: A4 trainer pid 1630952 alive (4h10m, parent part2/scripts/continue_moe_v3_b08_a4.sh), log part2/runs/moe_v3_b08_a4_train.log mtime 19:01 (713 lines, 62,910 B).
+- Game check: `sober` IS running again (pid 2693880 /app/bin/sober in bwrap, 24 min, 226% CPU, pid 2693707 bwrap wrapper) -> no new GPU work launched, nothing killed (A4 is the queue head itself, checkpointed every 250 steps, vram 2.9 GiB, peak 3.223, 0 nan).
+- ONE piece of work (read-only parse + log/status update): 117 VAL rows (30099 4.9457 .. 41699 4.9281); best still 4.9243 @41099 (line 672), no new best since 18:47. Step 41775, elapsed 15018.0 s; last 475 steps 964.7 s = 2.031 s/step (sober slowdown) -> remaining 18,225 steps ~10.3 h ETA ~05:20 IST.
+- Verified part2/scripts/continue_moe_v3_b08_a4.sh touches part2/runs/MOE-V3B08A4-DONE only on rc=0 (line 33-35), so queue head will close cleanly.
+- lens/runs/roll-MOE-V3B08-A4/: best.pt 1,605,912,275 B 18:38, latest.pt 1,605,913,611 B 19:00, xray.jsonl 451,490 B (117 rows) 18:58.
+- Mail unread 42, newest Dec 15 Google/YouTube/Google Play - automated, no human question, nothing sent.
+- nvidia-smi still NVML driver/library mismatch (lib 620.85) - tool-only, drivers untouched.
+- STATUS.md 19:02 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
