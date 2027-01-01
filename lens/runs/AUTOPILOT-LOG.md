@@ -19615,3 +19615,12 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Mail unread 42, newest Dec 15 Google/YouTube/Google Play - automated, no human question, nothing sent.
 - nvidia-smi still NVML driver/library mismatch (lib 620.85) - tool-only, drivers untouched.
 - STATUS.md 19:02 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
+
+## 2027-01-01 19:18 IST wake (autopilot, timer): A4 at 42,250/60,000, best val_ce 4.9243 @41099 unchanged
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent. Trigger said no processes - WRONG: A4 trainer pid 1630952 alive (4h27m, parent part2/scripts/continue_moe_v3_b08_a4.sh), log part2/runs/moe_v3_b08_a4_train.log 742 lines, 65,475 B, mtime 19:17. DONE marker part2/runs/MOE-V3B08A4-DONE absent (still running).
+- Game check: `sober` running (pid 2693707/2693722 bwrap) -> no new GPU work launched, nothing killed (A4 is the queue head, checkpointed every 250 steps, vram 2.920 GiB, peak 3.223, 0 nan).
+- ONE piece of work (read-only parse + log/status update): 122 VAL rows (30099 4.9457 .. 42199 4.9264); best still 4.9243 @41099 (line 672), no new best. Step 42,250/60,000, elapsed 15,973.4 s; last 500 steps 1,001.0 s = 2.002 s/step -> remaining 17,750 steps ~9.9 h, ETA ~05:10 IST.
+- lens/runs/roll-MOE-V3B08-A4/: best.pt 1,605,912,275 B 18:38, latest.pt 1,605,913,611 B 19:17, xray.jsonl 470,788 B (122 rows) 19:15. Disk 21 GiB free (96% used).
+- Mail unread 42, top 2 Google/YouTube automated - no human question, nothing sent.
+- nvidia-smi still NVML driver/library mismatch (lib 620.85) - tool-only, drivers untouched.
+- STATUS.md 19:18 entry added, local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
