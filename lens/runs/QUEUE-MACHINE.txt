@@ -1,0 +1,108 @@
+# MACHINE-READABLE QUEUE: work_script|label|done_marker  (driver runs the first item whose marker is ABSENT)
+lens/scripts/run_mul_fix.sh|mulfix|lens/runs/MUL-FIX-DONE
+lens/scripts/run_gpu_port.sh|gpuport|lens/runs/GPU-PORT-DONE
+lens/scripts/run_carryn_ckpt.sh|carryn-ckpt|lens/runs/CARRYN-CKPT-DONE
+lens/scripts/run_shift_arm.sh|shift|lens/runs/SHIFT-DONE
+lens/scripts/run_crossover_gpu.sh|crossgpu|lens/runs/CROSSOVER-DONE
+lens/scripts/run_shift128.sh|shift128|lens/runs/SHIFT128-DONE
+lens/scripts/run_shiftlate.sh|shiftlate|lens/runs/SHIFTLATE-DONE
+lens/scripts/run_recall_check.sh|recall|lens/runs/RECALL-DONE
+lens/scripts/run_familiarity.sh|familiarity|lens/runs/FAMILIARITY-DONE
+lens/scripts/run_selective_check.sh|selective|lens/runs/SELECTIVE-DONE
+lens/scripts/run_selective_cv.sh|selectivecv|lens/runs/SELECTIVECV-DONE
+lens/scripts/run_honesty_head.sh|honesty|lens/runs/HONESTY-DONE
+lens/scripts/run_family_ambiguity.sh|ambiguity|lens/runs/AMBIGUITY-DONE
+lens/scripts/run_concept_ceiling.sh|conceptceil|lens/runs/CONCEPTCEIL-DONE
+lens/scripts/run_concepts20.sh|concepts20|lens/runs/CONCEPTS20-DONE
+lens/scripts/run_width_curve.sh|widthcurve|lens/runs/WIDTHCURVE-DONE
+lens/scripts/run_density_concepts200_s1b_resume.sh|s1bresume|lens/runs/S1B-RESUME-DONE
+# 2026-12-26: base-pool fix v5 on the FIXED 2-D latent-bank path (SHORT-STOP-LADDER.md ROOT CAUSE);
+# pre-registered gate stop>=4/5, loops<=1/5, held-out chat CE <= 3.3653; driver waits for the GPU
+# via lens/scripts/live_workers.py (restored today) so it cannot stack on delta's running arm.
+lens/scripts/run_shortbase_fix.sh|shortbasefix|lens/runs/SHORTBASE-FIX-DONE
+# 2026-12-27: base-pool arm v6, POOL_SHORT_P 0.8 + 12000 steps (v5 answer CE 2.1527 / exact 0/30 -> visits 0.14 -> ~2.9 per short row);
+# pre-registered gate in shortbase_oversample_chain.sh (stop>=4/5, loops<=1/5, chat CE<=3.3653, exact>=6/30, answer CE<=1.50).
+lens/scripts/run_shortbase_oversample.sh|shortbaseovs|lens/runs/SHORTBASE-OVS-DONE
+lens/scripts/run_bigpool.sh|bigpool|lens/runs/BIGPOOL-DONE
+lens/scripts/run_bigpool2.sh|bigpool2|lens/runs/BIGPOOL2-DONE
+# 2026-12-28: PLAIN CONTROL TWIN for the chat line (stage 1, 12000 steps, GLASSNET_PLAIN_FFN=1);
+# pre-registered gate in lens/runs/TWIN-PREDICTIONS.txt (PARITY |diff| <= 0.05 vs roll-CLEAN-100M 4.12109);
+# runs ONLY after bigpool2's marker exists (driver takes the first item whose marker is ABSENT).
+lens/scripts/run_twin.sh|twin|lens/runs/TWIN-DONE
+# 2026-12-29: k=2048 GlassLayer retrain (0.54 CE cap fix test); pre-registered gate in
+# lens/runs/K2048-PREDICTIONS.txt; starts as soon as the queue is free.
+lens/scripts/run_k2048.sh|k2048|lens/runs/K2048-DONE
+# 2026-12-29: ANSWER-COVERAGE arm (data fix: +2,875 short rows in poolBIG, POOL_SHORT_P 0.8,
+# 18000 steps from roll-BIG2-100M/best.pt); gate in lens/runs/ANSCOV-PREDICTIONS.txt.
+lens/scripts/run_answercov.sh|answercov|lens/runs/ANSCOV-DONE
+
+# 2026-12-29: read-only probes on the finished k=2048 arm (probe_chat 16 Qs + probe_arith);
+# eval only, no training, no gate. Missing cells for the k2048 + answer-coverage question.
+lens/scripts/run_k2048_probes.sh|k2048probes|lens/runs/K2048PROBES-DONE
+
+# 2026-12-29 15:20: k=2048 + ANSWER-COVERAGE combined arm (same recipe as run_answercov.sh with
+# GLASSNET_TOPK=2048; gate in lens/runs/ANSCOVK2048-PREDICTIONS.txt; new run dir roll-ANSCOVK2048-100M).
+lens/scripts/run_anscovk2048.sh|anscovk2048|lens/runs/ANSCOVK2048-DONE
+# 2026-12-29 19:07: seed-2 replication of the PASSING k=2048+answer-coverage arm (byte-identical
+# recipe, POOL_SEED=2, new dir roll-ANSCOVK2048-S2-100M); pre-registered gate in
+# lens/runs/ANSCOVK2048-S2-PREDICTIONS.txt. Added and launched on a game-free, idle-GPU wake.
+lens/scripts/run_anscovk2048_s2.sh|anscovk2048s2|lens/runs/ANSCOVK2048-S2-DONE
+# 2026-12-29 20:06: seed-3 replication of the PASSING k=2048+answer-coverage arm (identical recipe,
+# POOL_SEED=3, new dir roll-ANSCOVK2048-S3-100M); pre-registered gate in
+# lens/runs/ANSCOVK2048-S3-PREDICTIONS.txt. Gives the three-seed mean+-std; runs regardless of seed 2's outcome.
+lens/scripts/run_anscovk2048_s3.sh|anscovk2048s3|lens/runs/ANSCOVK2048-S3-DONE
+# 2026-12-30 09:20: WIDE (1..20) answer-coverage arm with interpolation split: poolBIG +1,846
+# short rows, 48 pairs withheld (ANSWER-COV2-HELDOUT.json), GLASSNET_TOPK=2048, 18k steps,
+# from roll-BIG2-100M/best.pt; pre-registered gate in lens/runs/ANSCOV2-PREDICTIONS.txt.
+lens/scripts/run_anscov2.sh|anscov2|lens/runs/ANSCOV2-DONE
+# 2026-12-30 12:35: SEED-2 replication of the WIDE (1..20) answer-coverage arm (identical
+# recipe, POOL_SEED=2, new dir roll-ANSCOV2-S2-100M); pre-registered gate in
+# lens/runs/ANSCOV2-S2-PREDICTIONS.txt. Launches after anscov2 (one seed is not a result).
+lens/scripts/run_anscov2_s2.sh|anscov2s2|lens/runs/ANSCOV2-S2-DONE
+# 2026-12-30 12:50: SEED-3 replication of the WIDE (1..20) answer-coverage arm (identical
+# recipe, POOL_SEED=3, new dir roll-ANSCOV2-S3-100M); pre-registered gate in
+# lens/runs/ANSCOV2-S3-PREDICTIONS.txt. Launches after seed 2 (3-seed house rule).
+lens/scripts/run_anscov2_s3.sh|anscov2s3|lens/runs/ANSCOV2-S3-DONE
+# 2026-12-30 17:35: 3-seed cross-seed summary of the WIDE (1..20) arm, the decision the
+# pre-registration names (ANSCOV2-S3-PREDICTIONS.txt). Runs right after seed 3 so the table
+# exists without waiting for a wake. lens/scripts/anscov_wide_seeds.py -> ANSCOV2-3SEED-SUMMARY.txt.
+lens/scripts/run_anscov2_3seed_summary.sh|anscov2-3seed|lens/runs/ANSCOV2-3SEED-SUMMARY-DONE
+
+# 2026-12-30 18:50: EVAL-ONLY completion of the seed-1 checkpoint diagnostic on wide seed 3.
+# Seed 3's gate scored best.pt at step 16499 while the run went to 18000 (final.pt exists);
+# seed 1's final.pt moved table20 1/14 -> 8/14 and probe 1/11 -> 5/11 (ANSCOV2-S1FINAL-COMPARE.txt).
+# Same three gate evals on roll-ANSCOV2-S3-100M/final.pt, GLASSNET_TOPK=2048, new files only,
+# gate NOT redefined (stays on best.pt). Seed 2 already ran at 17999/18000 (1 step, no gap).
+lens/scripts/run_anscov2_s3_final_eval.sh|anscov2s3final|lens/runs/ANSCOV2-S3FINAL-DONE
+# 2026-12-30 20:48: INTERPOLATION LEARNABILITY CONTROL (diagnostic, not a gate) - the wide (1..20)
+# arm failed interp 0/10 on all 3 seeds; this asks whether the model can acquire the 48 withheld
+# pairs when they ARE trained (small pool: 6,276 short rows + 191 withheld rows + 30,000 replay),
+# 4000 steps from roll-ANSCOV2-S3-100M/best.pt. Pre-registered bets: lens/runs/INTERPCTRL-PREDICTIONS.txt.
+lens/scripts/run_interpctrl.sh|interpctrl|lens/runs/INTERPCTRL-DONE
+# 2026-12-30 21:20: EVAL-ONLY follow-up. VAL chat CE never beat step-249 3.1172, so best.pt is
+# step 249 and the interpctrl probes score that early checkpoint; final.pt is step 4000.
+# Same three evals on final.pt, new files, nothing redefined.
+lens/scripts/run_interpctrl_final_eval.sh|interpctrl-final|lens/runs/INTERPCTRL-FINAL-DONE
+# 2026-12-31 08:45: INTERPCTRL2 - 16,000 more steps on the interpctrl pool (4x the visits per
+# withheld pair); from roll-INTERPCTRL-100M/final.pt, same lr/seed/top-k; pre-registered in
+# lens/runs/INTERPCTRL2-PREDICTIONS.txt; probes both best.pt and final.pt.
+lens/scripts/run_interpctrl2.sh|interpctrl2|lens/runs/INTERPCTRL2-DONE
+# 2026-12-31 10:05: CPU-only grader after interpctrl2 (grader was built in 8841a10 but never queued).
+# Re-grades the raw eval logs and scores INTERPCTRL2-PREDICTIONS.txt -> INTERPCTRL2-VERDICT.txt.
+lens/scripts/run_interpctrl2_verdict.sh|interpctrl2-verdict|lens/runs/INTERPCTRL2-VERDICT-DONE
+# 2026-12-31 11:40: CPU-only grader after DIST1 (predictions promise a verdict script; none existed).
+# Wait-guarded: it polls for lens/runs/DIST1-DONE (or the arm dying) before grading -> DIST1-VERDICT.txt.
+lens/scripts/run_dist1_verdict.sh|dist1-verdict|lens/runs/DIST1-VERDICT-DONE
+# 2026-12-31 13:38: EVAL-ONLY gap closure from STATUS.md - re-measure 2.9M-token haystack recall on the shipped DIST2 final.pt (was last measured Dec 14-15 on earlier ckpts). Conservative default taken: eval-only, revertible, no training.
+lens/scripts/run_dist2_recall2900k.sh|dist2-recall2900k|lens/runs/DIST2-RECALL2900K-DONE
+lens/scripts/run_dist2_recall32k.sh|dist2-recall32k|lens/runs/DIST2-RECALL32K-DONE
+# 2026-12-31 15:52: after 0/10 at 100k haystack, same 5 needles x 3 depths at 32k (all 15 needles text-verified in haystack_ids_32k.npy) to tell "recall fails at every distance" from "recall breaks with distance". Eval-only, revertible.
+# 2027-01-01 09:25: MOE-V3 b08 arm A3 - continue from A2 final (best val 5.1859) at lr 1e-2, 30,000 steps, resident amp no-ckpt seq512 x batch4, ck-every 250.
+part2/scripts/continue_moe_v3_b08_a3.sh|moe-v3-b08-a3|part2/runs/MOE-V3B08A3-DONE
+# 2027-01-01 13:20: CPU-only end-of-arm report for A3 (waits for MOE-V3B08A3-DONE, runs check_moe_v3_a3.py + diag_moe_v3_a3_trend.py -> lens/runs/MOE-V3B08A3-FINAL.txt). A3 was the last queue item, so without this nothing ran after it.
+lens/scripts/run_moe_v3_a3_final_report.sh|moe-v3-a3-final|lens/runs/MOE-V3B08A3-FINAL-DONE
+
+# 2027-01-01 14:50: MOE-V3 b08 arm A4 - continue from A3 final.pt (step 29999, best val 4.9416 @29799) at lr 3e-3, 30,001 more steps (--steps 60000 is absolute end), fresh out dir roll-MOE-V3B08-A4, ck-every 250 (~5 min), ~5.3 h. Why: A3 slope still -0.00115 CE/100 steps, 0 nan, peak 3.214 GiB; A3 used the same 3x step-down from A2 (3e-2 -> 1e-2). Conservative revertible default (queue was empty; A2/A3 untouched).
+part2/scripts/continue_moe_v3_b08_a4.sh|moe-v3-b08-a4|part2/runs/MOE-V3B08A4-DONE
+# 2027-01-01 20:18: CPU-only end-of-arm report for A4 (waits for MOE-V3B08A4-DONE, runs check_moe_v3_a4.py + diag_moe_v3_a4_trend.py -> lens/runs/MOE-V3B08A4-FINAL.txt). A4 was the last queue item, so without this nothing ran after it (same gap A3's report closed).
+lens/scripts/run_moe_v3_a4_final_report.sh|moe-v3-a4-final|lens/runs/MOE-V3B08A4-FINAL-DONE

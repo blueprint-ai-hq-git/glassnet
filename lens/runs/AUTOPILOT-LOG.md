@@ -19662,3 +19662,14 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Mail unread 42: all automated (Google ToS, YouTube, Google Play, GitHub) - no human question, nothing sent.
 - nvidia-smi still NVML driver/library mismatch (lib 620.85) - tool-only, torch CUDA fine, drivers untouched.
 - STATUS.md 20:02 entry added; local commit only (no push per 2026-12-14 no-push-without-OK rule), sync after commit.
+
+## 2027-01-01 20:18 IST wake (autopilot, timer): A4 at 44,025/60,000, new best 4.9214 @43899; A4 END-OF-ARM REPORT SCRIPTED + QUEUED
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent. Trigger said "no processes" - WRONG again: trainer pid 1630952 alive (train_moe_v3.py --preset b08 --resident --amp ... --out lens/runs/roll-MOE-V3B08-A4), glassnet_driver.sh pid 40111 alive, QUEUE-STATUS 14:50 RUNNING moe-v3-b08-a4. DONE marker part2/runs/MOE-V3B08A4-DONE absent. Log part2/runs/moe_v3_b08_a4_train.log mtime 20:16, step 44025, elapsed 19589.8 s, 0 nan, peak VRAM 3.223 GiB, instant 1099.6 tok/s (1.40 s/step avg while sober runs).
+- Game check: `sober` running (pids 2693707/2693722 bwrap) -> no GPU work, no heavy CPU, nothing killed. Only nice 19 ionice 3 work this turn.
+- A4 VAL: 140 rows (30099 4.9457 .. 43999 4.9241); NEW BEST 4.9214 @43899 (check_moe_v3_a4.py, lens/runs/MOE-V3B08A4-CHECK.txt). OLS over last 30 VAL rows 41099..43999 = -0.00008 CE/100 steps (still flat).
+- ONE piece of work: wrote the missing end-of-arm report for A4, since A4 was the LAST item in QUEUE-MACHINE.txt and nothing would run after it.
+  - lens/scripts/check_moe_v3_a4.py + lens/scripts/diag_moe_v3_a4_trend.py = A4 copies of the A3 checkers (log -> moe_v3_b08_a4_train.log, out dir -> roll-MOE-V3B08-A4, END_STEP 59999, previous-arm compare = A3 best 4.9416). Both py_compile OK and both RAN this turn: check -> lens/runs/MOE-V3B08A4-CHECK.txt (140 VAL rows, best 4.9214, best.pt 1,605,912,275 B 20:12, latest.pt 1,605,913,611 B 20:16, xray 140 rows / 540,347 B); trend -> lens/runs/MOE-V3B08A4-TREND.txt (slope -0.00008 CE/100, linear projection at step 59999 = 4.9121).
+  - lens/scripts/run_moe_v3_a4_final_report.sh (bash -n OK, chmod +x): waits for part2/runs/MOE-V3B08A4-DONE, runs both checkers, writes lens/runs/MOE-V3B08A4-FINAL.txt, touches lens/runs/MOE-V3B08A4-FINAL-DONE. QUEUED (last line of lens/runs/QUEUE-MACHINE.txt, label moe-v3-a4-final). No training, no GPU, nothing deleted. Why queued without asking: the A3 arm got exactly this report and A4 is the arm currently running; default is revertible and removes a post-arm gap.
+- A5 NOT queued (stays STAGED per 20:02 wake: LR ladder saturated, expected gain ~0.001-0.002). Awaiting his word on whether to run A5 or switch Part-2 move.
+- Mail: gn_mail.py unread 42, all automated (Google ToS x4, YouTube, Google Play, GitHub, HuggingFace) - no human question, nothing sent.
+- nvidia-smi still NVML driver/library mismatch (lib 620.85); torch CUDA fine inside the trainer; drivers untouched.
