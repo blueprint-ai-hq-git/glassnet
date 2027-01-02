@@ -19695,3 +19695,14 @@ lens/runs/ANSCOVK2048S2-DONE; the following wake reads the verdict.
 - Re-ran lens/scripts/check_moe_v3_a4.py (nice 19 ionice 3) -> lens/runs/MOE-V3B08A4-CHECK.txt refreshed (160 VAL rows, best 4.9175).
 - Mail: gn_mail.py unread 42, top 10 all automated (Google ToS, YouTube, Google Play) - no human question, nothing sent.
 - nvidia-smi still NVML driver/library mismatch (lib 620.85) - tool-only, torch CUDA fine inside the trainer, drivers untouched. No public doc changed -> nothing committed/pushed.
+
+## 2027-01-02 10:35 IST wake (autopilot, timer): machine rebooted 09:17; driver relaunched A4, new best 4.9157 @46899
+
+- STOP-NIGHT absent, WAKETEST/ACTIVE absent. Trigger said nothing running - WRONG: A4 trainer pid 234139 alive (started 10:03:08) under part2/scripts/continue_moe_v3_b08_a4.sh -> gs_run.sh -> glassnet_driver.sh (pid 234054), GPU 4033/6144 MiB. Machine booted 2027-01-02 09:17:23 (`uptime -s`); driver log: "2027-01-02 10:03:08 driver started (pid 234054); 10:03:09 launching part2/scripts/continue_moe_v3_b08_a4.sh as label 'moe-v3-b08-a4'". Trainer log line 982: RESUMED from step 46039 | best 4.9175 | tok_seen=94287872.
+- Game check: sober/RobloxPlayer/cs2 NOT running (the only pgrep hits were this wake's own hermes command line). GPU is A4's + Chrome's 68 MiB.
+- A4 progress: step 47,550/60,000, new best val_ce 4.9157 @46899 (part2/runs/moe_v3_b08_a4_train.log line 1034) - beats 4.9175 @45399 by 0.0018 and A3 best 4.9416 by 0.0259; 175 VAL rows (30099 4.9457 .. 47499 4.9188); 0 nan lines; peak vram 3.223 GiB.
+- Rate/ETA: post-resume 1.173 s/step (steps 46039..47550 in 1772.9 s) -> 12,449 steps left = ~4.1 h, ETA ~14:40 IST. Checkpoints roll-MOE-V3B08-A4: best.pt 1,605,912,275 B 10:20, latest.pt 1,605,913,611 B 10:31, xray.jsonl 175 rows 675,492 B.
+- Old report waiter: systemd unit gn-a4-final-report was STOPPED 2027-01-01 21:04:39 (journalctl: "Stopping ... Stopped") and did not survive the reboot. Not re-armed on purpose: QUEUE-MACHINE.txt still lists lens/scripts/run_moe_v3_a4_final_report.sh|moe-v3-a4-final as the next item with marker absent, and the driver picks it up when A4's live worker exits; driver log 2027-01-01 14:40 shows it ran the A3 report the same way. No second waiter to avoid double-writing the FINAL file.
+- Ran lens/scripts/check_moe_v3_a4.py (nice 19 ionice 3) -> lens/runs/MOE-V3B08A4-CHECK.txt refreshed 10:33: 175 VAL rows, first 30099 @4.9457, latest 47499 @4.9188, best 4.9157.
+- Mail: gn_mail.py unread 42, top 10 all automated (Google ToS x4, YouTube, Google Play, GitHub, HuggingFace) - no human question, nothing sent.
+- Updated STATUS.md (new A4 entry: 4.9157 @46899, reboot + resume, ETA ~14:40) and committed locally; no push (rule 2026-12-14). No trainer launched by this wake - A4 is the queue head and running.

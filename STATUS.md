@@ -12404,3 +12404,12 @@ A4 still running (pid 1630952, log `part2/runs/moe_v3_b08_a4_train.log`, parsed 
 - trainer pid 1630952 alive; step 43,600/60,000, elapsed 18,667.0 s, 0 nan lines, peak VRAM 3.223 GiB; last 500 steps 2.006 s/step -> remaining ~9.1 h (ETA ~05:05 IST)
 - checkpoints in `lens/runs/roll-MOE-V3B08-A4/`: `best.pt` 1,605,912,275 bytes 18:38, `latest.pt` 1,605,913,611 bytes 19:58, `xray.jsonl` 524,891 bytes 20:01
 - `sober` running on CPU, so no new GPU work launched; `nvidia-smi` still fails with an NVML driver/library mismatch (library 620.85), trainer unaffected, drivers not touched
+
+### 2027-01-02 10:35 - MOE-V3 b08 arm A4 resumed after machine reboot, new best val_ce 4.9157 @46899
+
+- validation cross-entropy: new best **4.9157** @46899 (`part2/runs/moe_v3_b08_a4_train.log` line 1034), 175 VAL rows (30099 4.9457 .. 47499 4.9188), 0.0018 below the 4.9175 @45399 best before the stop and 0.0259 below A3's best 4.9416 (`lens/runs/MOE-V3B08A3-FINAL.txt`)
+- the machine rebooted at 09:17 IST (`uptime -s`); the queue driver relaunched `part2/scripts/continue_moe_v3_b08_a4.sh` at 10:03:09 and the trainer log line 982 says `RESUMED from step 46039 | best 4.9175 | tok_seen=94287872`; step 47,550/60,000 now, 0 nan lines, peak VRAM 3.223 GiB
+- post-resume rate 1.173 s/step (steps 46039..47550, 1,772.9 s) -> remaining 12,449 steps ~4.1 h, ETA ~14:40 IST
+- checkpoints in `lens/runs/roll-MOE-V3B08-A4/`: `best.pt` 1,605,912,275 bytes 10:20, `latest.pt` 1,605,913,611 bytes 10:31, `xray.jsonl` 175 rows 675,492 bytes
+- the A4 end-of-arm report (`lens/scripts/run_moe_v3_a4_final_report.sh`) is still the next queue item; the driver picks it up when A4 exits and writes `lens/runs/MOE-V3B08A4-FINAL.txt` + `lens/runs/MOE-V3B08A4-FINAL-DONE`
+- `lens/runs/MOE-V3B08A4-CHECK.txt` refreshed 10:33 (175 VAL rows, best 4.9157); `nvidia-smi` still fails with the NVML driver/library mismatch (library 620.85), trainer unaffected on CUDA, drivers not touched
