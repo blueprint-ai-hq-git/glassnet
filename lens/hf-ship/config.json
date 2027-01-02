@@ -1,0 +1,20 @@
+{
+  "architectures": [
+    "GlassNetCtx"
+  ],
+  "model_type": "glassnet_ctx",
+  "vocab_size": 5656,
+  "size": "100M",
+  "d": 768,
+  "n_layers": 8,
+  "n_local": 2,
+  "f": 6144,
+  "k": 2048,
+  "context_bytes_per_token": 1024,
+  "n_params": 104701448,
+  "load_with": "glassnet_chat.py (this repo) - not transformers: custom from-scratch architecture",
+  "quickstart": "GLASSNET_TOPK=2048 python glassnet_chat.py --ckpt glassnet-100m-chat.safetensors --size 100M --temp 0 --xray",
+  "license": "agpl-3.0",
+  "step": 8000,
+  "best_val": 3.2432220458984373
+}

@@ -200,7 +200,14 @@ def main():
     # 2026-12-31: an existing path is used as given (so a checkpoint downloaded from Hugging Face
     # works with --ckpt ./glassnet-100m-chat.pt); otherwise the name is looked up in lens/runs/.
     ck_path = a.ckpt if (a.ckpt and os.path.exists(a.ckpt)) else os.path.join(RUNS, name)
-    ck = torch.load(ck_path, map_location=DEV, weights_only=False)
+    if ck_path.endswith(".safetensors"):
+        # 2027-01-02: safetensors is a plain header + raw bytes (no pickle, hub reads the shapes).
+        # head.weight and emb.weight are the same tied tensor, so both keys are in the file
+        # (identical copies) and load_state_dict accepts them.
+        from safetensors.torch import load_file
+        ck = {"state_dict": load_file(ck_path, device="cpu")}
+    else:
+        ck = torch.load(ck_path, map_location=DEV, weights_only=False)
     m = GlassNetCtx(5656, a.size).to(DEV)
     m.load_state_dict(ck["state_dict"])
     m.eval()

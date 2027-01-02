@@ -52,17 +52,17 @@ cd glassnet
 #    (on Ubuntu 24+ / Debian 12+ the system pip refuses: "externally-managed-environment", PEP 668)
 python3 -m venv .venv && . .venv/bin/activate
 pip install --index-url https://download.pytorch.org/whl/cpu torch   # CPU wheel, ~200 MB, enough for the 100M chat
-pip install huggingface_hub
+pip install huggingface_hub safetensors
 
 # 2) download the 100M chat checkpoint (~383 MB)
 hf download blueprint-ai-bot/glassnet-chat-100m --local-dir .
 
 # 3) run greedy chat (--temp 0 is required; default 0.7 babbles at 100M)
 export GLASSNET_TOPK=2048
-python glassnet_chat.py --ckpt glassnet-100m-chat.pt --size 100M --temp 0 --xray
+python glassnet_chat.py --ckpt glassnet-100m-chat.safetensors --size 100M --temp 0 --xray
 
 # 4) long context: the bank is 1,024 B/token, so a 1,000,000-token window costs 1.02 GB RAM
-python glassnet_chat.py --ckpt glassnet-100m-chat.pt --size 100M --temp 0 --xray --ctx 1000000
+python glassnet_chat.py --ckpt glassnet-100m-chat.safetensors --size 100M --temp 0 --xray --ctx 1000000
 ```
 
 **Troubleshooting the quickstart**
@@ -74,7 +74,7 @@ python glassnet_chat.py --ckpt glassnet-100m-chat.pt --size 100M --temp 0 --xray
   X-ray numbers will not match the table below. Always `export GLASSNET_TOPK=2048`.
 - No GPU → add `CUDA_VISIBLE_DEVICES=""` (CPU works, slower: ingest ~280 tok/s, one short answer
   takes a few seconds).
-- The checkpoint file is 401,459,333 bytes (383 MiB); `hf download` shows the tokenizer file
+- The checkpoint is `glassnet-100m-chat.safetensors` (418,813,568 bytes, 400 MB, 83 tensors, JSON header - not a pickle), `config.json` and `tokenizer.json`; `hf download` fetches all three. `glassnet_chat.py` also still reads a .pt if you have one (--ckpt x.pt).
   `tokenizer.json` next to it.
 
 Inside the chat loop: `/explain` runs the causal explanation for the last question, `/xray` runs the read-only X-ray probe, `/stats` prints bank byte accounting (`1,024 B/token`), `/save` saves the transcript + latent bank, `/new` clears the stream, and `/quit` exits.
